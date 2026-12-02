@@ -230,6 +230,25 @@
   .reveal-screen p { color:#d2c5b5; line-height:1.6; max-width:340px; margin:12px auto 24px; }
   .reveal-screen button { max-width:230px; }
 .rc-line{display:flex;gap:8px;margin:5px 0;font-size:14px;line-height:1.35}.rc-line.good{color:#8fd99a}.rc-line.bad{color:#f0948f}.rc-tip{margin:8px 0;font-size:14px;line-height:1.45}.rc-tip.good{color:#8fd99a}.spec-banner{border-style:dashed}
+
+  .role-assignment{position:fixed;inset:0;z-index:120;background:rgba(4,5,7,.88);display:flex;align-items:flex-start;justify-content:center;padding:clamp(14px,5vh,42px) 16px 20px;overflow:auto;animation:roleAssignBackdrop .22s ease-out both;touch-action:pan-y}
+  .role-assignment-panel{width:min(100%,430px);margin-top:2vh;background:linear-gradient(155deg,#24211d 0%,#111214 62%,#171416 100%);border:1px solid #8b704c;border-radius:20px;padding:clamp(22px,6vw,32px) 24px 18px;text-align:center;box-shadow:0 22px 80px #000c, inset 0 1px #ffffff12;animation:roleAssignIn .34s cubic-bezier(.2,.8,.2,1) both}
+  .role-assignment-kicker{font-size:10px;font-weight:800;letter-spacing:3px;color:#c7a775}
+  .role-assignment-icon{font-size:48px;margin:14px 0 4px;filter:drop-shadow(0 5px 14px #0008)}
+  .role-assignment-panel h2{font-family:var(--serif);font-size:clamp(30px,8vw,40px);color:#f0dfc1;margin:4px 0 14px;line-height:1.08}
+  .role-assignment-rule{width:54px;height:2px;background:#9a7950;margin:0 auto 18px}
+  .role-assignment-panel p{font-size:15px;line-height:1.65;color:#e0d5c5;margin:0 auto;max-width:340px}
+  .role-assignment-hint{font-size:11px;color:#9b9184;margin:22px 0 10px;letter-spacing:.2px}
+  .role-assignment-hint span{color:#b99a78;padding:0 4px}
+  .role-assignment-progress{height:3px;background:#ffffff14;border-radius:9px;overflow:hidden}
+  .role-assignment-progress i{display:block;height:100%;width:100%;background:#b99a78;transform-origin:left;animation:roleAssignTimer 5s linear forwards}
+  .role-assignment-dismiss{animation:roleAssignBackdropOut .4s ease-in forwards}
+  .role-assignment-dismiss .role-assignment-panel{animation:roleAssignOut .4s cubic-bezier(.55,0,.8,.3) forwards}
+  @keyframes roleAssignBackdrop{from{opacity:0}to{opacity:1}}
+  @keyframes roleAssignIn{from{opacity:0;transform:translateY(-34px)}to{opacity:1;transform:translateY(0)}}
+  @keyframes roleAssignBackdropOut{to{opacity:0;visibility:hidden}}
+  @keyframes roleAssignOut{to{opacity:0;transform:translateY(90px) scale(.96)}}
+  @keyframes roleAssignTimer{to{transform:scaleX(0)}}
 </style>
 </head>
 <body>
@@ -531,13 +550,58 @@ function cleanup() {
 
 /* --- WORD-BY-WORD FADE TEXT --- */
 let Q = [], qBusy = false, qGen = 0, seenLog = -1, lastKey = '', roleShown = false, infoRound = 0, overShown = false;
+let roleCardTimer = null, roleCardSeq = 0;
 
 /* ROLE THEME: local only, derived from this player's own v.you.role; never sent over the network */
 const ROLE_THEME = { civilian:'civilian', judge:'special', mayor:'special', guard:'special', rebel:'special', oracle:'special', granny:'special', jester:'special', doctor:'doctor', detective:'detective', mafia:'mafia', shapeshifter:'shapeshifter' };
 const roleTheme = r => ROLE_THEME[r] || 'default';
 function activateRoleTheme(role) { document.body.dataset.role = roleTheme(role); }
 function resetRoleTheme() { document.body.dataset.role = 'default'; }
-function resetStory() { chatUnread = 0; chatSeenSig = ''; chatSeenN = 0; chatSeenInit = false; chatDomSig = ''; lastBotHtml = ''; lastTopHtml = ''; chatRestore = null; ghostUnread = 0; ghostSeenN = 0; ghostSeenInit = false; ghostDomSig = ''; ghostRestore = null; mafUnread = 0; mafSeenN = 0; mafSeenInit = false; mafDomSig = ''; mafRestore = null; soundMafN = 0; mafExpanded = true; soundPhase = ''; soundLog = 0; soundChatN = 0; soundGhostN = 0; chatExpanded = true; ghostExpanded = true; soundPromptKey = ''; soundInit = false; qGen++; Q = []; qBusy = false; seenLog = -1; lastKey = ''; roleShown = false; infoRound = 0; overShown = false; whisperSeen = ''; }
+function resetStory() { chatUnread = 0; chatSeenSig = ''; chatSeenN = 0; chatSeenInit = false; chatDomSig = ''; lastBotHtml = ''; lastTopHtml = ''; chatRestore = null; ghostUnread = 0; ghostSeenN = 0; ghostSeenInit = false; ghostDomSig = ''; ghostRestore = null; mafUnread = 0; mafSeenN = 0; mafSeenInit = false; mafDomSig = ''; mafRestore = null; soundMafN = 0; mafExpanded = true; soundPhase = ''; soundLog = 0; soundChatN = 0; soundGhostN = 0; chatExpanded = true; ghostExpanded = true; soundPromptKey = ''; soundInit = false; clearTimeout(roleCardTimer); roleCardTimer = null; roleCardSeq++; const oldRoleCard = $('roleAssignment'); if (oldRoleCard) oldRoleCard.remove(); qGen++; Q = []; qBusy = false; seenLog = -1; lastKey = ''; roleShown = false; infoRound = 0; overShown = false; whisperSeen = ''; }
+
+
+const ROLE_INSTRUCTIONS = {
+  mafia: 'You are on the Mafia team. At night, choose one living player outside the Mafia to eliminate. Coordinate with your Mafia teammates in the private Mafia chat. You win when the Mafia equal or outnumber the opposing players.',
+  shapeshifter: 'You are Mafia, and the other Mafia know you. Help choose a night target with your team. If the town votes you out, your once-per-game identity swap can make another Mafia member take your place in the public reveal. Stay hidden until the right moment.',
+  civilian: 'You have no night action. Listen carefully, compare stories, question suspicious behaviour, and use the daytime vote to eliminate the Mafia. Do not trust a claim without checking whether it makes sense.',
+  doctor: 'Each night, choose one living player to protect from the Mafia attack. You may protect yourself if the Doctor self-save rule is enabled. Your save only works if you protect the exact person the Mafia target.',
+  detective: 'Each night, investigate one other living player. You will learn only whether they are Mafia or not Mafia — you will not learn their exact role. Use the result carefully; do not reveal yourself too early.',
+  granny: 'You have a passive ability: if the Mafia target you at night, the Mafia attackers die instead. You do not choose a target. Keep your role secret so the Mafia do not avoid you.',
+  jester: 'You win alone if the town votes you out during the day. You are not trying to help the Mafia or the town win. Act suspicious enough to attract votes, but do not make it too obvious.',
+  guard: 'Each night, choose one other living player to protect from the Mafia. You cannot protect yourself. You may protect the same person on consecutive nights.',
+  judge: 'Once per game, if exactly two players are tied for the most votes at execution, you may call a retrial. Save this power for a tie where another vote could change the outcome.',
+  mayor: 'Your vote counts twice during the final daytime vote. Your identity is secret, so you do not need to announce that you are the Mayor.',
+  rebel: 'Once per game, if you are about to be executed, you may refuse your own execution. In exchange, you lose your vote on the next day. Use this only when surviving is worth the trade.',
+  oracle: 'Once per game at night, choose two different living players. You will learn whether they belong to the same faction or different factions. This does not reveal their exact roles — compare the result with what you already know.'
+};
+function dismissRoleAssignment(id) {
+  const el = $('roleAssignment');
+  if (!el || (id && el.dataset.seq !== String(id))) return;
+  clearTimeout(roleCardTimer); roleCardTimer = null;
+  el.classList.add('role-assignment-dismiss');
+  setTimeout(() => { if (el.isConnected) el.remove(); }, 430);
+}
+function showRoleAssignment(role) {
+  const data = ROLES[role];
+  if (!data) return;
+  const seq = ++roleCardSeq;
+  clearTimeout(roleCardTimer);
+  const prior = $('roleAssignment'); if (prior) prior.remove();
+  const el = document.createElement('div');
+  el.id = 'roleAssignment'; el.className = 'role-assignment'; el.dataset.seq = String(seq);
+  el.innerHTML = `<div class="role-assignment-panel" role="dialog" aria-modal="true" aria-labelledby="roleAssignmentTitle">
+    <div class="role-assignment-kicker">YOUR ROLE</div>
+    <div class="role-assignment-icon">${data[2]}</div>
+    <h2 id="roleAssignmentTitle">${esc(data[0])}</h2>
+    <div class="role-assignment-rule"></div>
+    <p>${esc(ROLE_INSTRUCTIONS[role] || data[1])}</p>
+    <div class="role-assignment-hint">Tap anywhere to dismiss <span>·</span> closes in 5 seconds</div>
+    <div class="role-assignment-progress"><i></i></div>
+  </div>`;
+  el.addEventListener('pointerdown', () => dismissRoleAssignment(seq), { once: true });
+  document.body.appendChild(el);
+  roleCardTimer = setTimeout(() => dismissRoleAssignment(seq), 5000);
+}
 
 function say(text, cls) { Q.push({ text, cls }); if (!qBusy) pump(qGen); }
 
@@ -2004,7 +2068,7 @@ function render() {
   /* story (typed text) */
   if (v.phase === 'lobby') { if (seenLog >= 0 || lastKey || roleShown) { resetStory(); $('story').innerHTML = ''; } }
   else {
-    if (!roleShown) { roleShown = true; if (v.spectator) say('👁 You are watching as a spectator. You can follow the public chat and the log, but you cannot play.', 'role'); else { const r = ROLES[v.you.role]; say('You are the ' + r[0] + '. ' + r[1], 'role'); } }
+    if (!roleShown) { roleShown = true; if (v.spectator) say('👁 You are watching as a spectator. You can follow the public chat and the log, but you cannot play.', 'role'); else { const r = ROLES[v.you.role]; if (r) say('You are the ' + r[0] + '. ' + r[1], 'role'); let alreadySeen = false; try { const k = 'mafia-role-seen:' + (v.matchId || '') + ':' + v.you.id; alreadySeen = !!sessionStorage.getItem(k); if (!alreadySeen && v.matchId) sessionStorage.setItem(k, '1'); } catch(e) {} if (!alreadySeen) showRoleAssignment(v.you.role); } }
     v.log.forEach((l, i) => { if (v.logBase + i > seenLog) { seenLog = v.logBase + i; if (l.startsWith('📜 ')) say(l.slice(3), 'narrator'); else say(l); } });
     const key = v.phase + v.round;
     if (key !== lastKey && ['night','discussion','nomination','defense','day'].includes(v.phase)) {
