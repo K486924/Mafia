@@ -2005,7 +2005,7 @@ function render() {
   if (v.phase === 'lobby') { if (seenLog >= 0 || lastKey || roleShown) { resetStory(); $('story').innerHTML = ''; } }
   else {
     if (!roleShown) { roleShown = true; if (v.spectator) say('👁 You are watching as a spectator. You can follow the public chat and the log, but you cannot play.', 'role'); else { const r = ROLES[v.you.role]; say('You are the ' + r[0] + '. ' + r[1], 'role'); } }
-    v.log.forEach((l, i) => { if (v.logBase + i > seenLog) { seenLog = v.logBase + i; if (l.startsWith('📜 ')) say(l.slice(2), 'narrator'); else say(l); } });
+    v.log.forEach((l, i) => { if (v.logBase + i > seenLog) { seenLog = v.logBase + i; if (l.startsWith('📜 ')) say(l.slice(3), 'narrator'); else say(l); } });
     const key = v.phase + v.round;
     if (key !== lastKey && ['night','discussion','nomination','defense','day'].includes(v.phase)) {
       lastKey = key;
