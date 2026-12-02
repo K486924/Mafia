@@ -1902,6 +1902,7 @@ function showShapeshifterReveal(r){const old=$('shifterReveal');if(old)old.remov
 function toggleSound() {
   SFX.setEnabled(!SFX.isEnabled());
   try { localStorage.setItem('mafia-muted', SFX.isEnabled() ? '0' : '1'); } catch(e) {}
+  syncGameBgm(V);
   render();
 }
 const HIDDEN_PFP_KEY='mafia-hidden-pfps-v1';
@@ -1920,6 +1921,7 @@ function btns(v, t) {
 function syncGameBgm(v) {
   const playing = !!v && v.phase !== 'lobby' && v.phase !== 'over';
   if (!playing) { if (gameBgm && !gameBgm.paused) { gameBgm.pause(); gameBgm.currentTime = 0; } return; }
+  if (!SFX.isEnabled()) { if (gameBgm && !gameBgm.paused) gameBgm.pause(); return; }
   if (!gameBgm) { gameBgm = new Audio('./audio/bgm.mp3'); gameBgm.loop = true; gameBgm.volume = 0.35; gameBgm.preload = 'auto'; }
   if (gameBgm.paused) { const p = gameBgm.play(); if (p && p.catch) p.catch(()=>{}); }
 }
