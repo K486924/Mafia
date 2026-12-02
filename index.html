@@ -77,6 +77,18 @@
   .grid button:hover, .grid button:active { border-color: var(--role-accent); background: var(--role-soft); }
   .grid button.sel { border-color: var(--role-accent); background: var(--role-soft); box-shadow: inset 3px 0 0 var(--role-accent); }
   .grid button.skip { grid-column: 1 / -1; justify-content: center; color: var(--mut); }
+  .role-always{display:flex;align-items:center;gap:10px;padding:10px 12px;margin:8px 0;background:var(--role-soft);border:1px solid var(--bronze);border-radius:9px}
+  .role-always>span:first-child{font-size:25px}.role-always small{display:block;color:var(--mut);font-size:11px;margin-top:2px}
+  .always-tag{margin-left:auto;font-size:9px;letter-spacing:.7px;color:var(--gold);white-space:nowrap}
+  .role-help{font-size:11px;margin:10px 0 7px}
+  .role-app-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px}
+  .role-tile{min-width:0;min-height:83px;margin:0;padding:8px 2px!important;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--txt);touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+  .role-tile.enabled{border-color:var(--role-accent);background:var(--role-soft);box-shadow:inset 0 -2px 0 var(--role-accent)}
+  .role-tile.disabled{opacity:.52}.role-tile:disabled{cursor:default}
+  .role-tile-icon{font-size:23px;line-height:1.1}.role-tile-name{font-size:10px;font-weight:700;line-height:1.15;text-align:center;overflow-wrap:anywhere}
+  .role-tile-state{font-size:8px;letter-spacing:.8px;color:var(--mut)}.role-tile.enabled .role-tile-state{color:var(--role-accent)}
+  .role-peek{display:none;margin-top:10px;padding:10px 12px;border:1px solid var(--role-accent);border-radius:8px;background:var(--role-soft);font-size:12px;line-height:1.45}
+  .role-peek.show{display:block}.role-peek b{color:var(--role-accent);display:block;margin-bottom:3px}
   .av { position:relative; width:30px; height:30px; border-radius:50%; background:#2B2722; border:1px solid var(--bronze); color:var(--gold); display:inline-flex; align-items:center; justify-content:center; font-size:13px; font-weight:600; flex:none; z-index:0; overflow:visible; }
   .av-pfp { position:absolute; inset:0; width:100%; height:100%; border-radius:50%; object-fit:cover; z-index:0; pointer-events:none; } .av.has-pfp { color:transparent; }
   .av .av-frame { position:absolute; width:46px; height:46px; max-width:none; left:50%; top:50%; transform:translate(-50%,-50%); object-fit:contain; pointer-events:none; z-index:1; }
@@ -1579,6 +1591,19 @@ function copyInvite(btn) {
   if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(() => done(true), fallback);
   else fallback();
 }
+let roleHoldTimer = null, roleWasHeld = false;
+function roleHoldStart(k) {
+  clearTimeout(roleHoldTimer); roleWasHeld = false;
+  roleHoldTimer = setTimeout(() => {
+    roleWasHeld = true;
+    const r = ROLES[k], box = $('rolePeek');
+    if (box && r) { box.innerHTML = '<b>' + esc(r[2] + ' ' + r[0]) + '</b>' + esc(r[1]); box.classList.add('show'); }
+  }, 360);
+}
+function roleHoldEnd(k) {
+  clearTimeout(roleHoldTimer); roleHoldTimer = null;
+  const box = $('rolePeek'); if (box) box.classList.remove('show');
+}
 function setOpt(k, val) { send({t:'opt', k, val}); }
 function applyRolePreset(roles) { send({t:'preset', roles}); }
 
@@ -2018,16 +2043,20 @@ function render() {
       : {name:'Large table · '+n+' players', roles:['doctor','detective','guard','judge','mayor'], note:'A larger table can support more special roles. Mayor adds voting strategy; Judge helps resolve a close final vote.'};
     if (lineup) { const mafiaCount = Math.max(1, Math.floor((n - 1) / 3)); const civCount = n - mafiaCount - lineup.roles.length;
       h += `<div class="card"><h3>🧭 Suggested lineup</h3><p><b>${lineup.name}</b></p><p class="muted">${lineup.note}</p><p>🔪 <b>${mafiaCount}</b> Mafia · ✨ <b>${lineup.roles.length}</b> special roles · 🧑‍🌾 <b>${civCount}</b> Civilians</p><p class="muted">Roles: ${lineup.roles.map(k=>ROLES[k][0]).join(', ')}. This is a recommendation, not a change to automatic role allocation.</p>${v.host ? `<button class="act" onclick="applyRolePreset(${JSON.stringify(lineup.roles).replace(/"/g,'&quot;')})">Apply suggested lineup</button>` : ''}</div>`; }
-    const row = k => {
+    const roleTile = k => {
       const r = ROLES[k], on = !!v.opts[k];
-      return v.host
-        ? `<label class="chk"><input type="checkbox" ${on?'checked':''} onchange="setOpt('${k}', this.checked)"><span>${r[2]} <b>${r[0]}</b><small>${r[1]}</small></span></label>`
-        : `<div class="chk ${on?'':'off'}"><span>${r[2]} <b>${r[0]}</b>${on?`<small>${r[1]}</small>`:' — off'}</span></div>`;
+      return `<button type="button" class="role-tile ${on?'enabled':'disabled'}" data-role-key="${k}" ${v.host?'':'disabled'}
+        onpointerdown="roleHoldStart('${k}')" onpointerup="roleHoldEnd('${k}')" onpointercancel="roleHoldEnd('${k}')" onpointerleave="roleHoldEnd('${k}')"
+        oncontextmenu="event.preventDefault()" onclick="if(roleWasHeld){roleWasHeld=false;return;} ${v.host?`setOpt('${k}', ${!on})`:''}">
+        <span class="role-tile-icon">${r[2]}</span><span class="role-tile-name">${r[0]}</span><span class="role-tile-state">${on?'ON':'OFF'}</span>
+      </button>`;
     };
-    const grp = (t, ks) => `<p class="section-h">${t}</p>` + ks.map(row).join('');
     h += `<div class="card"><h3>Roles</h3>
-      <div class="chk"><span>🔪 <b>Mafia</b><small>Always in the game.</small></span></div>`
-      + grp('Mafia roles', ['shapeshifter']) + grp('Civilian roles', ['doctor', 'detective', 'granny', 'jester']) + grp('New civilian roles', ['guard', 'judge', 'mayor', 'rebel', 'oracle']) + `</div>`;
+      <div class="role-always"><span>🔪</span><div><b>Mafia</b><small>Always in the game</small></div><span class="always-tag">ALWAYS ON</span></div>
+      <p class="muted role-help">${v.host?'Tap to enable or disable · Hold to read role details':'Hold a role to read its details'}</p>
+      <div class="role-app-grid">${OPTIONAL_ROLES.map(roleTile).join('')}</div>
+      <div id="rolePeek" class="role-peek" aria-live="polite"></div>
+    </div>`;
     { const n = v.players.length, mc = Math.max(1, Math.floor((n - 1) / 3)), slots = n - mc;
       const lost = OPTIONAL_ROLES.filter(k => k !== 'shapeshifter' && v.opts[k]).slice(Math.max(0, slots)).map(k => ROLES[k][0]);
       if (v.opts.shapeshifter && mc < 2) lost.push('Shapeshifter (needs 7+ players)');
