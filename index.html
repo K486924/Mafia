@@ -87,6 +87,12 @@
   .pc small.rl[data-rt="doctor"] { color: var(--c-doctor); } .pc small.rl[data-rt="detective"] { color: var(--c-detective); filter: brightness(1.35); }
   .pc.dead { opacity: .45; } .pc.dead .nm { text-decoration: line-through; } .pc.dead .av { border-color: #444; color: #777; }
   .win { text-align: center; font-family: var(--serif); font-size: 21px; color: var(--gold); border-color: var(--bronze); }
+  #victorySplash { position:fixed; inset:0; z-index:10000; display:flex; align-items:center; justify-content:center; padding:24px; background:radial-gradient(ellipse at center,rgba(38,31,27,.97),rgba(5,5,5,.985) 72%); opacity:1; transition:opacity .32s ease; cursor:pointer; -webkit-tap-highlight-color:transparent; }
+  #victorySplash.fade-out { opacity:0; pointer-events:none; }
+  #victorySplash .victory-inner { text-align:center; animation:reveal .55s both; max-width:90vw; }
+  #victorySplash .victory-kicker { color:#A98C62; font-size:11px; letter-spacing:5px; text-transform:uppercase; margin-bottom:14px; }
+  #victorySplash .victory-title { font-family:var(--serif); font-size:clamp(32px,8vw,54px); line-height:1.12; letter-spacing:2px; color:var(--victory-color,#D8C39A); text-shadow:0 3px 24px rgba(0,0,0,.8); }
+  #victorySplash .victory-rule { width:76px; height:1px; background:var(--victory-color,#A98C62); margin:20px auto 0; opacity:.8; }
   .chk { display: flex; align-items: flex-start; gap: 10px; padding: 8px 0; font-size: 15px; cursor: pointer; border-bottom: 1px solid var(--line); }
   .chk:last-child { border-bottom: 0; }
   .chk input { width: 18px; height: 18px; margin: 2px 0 0; padding: 0; flex: none; accent-color: var(--bronze); border: 0; background: none; border-radius: 0; }
@@ -421,6 +427,7 @@ let endAt = 0, lpT = null;
 const CHAT_STICK_BOTTOM = false;   // false: never auto-scroll, show a ↓ button. true: follow new messages when already at the bottom
 let chatExpanded = true, chatUnread = 0, chatSeenSig = '', chatSeenN = 0, chatSeenInit = false, chatDomSig = '', lastBotHtml = '', lastTopHtml = '', chatRestore = null, ghostExpanded = true, ghostUnread = 0, ghostSeenN = 0, ghostSeenInit = false, ghostDomSig = '', ghostRestore = null, mafExpanded = true, mafUnread = 0, mafSeenN = 0, mafSeenInit = false, mafDomSig = '', mafRestore = null;
 let soundPhase = '', soundLog = 0, soundChatN = 0, soundGhostN = 0, soundMafN = 0, soundPromptKey = '', soundInit = false;
+let victorySplashMatch = '', victorySplashTimer = null, victoryAudio = null, victoryAudioStopTimer = null, victoryFadeFrame = null;
 let peer, isHost = false, myId, myName, hostConn, G = null, V = null, code = '', sess = 0, busy = false;
 let lastHandover = true, hostGen = 0, snapStr = null, claimTimer = null, lostAt = 0, snapTimer = null, lastSucc = [], lastMe = null, lastChanges = 0, lastSpectator = false, whisperSeen = '', specDomSig = '';
 
@@ -1790,7 +1797,7 @@ function driveSounds(v) {
         (v.winner === 'Mafia' && isM(v.you.role)) ||
         (v.winner === 'Civilians' && !isM(v.you.role) && v.you.role !== 'jester') ||
         (v.winner === 'Jester' && v.you.role === 'jester');
-      youWin ? SFX.win() : SFX.lose();
+      /* Faction-specific victory audio is handled by showVictorySplash(). */
     }
     soundPhase = v.phase;
   }
@@ -1837,6 +1844,37 @@ function btns(v, t) {
   return '<div class="grid">' + v.players.filter(ok).map((p, i) => `<button style="animation-delay:${i * 60}ms" data-t="${t}" data-id="${esc(p.id)}" onclick="send({t:this.dataset.t,target:this.dataset.id})">${av(p.name,p.frame)}${esc(p.name)}</button>`).join('') + (t==='vote'&&!v.tie?`<button class="skip" onclick="send({t:'vote',target:'skip'})">⏭️ Skip vote</button>`:'') + '</div>';
 }
 
+function showVictorySplash(winner, matchId) {
+  if (!winner || !matchId || victorySplashMatch === matchId) return;
+  const audioFile = winner === 'Mafia' ? 'mafiawin.mp3' : winner === 'Jester' ? 'jesterwin.mp3' : winner === 'Civilians' ? 'civilianwin.mp3' : null;
+  if (!audioFile) return;
+  victorySplashMatch = matchId;
+  clearTimeout(victorySplashTimer); clearTimeout(victoryAudioStopTimer);
+  if (victoryAudio) { victoryAudio.pause(); victoryAudio = null; }
+  if (victoryFadeFrame) cancelAnimationFrame(victoryFadeFrame);
+  const title = winner === 'Mafia' ? 'MAFIA VICTORY' : winner === 'Jester' ? 'THE JESTER WINS' : 'CIVILIANS VICTORY';
+  const color = winner === 'Mafia' ? '#B94A50' : winner === 'Jester' ? '#A78BCB' : '#75B987';
+  const splash = document.createElement('div'); splash.id = 'victorySplash'; splash.setAttribute('role','button'); splash.setAttribute('aria-label','Victory screen. Tap to dismiss.'); splash.innerHTML = `<div class="victory-inner" style="--victory-color:${color}"><div class="victory-kicker">THE GAME HAS ENDED</div><div class="victory-title">${title}</div><div class="victory-rule"></div></div>`;
+  document.body.appendChild(splash);
+  const audio = new Audio('./audio/' + audioFile); audio.preload = 'auto'; audio.volume = 1; victoryAudio = audio;
+  const play = audio.play(); if (play && typeof play.catch === 'function') play.catch(()=>{});
+  victorySplashTimer = setTimeout(()=>{ const el=$('victorySplash'); if(el){el.classList.add('fade-out');setTimeout(()=>{if(el.isConnected)el.remove();},340);} },1660);
+  victoryAudioStopTimer = setTimeout(()=>{ if(victoryAudio===audio){audio.pause();audio.currentTime=0;victoryAudio=null;} },3000);
+}
+function dismissVictorySplash() {
+  const splash = $('victorySplash'); if (!splash) return;
+  clearTimeout(victorySplashTimer); clearTimeout(victoryAudioStopTimer);
+  splash.classList.add('fade-out');
+  if (victoryAudio) {
+    const audio=victoryAudio, startVolume=audio.volume, start=performance.now(), duration=320;
+    if(victoryFadeFrame)cancelAnimationFrame(victoryFadeFrame);
+    const fade=now=>{const t=Math.min(1,(now-start)/duration);audio.volume=Math.max(0,startVolume*(1-t));if(t<1)victoryFadeFrame=requestAnimationFrame(fade);else{audio.pause();audio.currentTime=0;victoryAudio=null;victoryFadeFrame=null;}};
+    victoryFadeFrame=requestAnimationFrame(fade);
+  }
+  setTimeout(()=>{if(splash.isConnected)splash.remove();},340);
+}
+document.addEventListener('click',()=>{if($('victorySplash'))dismissVictorySplash();},true);
+
 function render() {
   const v = V; if (!v) return;
   if (v.phase !== 'night' || v.you.role !== 'oracle' || v.need !== 'act') oraSel = [];
@@ -1844,6 +1882,7 @@ function render() {
   if (v.you.role && v.phase !== 'lobby' && v.phase !== 'over') activateRoleTheme(v.you.role); else resetRoleTheme();
   if (!$('story')) { app.innerHTML = '<div id="top"></div><div id="story"></div><div id="bot"></div>'; lastBotHtml = ''; lastTopHtml = ''; chatDomSig = ''; ghostDomSig = ''; mafDomSig = ''; specDomSig = ''; }
   driveSounds(v);
+  if(v.phase==='over'&&!v.test) showVictorySplash(v.winner,v.matchId);
   if(v.phase==='over'&&!v.spectator&&!v.test){applyCompletedMatch(v);if(v.shapeshifterReveal&&revealShownFor!==v.matchId){revealShownFor=v.matchId;showShapeshifterReveal(v.shapeshifterReveal);}}
 
   /* story (typed text) */
