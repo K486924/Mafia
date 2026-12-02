@@ -1892,7 +1892,7 @@ function render() {
   if (!$('story')) { app.innerHTML = '<div id="top"></div><div id="story"></div><div id="bot"></div>'; lastBotHtml = ''; lastTopHtml = ''; chatDomSig = ''; ghostDomSig = ''; mafDomSig = ''; specDomSig = ''; }
   driveSounds(v);
   syncGameBgm(v);
-  if(v.phase==='over'&&!v.test) showVictorySplash(v.winner,v.matchId);
+  if(v.phase==='over') showVictorySplash(v.winner,v.matchId);
   if(v.phase==='over'&&!v.spectator&&!v.test){applyCompletedMatch(v);if(v.shapeshifterReveal&&revealShownFor!==v.matchId){revealShownFor=v.matchId;showShapeshifterReveal(v.shapeshifterReveal);}}
 
   /* story (typed text) */
