@@ -429,7 +429,8 @@ let endAt = 0, lpT = null;
 const CHAT_STICK_BOTTOM = false;   // false: never auto-scroll, show a ↓ button. true: follow new messages when already at the bottom
 let chatExpanded = true, chatUnread = 0, chatSeenSig = '', chatSeenN = 0, chatSeenInit = false, chatDomSig = '', lastBotHtml = '', lastTopHtml = '', chatRestore = null, ghostExpanded = true, ghostUnread = 0, ghostSeenN = 0, ghostSeenInit = false, ghostDomSig = '', ghostRestore = null, mafExpanded = true, mafUnread = 0, mafSeenN = 0, mafSeenInit = false, mafDomSig = '', mafRestore = null;
 let soundPhase = '', soundLog = 0, soundChatN = 0, soundGhostN = 0, soundMafN = 0, soundPromptKey = '', soundInit = false;
-let victorySplashMatch = '', victorySplashTimer = null, victoryAudio = null, victoryAudioStopTimer = null, victoryFadeFrame = null;
+let victorySplashMatch = '', victorySplashTimer = null, victoryAudio = null, victoryFadeFrame = null;
+let gameBgm = null;
 let peer, isHost = false, myId, myName, hostConn, G = null, V = null, code = '', sess = 0, busy = false;
 let lastHandover = true, hostGen = 0, snapStr = null, claimTimer = null, lostAt = 0, snapTimer = null, lastSucc = [], lastMe = null, lastChanges = 0, lastSpectator = false, whisperSeen = '', specDomSig = '';
 
@@ -1846,12 +1847,25 @@ function btns(v, t) {
   return '<div class="grid">' + v.players.filter(ok).map((p, i) => `<button style="animation-delay:${i * 60}ms" data-t="${t}" data-id="${esc(p.id)}" onclick="send({t:this.dataset.t,target:this.dataset.id})">${av(p.name,p.frame)}${esc(p.name)}</button>`).join('') + (t==='vote'&&!v.tie?`<button class="skip" onclick="send({t:'vote',target:'skip'})">⏭️ Skip vote</button>`:'') + '</div>';
 }
 
+function syncGameBgm(v) {
+  const playing = !!v && v.phase !== 'lobby' && v.phase !== 'over' && !v.test;
+  if (!playing) { if (gameBgm && !gameBgm.paused) { gameBgm.pause(); gameBgm.currentTime = 0; } return; }
+  if (!gameBgm) { gameBgm = new Audio('./audio/bgm.mp3'); gameBgm.loop = true; gameBgm.volume = 0.35; gameBgm.preload = 'auto'; }
+  if (gameBgm.paused) { const p = gameBgm.play(); if (p && p.catch) p.catch(()=>{}); }
+}
+function fadeVictoryAudio() {
+  if (!victoryAudio) return;
+  const audio = victoryAudio, startVolume = audio.volume, start = performance.now(), duration = 450;
+  if (victoryFadeFrame) cancelAnimationFrame(victoryFadeFrame);
+  const fade = now => { const t = Math.min(1, (now-start)/duration); audio.volume = Math.max(0, startVolume*(1-t)); if (t<1) victoryFadeFrame=requestAnimationFrame(fade); else { audio.pause(); audio.currentTime=0; if(victoryAudio===audio)victoryAudio=null; victoryFadeFrame=null; } };
+  victoryFadeFrame=requestAnimationFrame(fade);
+}
 function showVictorySplash(winner, matchId) {
   if (!winner || !matchId || victorySplashMatch === matchId) return;
   const audioFile = winner === 'Mafia' ? 'mafiawin.mp3' : winner === 'Jester' ? 'jesterwin.mp3' : winner === 'Civilians' ? 'civilianwin.mp3' : null;
   if (!audioFile) return;
   victorySplashMatch = matchId;
-  clearTimeout(victorySplashTimer); clearTimeout(victoryAudioStopTimer);
+  clearTimeout(victorySplashTimer);
   if (victoryAudio) { victoryAudio.pause(); victoryAudio = null; }
   if (victoryFadeFrame) cancelAnimationFrame(victoryFadeFrame);
   const title = winner === 'Mafia' ? 'MAFIA VICTORY' : winner === 'Jester' ? 'THE JESTER WINS' : 'CIVILIANS VICTORY';
@@ -1859,23 +1873,16 @@ function showVictorySplash(winner, matchId) {
   const splash = document.createElement('div'); splash.id = 'victorySplash'; splash.setAttribute('role','button'); splash.setAttribute('aria-label','Victory screen. Tap to dismiss.'); splash.innerHTML = `<div class="victory-inner" style="--victory-color:${color}"><div class="victory-kicker">THE GAME HAS ENDED</div><div class="victory-title">${title}</div><div class="victory-rule"></div></div>`;
   document.body.appendChild(splash);
   const audio = new Audio('./audio/' + audioFile); audio.preload = 'auto'; audio.volume = 1; victoryAudio = audio;
+  audio.addEventListener('ended',()=>{if(victoryAudio===audio)victoryAudio=null;},{once:true});
   const play = audio.play(); if (play && typeof play.catch === 'function') play.catch(()=>{});
   victorySplashTimer = setTimeout(()=>{ const el=$('victorySplash'); if(el){el.classList.add('fade-out');setTimeout(()=>{if(el.isConnected)el.remove();},340);} },1660);
-  victoryAudioStopTimer = setTimeout(()=>{ if(victoryAudio===audio){audio.pause();audio.currentTime=0;victoryAudio=null;} },3000);
 }
 function dismissVictorySplash() {
-  const splash = $('victorySplash'); if (!splash) return;
-  clearTimeout(victorySplashTimer); clearTimeout(victoryAudioStopTimer);
-  splash.classList.add('fade-out');
-  if (victoryAudio) {
-    const audio=victoryAudio, startVolume=audio.volume, start=performance.now(), duration=320;
-    if(victoryFadeFrame)cancelAnimationFrame(victoryFadeFrame);
-    const fade=now=>{const t=Math.min(1,(now-start)/duration);audio.volume=Math.max(0,startVolume*(1-t));if(t<1)victoryFadeFrame=requestAnimationFrame(fade);else{audio.pause();audio.currentTime=0;victoryAudio=null;victoryFadeFrame=null;}};
-    victoryFadeFrame=requestAnimationFrame(fade);
-  }
-  setTimeout(()=>{if(splash.isConnected)splash.remove();},340);
+  const splash = $('victorySplash');
+  if (splash) { clearTimeout(victorySplashTimer); splash.classList.add('fade-out'); setTimeout(()=>{if(splash.isConnected)splash.remove();},340); }
+  fadeVictoryAudio();
 }
-document.addEventListener('click',()=>{if($('victorySplash'))dismissVictorySplash();},true);
+document.addEventListener('pointerdown',()=>{if(victoryAudio) dismissVictorySplash();},true);
 
 function render() {
   const v = V; if (!v) return;
@@ -1884,6 +1891,7 @@ function render() {
   if (v.you.role && v.phase !== 'lobby' && v.phase !== 'over') activateRoleTheme(v.you.role); else resetRoleTheme();
   if (!$('story')) { app.innerHTML = '<div id="top"></div><div id="story"></div><div id="bot"></div>'; lastBotHtml = ''; lastTopHtml = ''; chatDomSig = ''; ghostDomSig = ''; mafDomSig = ''; specDomSig = ''; }
   driveSounds(v);
+  syncGameBgm(v);
   if(v.phase==='over'&&!v.test) showVictorySplash(v.winner,v.matchId);
   if(v.phase==='over'&&!v.spectator&&!v.test){applyCompletedMatch(v);if(v.shapeshifterReveal&&revealShownFor!==v.matchId){revealShownFor=v.matchId;showShapeshifterReveal(v.shapeshifterReveal);}}
 
