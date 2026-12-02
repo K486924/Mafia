@@ -1904,7 +1904,10 @@ function toggleSound() {
   try { localStorage.setItem('mafia-muted', SFX.isEnabled() ? '0' : '1'); } catch(e) {}
   render();
 }
-const av = (n, frame='bronze', pfp='', playerId='') => { const f=FRAME_SET.find(x=>x.id===frame)||FRAME_SET[0]; return `<span class="av ${pfp?'has-pfp':''}" data-player-id="${esc(playerId)}">${esc((n||'?').charAt(0).toUpperCase())}${profilePic({pfp},'av-pfp')}${frameVisual(f,'av-frame-wrap')}</span>`; };
+const HIDDEN_PFP_KEY='mafia-hidden-pfps-v1';
+let hiddenPfpIds=(()=>{try{return new Set(JSON.parse(localStorage.getItem(HIDDEN_PFP_KEY)||'[]').map(String));}catch(e){return new Set();}})();
+function togglePlayerPfp(id){if(!id)return;if(hiddenPfpIds.has(String(id)))hiddenPfpIds.delete(String(id));else hiddenPfpIds.add(String(id));try{localStorage.setItem(HIDDEN_PFP_KEY,JSON.stringify([...hiddenPfpIds]));}catch(e){}if(V)render();}
+const av = (n, frame='bronze', pfp='', playerId='') => { const f=FRAME_SET.find(x=>x.id===frame)||FRAME_SET[0], hidden=hiddenPfpIds.has(String(playerId)); return `<span class="av ${pfp&&!hidden?'has-pfp':''}" data-player-id="${esc(playerId)}">${esc((n||'?').charAt(0).toUpperCase())}${hidden?'':profilePic({pfp},'av-pfp')}${frameVisual(f,'av-frame-wrap')}</span>`; };
 
 let oraSel = [];
 function oraPick(id) { oraSel = oraSel.includes(id) ? oraSel.filter(x => x !== id) : oraSel.length < 2 ? [...oraSel, id] : [oraSel[1], id]; render(); }
@@ -2075,7 +2078,7 @@ function render() {
   if (v.phase !== 'night' && v.phase !== 'lobby') h += mafHTML(v);   // ghosts can read the last Mafia chat
   h += ghostHTML(v);
   if (v.spectator) h += specChatHTML(v);
-  h += `<div class="players">${v.players.map(p => { const showRole = p.role && (!p.alive || v.phase === 'over' || (p.role === 'mafia' && isM(v.you.role)) || (v.testOpts && v.testOpts.god)); return `<div class="pc ${p.alive?'':'dead'}" ${v.host && p.id !== v.you.id && p.alive ? 'data-id="' + esc(p.id) + '"' : ''}>${av(p.name,p.frame,p.pfp,p.id)}<div><span class="nm">${esc(p.name)}${p.marked ? ' 👻' : ''}</span>${p.dc && p.alive ? '<small>⏳ reconnecting…</small>' : showRole ? `<small class="rl" data-rt="${roleTheme(p.role)}">${ROLES[p.role][2]} ${ROLES[p.role][0]}</small>` : ''}</div>${p.vt == null ? '' : `<span class="vdot ${p.vt ? 'yes' : 'no'}" role="img" aria-label="${p.vt ? 'voted' : 'has not voted'}" title="${p.vt ? 'Voted' : 'Has not voted yet'}"></span>`}</div>`; }).join('')}</div>`;
+  h += `<div class="players">${v.players.map(p => { const showRole = p.role && (!p.alive || v.phase === 'over' || (p.role === 'mafia' && isM(v.you.role)) || (v.testOpts && v.testOpts.god)); return `<div class="pc ${p.alive?'':'dead'}" data-player-id="${esc(p.id)}" ${v.host && p.id !== v.you.id && p.alive ? 'data-id="' + esc(p.id) + '"' : ''}>${av(p.name,p.frame,p.pfp,p.id)}<div><span class="nm">${esc(p.name)}${p.marked ? ' 👻' : ''}</span>${p.dc && p.alive ? '<small>⏳ reconnecting…</small>' : showRole ? `<small class="rl" data-rt="${roleTheme(p.role)}">${ROLES[p.role][2]} ${ROLES[p.role][0]}</small>` : ''}</div>${p.vt == null ? '' : `<span class="vdot ${p.vt ? 'yes' : 'no'}" role="img" aria-label="${p.vt ? 'voted' : 'has not voted'}" title="${p.vt ? 'Voted' : 'Has not voted yet'}"></span>`}</div>`; }).join('')}</div><p class="muted" style="font-size:12px;text-align:center;margin:7px 0 12px">👆 Double-tap a player to hide their PFP. Double-tap again to show it.</p>`;
   if (v.specN) h += `<p class="muted" style="margin-top:10px;text-align:center">👁 ${v.specN} watching</p>`;
   if (v.host && v.players.length > 1) h += '<p class="muted" style="margin-top:10px;text-align:center">Host: hold a player to kick them.</p>';
   h += `<button class="gray" style="margin-top:20px" onclick="leaveRoom()">${v.host?'End Game':v.phase==='over'?'Return to Menu':'Leave Room'}</button>`;
@@ -2167,6 +2170,7 @@ document.addEventListener('click', e => {
 }, { passive: true });
 ['touchstart', 'mousedown'].forEach(ev => app.addEventListener(ev, lpStart, { passive: true }));
 ['touchend', 'touchmove', 'touchcancel', 'mouseup', 'mouseleave'].forEach(ev => app.addEventListener(ev, lpEnd, { passive: true }));
+app.addEventListener('dblclick', e => { const player=e.target.closest&&e.target.closest('.pc[data-player-id]'); if(!player)return; e.preventDefault(); e.stopPropagation(); togglePlayerPfp(player.dataset.playerId); });
 app.addEventListener('contextmenu', e => { if (e.target.closest && e.target.closest('.pc[data-id]')) e.preventDefault(); });
 
 home();
