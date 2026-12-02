@@ -84,7 +84,7 @@
   .role-app-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px}
   .role-tile{min-width:0;min-height:83px;margin:0;padding:8px 2px!important;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--txt);touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
   .role-tile.enabled{border-color:var(--role-accent);background:var(--role-soft);box-shadow:inset 0 -2px 0 var(--role-accent)}
-  .role-tile.disabled{opacity:.52}.role-tile:disabled{cursor:default}
+  .role-tile.disabled{opacity:.52}.role-tile.view-only{cursor:default}
   .role-tile-icon{font-size:23px;line-height:1.1}.role-tile-name{font-size:10px;font-weight:700;line-height:1.15;text-align:center;overflow-wrap:anywhere}
   .role-tile-state{font-size:8px;letter-spacing:.8px;color:var(--mut)}.role-tile.enabled .role-tile-state{color:var(--role-accent)}
   .role-peek{display:none;margin-top:10px;padding:10px 12px;border:1px solid var(--role-accent);border-radius:8px;background:var(--role-soft);font-size:12px;line-height:1.45}
@@ -2045,7 +2045,7 @@ function render() {
       h += `<div class="card"><h3>🧭 Suggested lineup</h3><p><b>${lineup.name}</b></p><p class="muted">${lineup.note}</p><p>🔪 <b>${mafiaCount}</b> Mafia · ✨ <b>${lineup.roles.length}</b> special roles · 🧑‍🌾 <b>${civCount}</b> Civilians</p><p class="muted">Roles: ${lineup.roles.map(k=>ROLES[k][0]).join(', ')}. This is a recommendation, not a change to automatic role allocation.</p>${v.host ? `<button class="act" onclick="applyRolePreset(${JSON.stringify(lineup.roles).replace(/"/g,'&quot;')})">Apply suggested lineup</button>` : ''}</div>`; }
     const roleTile = k => {
       const r = ROLES[k], on = !!v.opts[k];
-      return `<button type="button" class="role-tile ${on?'enabled':'disabled'}" data-role-key="${k}" ${v.host?'':'disabled'}
+      return `<button type="button" class="role-tile ${on?'enabled':'disabled'} ${v.host?'':'view-only'}" data-role-key="${k}"
         onpointerdown="roleHoldStart('${k}')" onpointerup="roleHoldEnd('${k}')" onpointercancel="roleHoldEnd('${k}')" onpointerleave="roleHoldEnd('${k}')"
         oncontextmenu="event.preventDefault()" onclick="if(roleWasHeld){roleWasHeld=false;return;} ${v.host?`setOpt('${k}', ${!on})`:''}">
         <span class="role-tile-icon">${r[2]}</span><span class="role-tile-name">${r[0]}</span><span class="role-tile-state">${on?'ON':'OFF'}</span>
