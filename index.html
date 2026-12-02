@@ -142,7 +142,7 @@
   .games-picker-title { margin:0 0 14px; color:var(--gold); text-align:center; font-size:18px; letter-spacing:1px; }
   .games-picker-panel button { width:100%; margin:7px 0; }
   .profile-trigger { position:absolute; right:0; top:18px; width:44px; height:44px; padding:0; margin:0; border-radius:50%; background:#242321; border:0; color:var(--txt); display:flex; align-items:center; justify-content:center; font-size:18px; overflow:visible; }
-  .profile-trigger-pfp { position:absolute; inset:0; width:100%; height:100%; border-radius:50%; object-fit:cover; z-index:0; pointer-events:none; } .profile-trigger:has(.profile-trigger-pfp) { color:transparent; } 
+  .profile-trigger-pfp { position:absolute; inset:0; width:100%; height:100%; border-radius:50%; object-fit:cover; z-index:0; pointer-events:none; } .profile-trigger.has-pfp { color:transparent; } 
    .profile-trigger .profile-frame-img { position:absolute; width:68px; height:68px; max-width:none; left:50%; top:50%; transform:translate(-50%,-50%); object-fit:contain; pointer-events:none; z-index:1; }
   .profile-trigger:hover { border-color:var(--gold); background:#302b25; }
   .profile-modal { position:fixed; inset:0; z-index:80; background:rgba(0,0,0,.82); display:flex; align-items:center; justify-content:center; padding:14px; }
@@ -545,7 +545,7 @@ function home(msg) {
   const se = loadSession();
   let displaced = false; try { displaced = !!se && sessionStorage.getItem('mafia-displaced') === se.code; } catch(e) {}
   app.innerHTML = `
-    <div class="home-head"><button class="more-games-btn" aria-label="More games" title="More games" onclick="openGamesPicker()">+</button><h1>🕵️ MAFIA</h1><button class="profile-trigger" aria-label="Player profile" onclick="openProfile()">${esc((activeProfile()?.name||'P').charAt(0).toUpperCase())}${profilePic(activeProfile(),'profile-trigger-pfp')}${frameVisual(FRAME_SET.find(f=>f.id===activeProfile()?.frame)||FRAME_SET[0],'profile-frame-wrap')}</button></div>
+    <div class="home-head"><button class="more-games-btn" aria-label="More games" title="More games" onclick="openGamesPicker()">+</button><h1>🕵️ MAFIA</h1><button class="profile-trigger ${activeProfile()?.pfp?'has-pfp':''}" aria-label="Player profile" onclick="openProfile()">${esc((activeProfile()?.name||'P').charAt(0).toUpperCase())}${profilePic(activeProfile(),'profile-trigger-pfp')}${frameVisual(FRAME_SET.find(f=>f.id===activeProfile()?.frame)||FRAME_SET[0],'profile-frame-wrap')}</button></div>
     <div id="gamesPicker" class="games-picker hidden" onclick="if(event.target===this)closeGamesPicker()"><div class="games-picker-panel" role="dialog" aria-modal="true" aria-labelledby="gamesPickerTitle" onclick="event.stopPropagation()"><h2 class="games-picker-title" id="gamesPickerTitle">CHOOSE A GAME</h2><button onclick="window.location.href='https://k486924.github.io/Games/'">The Weight of Silence</button><button onclick="window.location.href='https://k486924.github.io/Pvp/'">Pixel Blade</button><button class="gray" onclick="closeGamesPicker()">Cancel</button></div></div>
     <p class="sub">Trust no one.</p>
     <div class="card">
