@@ -1834,7 +1834,7 @@ function toggleSound() {
   try { localStorage.setItem('mafia-muted', SFX.isEnabled() ? '0' : '1'); } catch(e) {}
   render();
 }
-const av = (n, frame='bronze') => { const f=FRAME_SET.find(x=>x.id===frame)||FRAME_SET[0]; return `<span class="av">${esc((n||'?').charAt(0).toUpperCase())}<img class="av-frame" src="./frames/${f.id}.png" alt="${f.name} frame" loading="lazy" onerror="this.style.display='none'"></span>`; };
+const av = (n, frame='bronze') => { const f=FRAME_SET.find(x=>x.id===frame)||FRAME_SET[0]; return `<span class="av">${esc((n||'?').charAt(0).toUpperCase())}<img class="av-frame" src="./frames/${f.name}.png" alt="${f.name} frame" loading="lazy" onerror="this.style.display='none'"></span>`; };
 
 let oraSel = [];
 function oraPick(id) { oraSel = oraSel.includes(id) ? oraSel.filter(x => x !== id) : oraSel.length < 2 ? [...oraSel, id] : [oraSel[1], id]; render(); }
