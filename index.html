@@ -77,7 +77,8 @@
   .grid button:hover, .grid button:active { border-color: var(--role-accent); background: var(--role-soft); }
   .grid button.sel { border-color: var(--role-accent); background: var(--role-soft); box-shadow: inset 3px 0 0 var(--role-accent); }
   .grid button.skip { grid-column: 1 / -1; justify-content: center; color: var(--mut); }
-  .av { width: 30px; height: 30px; border-radius: 50%; background: #2B2722; border: 1px solid var(--bronze); color: var(--gold); display: inline-flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600; flex: none; }
+  .av { position:relative; width:30px; height:30px; border-radius:50%; background:#2B2722; border:1px solid var(--bronze); color:var(--gold); display:inline-flex; align-items:center; justify-content:center; font-size:13px; font-weight:600; flex:none; z-index:0; }
+  .av .av-frame { position:absolute; width:46px; height:46px; max-width:none; left:50%; top:50%; transform:translate(-50%,-50%); object-fit:contain; pointer-events:none; z-index:1; }
   .players { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 16px; }
   .pc { display: flex; align-items: center; gap: 8px; background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font-size: 14px; animation: rise .4s both; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
   .pc small { display: block; color: var(--mut); font-size: 11px; }
@@ -525,7 +526,7 @@ function create(retryName) {
     clearTimeout(timeout);
     myId = id;
     saveSession(code, myName);
-    G = { phase:'lobby', round:0, opts:{...DEFAULT_OPTS}, players:[{id, name:myName, alive:true, conn:null, profileId:activeProfile()?.id||null, joinN:0}], spectators:[], joinSeq:1, hostGen:0, hostChanges:0, hostToken:getToken(), timeline:[], ghostVotes:{}, recap:null, acts:{}, votes:{}, nominations:{}, candidates:[], voteHistory:[], ghostPredictions:{}, log:[], info:{}, chat:[], chatN:0, ghost:[], ghostN:0, maf:[], mafN:0 };
+    G = { phase:'lobby', round:0, opts:{...DEFAULT_OPTS}, players:[{id, name:myName, alive:true, conn:null, profileId:activeProfile()?.id||null, frame:activeProfile()?.frame||'bronze', joinN:0}], spectators:[], joinSeq:1, hostGen:0, hostChanges:0, hostToken:getToken(), timeline:[], ghostVotes:{}, recap:null, acts:{}, votes:{}, nominations:{}, candidates:[], voteHistory:[], ghostPredictions:{}, log:[], info:{}, chat:[], chatN:0, ghost:[], ghostN:0, maf:[], mafN:0 };
     push();
   });
 
@@ -550,7 +551,7 @@ function hostMsg(c, d) {
     const ex = token && G.players.find(p => p.token === token && !p.gone);
     if (ex) {   // reconnect: keep the ORIGINAL id/slot (ex.id stays the old peer id on purpose; votes, acts and the view all key off it)
       const old = ex.conn;
-      ex.conn = c; ex.dcAt = null;
+      ex.conn = c; ex.dcAt = null; if(FRAME_SET.some(f=>f.id===d.frame)) ex.frame=d.frame;
       if (G.auto && G.auto[ex.id]) {   // let them still act this round
         if (G.phase === 'night' && G.acts[ex.id] === null) delete G.acts[ex.id];
         if ((G.phase === 'day' || G.phase === 'retrial') && G.votes[ex.id] === 'skip') delete G.votes[ex.id];
@@ -584,7 +585,7 @@ function hostMsg(c, d) {
     const base = String(d.name || '').trim().slice(0, 12) || 'Player';
     let n = base, i = 1;
     while (G.players.some(p => p.name === n)) { const suf = String(i++); n = base.slice(0, Math.max(1, 12 - suf.length)) + suf; if (i > 200) return c.send({t:'err', m:'Room is full'}); }
-    G.players.push({ id: c.peer, name: n, alive: true, conn: c, token: token || null, profileId: String(d.profileId||'').slice(0,40), joinN: G.joinSeq++ });
+    G.players.push({ id: c.peer, name: n, alive: true, conn: c, token: token || null, profileId: String(d.profileId||'').slice(0,40), frame: FRAME_SET.some(f=>f.id===d.frame)?d.frame:'bronze', joinN: G.joinSeq++ });
     push(); return;
   }
   const sp0 = (G.spectators || []).find(x => x.conn === c);
@@ -1361,7 +1362,7 @@ const hid = p => ['shapeshift', 'judge', 'rebel'].includes(G.phase) && !prompted
 function view(p) {
   return {
     gen: G.hostGen || 0, hostChanges: G.hostChanges || 0, succ: G.opts.handover === false ? [] : succession().map(x => x.id), specN: (G.spectators || []).filter(x => x.conn || x.bot).length, ghostVote: (!p.alive && p.role) ? ((G.ghostVotes || {})[p.id] || null) : null, ghostTally: (!p.alive && p.role) ? ghostTally() : {}, recap: G.phase === 'over' ? (G.recap || null) : null, test: !!G.testMode, testRole: G.testRole || '', testOpts: { speed: G.botSpeed || 'normal', paused: !!G.botsPaused, god: !!(G.testMode && G.godView && p === G.players[0]), auto: !!G.autoHost }, whisper: (G.whisper && G.whisper.to === p.id && p.alive) ? G.whisper.text : '',
-    phase: hid(p) ? 'day' : G.phase, code, round: G.round, host: p.id === myId, opts: {...G.opts}, left: !G.deadline ? null : hid(p) ? 0 : Math.max(0, G.deadline - Date.now()), counting: hid(p), tie: G.phase === 'retrial' ? G.tieIds : G.phase === 'judge' && p.id === G.judgeId ? G.tieIds : null, silenced: isSilenced(p.id), players: G.players.map(x => ({ id: x.id, name: publicName(x), alive: x.alive, marked: !!(G.markedId && G.markedId === x.id && x.alive), dc: !!x.dcAt, vt: (G.opts.voteDots !== false && (G.phase === 'day' || G.phase === 'retrial') && x.alive && !isSilenced(x.id)) ? (x.id in G.votes) : null, role: (G.phase==='over'||(!x.alive&&(G.opts.revealDead!==false||(!p.alive&&p.role)))||(G.testMode&&G.godView&&p===G.players[0])) ? x.role : (isM(p.role)&&isM(x.role)) ? 'mafia' : null })),
+    phase: hid(p) ? 'day' : G.phase, code, round: G.round, host: p.id === myId, opts: {...G.opts}, left: !G.deadline ? null : hid(p) ? 0 : Math.max(0, G.deadline - Date.now()), counting: hid(p), tie: G.phase === 'retrial' ? G.tieIds : G.phase === 'judge' && p.id === G.judgeId ? G.tieIds : null, silenced: isSilenced(p.id), players: G.players.map(x => ({ id: x.id, name: publicName(x), alive: x.alive, marked: !!(G.markedId && G.markedId === x.id && x.alive), dc: !!x.dcAt, vt: (G.opts.voteDots !== false && (G.phase === 'day' || G.phase === 'retrial') && x.alive && !isSilenced(x.id)) ? (x.id in G.votes) : null, role: (G.phase==='over'||(!x.alive&&(G.opts.revealDead!==false||(!p.alive&&p.role)))||(G.testMode&&G.godView&&p===G.players[0])) ? x.role : (isM(p.role)&&isM(x.role)) ? 'mafia' : null, frame: FRAME_SET.some(f=>f.id===x.frame)?x.frame:'bronze' })),
     you: { id: p.id, role: p.role, alive: p.alive }, log: G.log.slice(-5), logBase: Math.max(0, G.log.length - 5), chat: G.chat, chatN: G.chatN || 0, maf: ((G.phase === 'night' && p.alive && isM(p.role)) || (!p.alive && p.role && G.phase !== 'lobby' && G.opts.ghostMafia !== false)) ? (G.maf || []) : [], mafN: ((G.phase === 'night' && p.alive && isM(p.role)) || (!p.alive && p.role && G.phase !== 'lobby' && G.opts.ghostMafia !== false)) ? (G.mafN || 0) : 0, ghost: (p.alive || G.opts.ghostChat === false) ? [] : (G.ghost || []), ghostN: (p.alive || G.opts.ghostChat === false) ? 0 : (G.ghostN || 0), info: G.info[p.id] || '', winner: G.winner, matchId:G.matchId||null, matchFacts:G.phase==='over'?(G.matchFacts&&G.matchFacts[p.id]?{...G.matchFacts[p.id],role:p.role}:null):null, shapeshifterReveal:G.phase==='over'&&G.winner==='Mafia'&&G.shifterReveal?{...G.shifterReveal}:null, candidates: (G.candidates || []).map(id => ({id, name:publicName(G.players.find(x => x.id === id) || {name:'Unknown'})})), voteHistory: G.phase === 'over' ? (G.voteHistory || []) : [], ghostPrediction: !p.alive ? (G.ghostPredictions || {})[p.id] || null : null, predictionCorrect: G.phase === 'over' && !p.alive && (G.ghostPredictions || {})[p.id] ? (G.ghostPredictions || {})[p.id] === G.winner : null,
     need: (G.phase==='night'&&needsAct(p)&&!(p.id in G.acts))?'act':(G.phase==='nomination'&&p.alive&&!(p.id in (G.nominations||{})))?'nominate':((G.phase==='day'||G.phase==='retrial')&&p.alive&&!isSilenced(p.id)&&!(p.id in G.votes))?'vote':null,
     voted: (G.phase === 'day' || G.phase === 'retrial') && p.id in G.votes, nominated: G.phase === 'nomination' && p.id in (G.nominations||{}), waiting: G.phase === 'nomination' ? waitingNominators().length : (G.phase === 'day' || G.phase === 'retrial') ? waitingVoters().length : 0
@@ -1407,7 +1408,7 @@ function join(codeArg, nameArg, isReconnect) {
     hostConn = hc;
     hc.on('open', () => {
       connected = true;
-      hc.send({t:'join', name:n, token:getToken(), profileId:activeProfile()?.id||null});
+      hc.send({t:'join', name:n, token:getToken(), profileId:activeProfile()?.id||null, frame:activeProfile()?.frame||'bronze'});
       saveSession(c, n);
     });
     hc.on('data', d => {
@@ -1519,7 +1520,7 @@ function ghostHTML(v) {
     <button id="ghostToggle" class="chat-toggle" onclick="toggleGhostBox()"><span>👻 Ghost Chat <span id="ghostBadge" class="chat-badge hidden"></span></span><span class="chev">▼</span></button>
     <div id="ghostBody" class="chat-body">
       <p class="muted" style="font-size:12px;margin-bottom:6px">Ghost view: you can follow the public discussion, the match log and the Mafia's private chat, and talk with the other eliminated players. You cannot affect the game, except by naming one grudge.</p>
-      ${v.opts.ghostGrudge === false ? '' : ['discussion','nomination','defense','day','retrial'].includes(v.phase) && !isM(v.you.role) ? `<div class="card" style="margin:8px 0"><h3>👻 Ghost grudge</h3><p class="muted">Pick one living player. Before the night starts, the narrator announces who the ghosts hold a grudge on. The pick is marked with 👻 for everyone for one round, and the Detective gets a secret whisper about how many ghosts agree. Ghosts can be wrong.</p><div class="grid">${v.players.filter(p => p.alive).map(p => `<button class="${v.ghostVote === p.id ? 'sel' : ''}" data-id="${esc(p.id)}" onclick="send({t:'ghostVote',target:this.dataset.id})">${av(p.name)}${esc(p.name)}${v.ghostTally && v.ghostTally[p.id] ? ' (' + v.ghostTally[p.id] + ')' : ''}</button>`).join('')}</div></div>` : (isM(v.you.role) && ['discussion','nomination','defense','day','retrial'].includes(v.phase) ? '<p class="muted" style="font-size:12px;margin:6px 0">Mafia ghosts cannot name a grudge.</p>' : '')}
+      ${v.opts.ghostGrudge === false ? '' : ['discussion','nomination','defense','day','retrial'].includes(v.phase) && !isM(v.you.role) ? `<div class="card" style="margin:8px 0"><h3>👻 Ghost grudge</h3><p class="muted">Pick one living player. Before the night starts, the narrator announces who the ghosts hold a grudge on. The pick is marked with 👻 for everyone for one round, and the Detective gets a secret whisper about how many ghosts agree. Ghosts can be wrong.</p><div class="grid">${v.players.filter(p => p.alive).map(p => `<button class="${v.ghostVote === p.id ? 'sel' : ''}" data-id="${esc(p.id)}" onclick="send({t:'ghostVote',target:this.dataset.id})">${av(p.name,p.frame)}${esc(p.name)}${v.ghostTally && v.ghostTally[p.id] ? ' (' + v.ghostTally[p.id] + ')' : ''}</button>`).join('')}</div></div>` : (isM(v.you.role) && ['discussion','nomination','defense','day','retrial'].includes(v.phase) ? '<p class="muted" style="font-size:12px;margin:6px 0">Mafia ghosts cannot name a grudge.</p>' : '')}
       ${v.opts.ghostPredict === false ? '' : v.phase === 'over' ? (v.ghostPrediction ? `<p class="muted">Your prediction: <b>${esc(v.ghostPrediction)}</b> — ${v.predictionCorrect ? 'Correct!' : 'Not this time.'}</p>` : '') : v.ghostPrediction ? `<p class="muted">🔮 Your private prediction: <b>${esc(v.ghostPrediction)}</b>. It will be revealed after the match.</p>` : `<div class="card" style="margin:8px 0"><p class="muted">Make one private prediction about the winning side. Living players cannot see it.</p><div class="grid"><button onclick="send({t:'ghostPredict',winner:'Mafia'})">🔪 Mafia</button><button onclick="send({t:'ghostPredict',winner:'Civilians'})">🧑‍🌾 Civilians</button><button class="skip" onclick="send({t:'ghostPredict',winner:'Jester'})">🤡 Jester</button></div></div>`}
       ${v.opts.ghostChat === false ? '' : `<div class="chat-messages-wrap">
         <div id="ghostMessages" class="chat-messages" onscroll="ghostScrolled()"></div>
@@ -1826,14 +1827,14 @@ function toggleSound() {
   try { localStorage.setItem('mafia-muted', SFX.isEnabled() ? '0' : '1'); } catch(e) {}
   render();
 }
-const av = n => `<span class="av">${esc(n.charAt(0).toUpperCase())}</span>`;
+const av = (n, frame='bronze') => { const f=FRAME_SET.find(x=>x.id===frame)||FRAME_SET[0]; return `<span class="av">${esc((n||'?').charAt(0).toUpperCase())}<img class="av-frame" src="./frames/${f.id}.png" alt="${f.name} frame" loading="lazy" onerror="this.style.display='none'"></span>`; };
 
 let oraSel = [];
 function oraPick(id) { oraSel = oraSel.includes(id) ? oraSel.filter(x => x !== id) : oraSel.length < 2 ? [...oraSel, id] : [oraSel[1], id]; render(); }
 function oraGo() { if (oraSel.length === 2) { send({t:'oracle', a: oraSel[0], b: oraSel[1]}); oraSel = []; } }
 function btns(v, t) {
   const ok = p => p.alive && (t === 'vote' ? p.id !== v.you.id && (!v.tie || v.tie.includes(p.id)) && (v.tie || !v.candidates || !v.candidates.length || v.candidates.some(c=>c.id===p.id)) : t === 'nominate' ? p.id !== v.you.id : t === 'shapeshift' ? (p.id !== v.you.id && p.role === 'mafia') : (v.you.role === 'doctor' && v.opts.doctorSelf !== false) || (p.id !== v.you.id && !(isM(v.you.role) && p.role === 'mafia')));
-  return '<div class="grid">' + v.players.filter(ok).map((p, i) => `<button style="animation-delay:${i * 60}ms" data-t="${t}" data-id="${esc(p.id)}" onclick="send({t:this.dataset.t,target:this.dataset.id})">${av(p.name)}${esc(p.name)}</button>`).join('') + (t==='vote'&&!v.tie?`<button class="skip" onclick="send({t:'vote',target:'skip'})">⏭️ Skip vote</button>`:'') + '</div>';
+  return '<div class="grid">' + v.players.filter(ok).map((p, i) => `<button style="animation-delay:${i * 60}ms" data-t="${t}" data-id="${esc(p.id)}" onclick="send({t:this.dataset.t,target:this.dataset.id})">${av(p.name,p.frame)}${esc(p.name)}</button>`).join('') + (t==='vote'&&!v.tie?`<button class="skip" onclick="send({t:'vote',target:'skip'})">⏭️ Skip vote</button>`:'') + '</div>';
 }
 
 function render() {
@@ -1919,7 +1920,7 @@ function render() {
     if (v.phase === 'night') {
       h += mafHTML(v);
       if (v.need === 'act' && v.you.role === 'oracle') {
-        h += `<p style="margin-top:8px">Pick two players to compare (${oraSel.length}/2):</p><div class="grid">` + v.players.filter(p => p.alive).map(p => `<button class="${oraSel.includes(p.id) ? 'sel' : ''}" data-id="${esc(p.id)}" onclick="oraPick(this.dataset.id)">${av(p.name)}${esc(p.name)}</button>`).join('') + `</div>`;
+        h += `<p style="margin-top:8px">Pick two players to compare (${oraSel.length}/2):</p><div class="grid">` + v.players.filter(p => p.alive).map(p => `<button class="${oraSel.includes(p.id) ? 'sel' : ''}" data-id="${esc(p.id)}" onclick="oraPick(this.dataset.id)">${av(p.name,p.frame)}${esc(p.name)}</button>`).join('') + `</div>`;
         if (oraSel.length === 2) h += `<button class="act" onclick="oraGo()">🔮 Reveal</button>`;
         h += `<button class="gray" onclick="send({t:'oraclePass'})">Not tonight</button>`;
       }
@@ -1958,7 +1959,7 @@ function render() {
   if (v.phase !== 'night' && v.phase !== 'lobby') h += mafHTML(v);   // ghosts can read the last Mafia chat
   h += ghostHTML(v);
   if (v.spectator) h += specChatHTML(v);
-  h += `<div class="players">${v.players.map(p => { const showRole = p.role && (!p.alive || v.phase === 'over' || (p.role === 'mafia' && isM(v.you.role)) || (v.testOpts && v.testOpts.god)); return `<div class="pc ${p.alive?'':'dead'}" ${v.host && p.id !== v.you.id && p.alive ? 'data-id="' + esc(p.id) + '"' : ''}>${av(p.name)}<div><span class="nm">${esc(p.name)}${p.marked ? ' 👻' : ''}</span>${p.dc && p.alive ? '<small>⏳ reconnecting…</small>' : showRole ? `<small class="rl" data-rt="${roleTheme(p.role)}">${ROLES[p.role][2]} ${ROLES[p.role][0]}</small>` : ''}</div>${p.vt == null ? '' : `<span class="vdot ${p.vt ? 'yes' : 'no'}" role="img" aria-label="${p.vt ? 'voted' : 'has not voted'}" title="${p.vt ? 'Voted' : 'Has not voted yet'}"></span>`}</div>`; }).join('')}</div>`;
+  h += `<div class="players">${v.players.map(p => { const showRole = p.role && (!p.alive || v.phase === 'over' || (p.role === 'mafia' && isM(v.you.role)) || (v.testOpts && v.testOpts.god)); return `<div class="pc ${p.alive?'':'dead'}" ${v.host && p.id !== v.you.id && p.alive ? 'data-id="' + esc(p.id) + '"' : ''}>${av(p.name,p.frame)}<div><span class="nm">${esc(p.name)}${p.marked ? ' 👻' : ''}</span>${p.dc && p.alive ? '<small>⏳ reconnecting…</small>' : showRole ? `<small class="rl" data-rt="${roleTheme(p.role)}">${ROLES[p.role][2]} ${ROLES[p.role][0]}</small>` : ''}</div>${p.vt == null ? '' : `<span class="vdot ${p.vt ? 'yes' : 'no'}" role="img" aria-label="${p.vt ? 'voted' : 'has not voted'}" title="${p.vt ? 'Voted' : 'Has not voted yet'}"></span>`}</div>`; }).join('')}</div>`;
   if (v.specN) h += `<p class="muted" style="margin-top:10px;text-align:center">👁 ${v.specN} watching</p>`;
   if (v.host && v.players.length > 1) h += '<p class="muted" style="margin-top:10px;text-align:center">Host: hold a player to kick them.</p>';
   h += `<button class="gray" style="margin-top:20px" onclick="leaveRoom()">${v.host?'End Game':v.phase==='over'?'Return to Menu':'Leave Room'}</button>`;
