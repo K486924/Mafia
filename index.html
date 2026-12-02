@@ -62,6 +62,7 @@
   #story { margin: 14px 0; min-height: 10px; }
   .line { margin: 10px 0; font-size: 16px; line-height: 1.6; color: var(--txt); }
   .line.phase { font-family: var(--serif); font-size: 18px; font-style: italic; padding-left: 10px; border-left: 3px solid var(--role-accent); }
+  .line.narrator { color:#B99A78; }
   .line.role, .line.info { color: var(--role-accent); }
   .line.role { display: block; }
   .w { opacity: 0; display: inline-block; animation: fadeWord .6s forwards; }
@@ -1232,15 +1233,16 @@ const SUSPICION = [
 ];
 function nextNightLine() {
   G.factHist = G.factHist || [];
+  // Player-targeted suspicion is deliberately rare: 3% per narrator appearance.
+  const living = G.players.filter(p => p.alive);
+  if (living.length && Math.random() < 0.03) {
+    const target = living[Math.floor(Math.random() * living.length)];
+    const tpl = SUSPICION[Math.floor(Math.random() * SUSPICION.length)];
+    return tpl(publicName(target));
+  }
   const hist = new Set(G.factHist);
   const pool = [];
   NIGHT_FACTS.forEach((text, i) => { if (!hist.has('f' + i)) pool.push({ key: 'f' + i, text }); });
-  G.players.filter(p => p.alive).forEach(p => {
-    if (!hist.has('q' + p.id)) {
-      const tpl = SUSPICION[Math.floor(Math.random() * SUSPICION.length)];
-      pool.push({ key: 'q' + p.id, text: tpl(publicName(p)) });
-    }
-  });
   if (!pool.length) { G.factHist = []; return nextNightLine(); }
   const pick = pool[Math.floor(Math.random() * pool.length)];
   G.factHist.push(pick.key);
@@ -2003,7 +2005,7 @@ function render() {
   if (v.phase === 'lobby') { if (seenLog >= 0 || lastKey || roleShown) { resetStory(); $('story').innerHTML = ''; } }
   else {
     if (!roleShown) { roleShown = true; if (v.spectator) say('👁 You are watching as a spectator. You can follow the public chat and the log, but you cannot play.', 'role'); else { const r = ROLES[v.you.role]; say('You are the ' + r[0] + '. ' + r[1], 'role'); } }
-    v.log.forEach((l, i) => { if (v.logBase + i > seenLog) { seenLog = v.logBase + i; say(l); } });
+    v.log.forEach((l, i) => { if (v.logBase + i > seenLog) { seenLog = v.logBase + i; if (l.startsWith('📜 ')) say(l.slice(2), 'narrator'); else say(l); } });
     const key = v.phase + v.round;
     if (key !== lastKey && ['night','discussion','nomination','defense','day'].includes(v.phase)) {
       lastKey = key;
@@ -2167,7 +2169,7 @@ setInterval(() => {
     if (G && G.phase === 'nomination' && G.deadline && now >= G.deadline) resolveNominations();
     if (G && G.phase === 'defense' && G.deadline && now >= G.deadline) startFinalVote();
     if (G && G.phase === 'night' && G.factAt && now >= G.factAt) {   // narrator line (before the auto-resolve check so sunrise follows it)
-      G.factAt = null; G.log.push(nextNightLine()); push();
+      G.factAt = null; G.log.push('📜 ' + nextNightLine()); push();
     }
     if (G && G.phase === 'night' && G.deadline && now >= G.deadline) {   // idle players are skipped
       G.players.forEach(p => { if (needsAct(p) && !(p.id in G.acts)) G.acts[p.id] = null; });
