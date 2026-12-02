@@ -26,7 +26,7 @@
   body[data-role="doctor"]       { --role-accent:#42CDE0; --role-soft:rgba(66,205,224,.12); }
   body[data-role="detective"]    { --role-accent:#64748B; --role-soft:rgba(100,116,139,.16); }
   html, body { min-height: 100%; }
-  body { font-family: var(--sans); background: linear-gradient(180deg, var(--bg2), var(--bg1) 60%) fixed; color: var(--txt); padding: 16px; display: flex; justify-content: center; }
+  body { font-family: var(--sans); background: linear-gradient(180deg, var(--bg2), var(--bg1) 60%); color: var(--txt); padding: 16px; display: flex; justify-content: center; }
   body.night { --bg2:#0e0e0e; --bg1:#0a0a0a; }
   button, input, select { font-family: inherit; }
   .app { width: 100%; max-width: 480px; padding-bottom: 30px; }
@@ -231,6 +231,16 @@
   .reveal-screen button { max-width:230px; }
 .rc-line{display:flex;gap:8px;margin:5px 0;font-size:14px;line-height:1.35}.rc-line.good{color:#8fd99a}.rc-line.bad{color:#f0948f}.rc-tip{margin:8px 0;font-size:14px;line-height:1.45}.rc-tip.good{color:#8fd99a}.spec-banner{border-style:dashed}
 
+  /* Dynamic game state can rebuild #bot. Keep recreated cards/player rows still
+     after the first paint so every vote/update does not replay entrance animations. */
+  #bot[data-stable="1"] .card,
+  #bot[data-stable="1"] .pc,
+  #bot[data-stable="1"] .grid button,
+  #bot[data-stable="1"] .chat div { animation: none !important; }
+  @media (prefers-reduced-motion: reduce) {
+    #bot .card, #bot .pc, #bot .grid button, #bot .chat div,
+    #story .w { animation: none !important; opacity: 1 !important; }
+  }
   .role-assignment{position:fixed;inset:0;z-index:120;background:rgba(4,5,7,.88);display:flex;align-items:flex-start;justify-content:center;padding:clamp(14px,5vh,42px) 16px 20px;overflow:auto;animation:roleAssignBackdrop .22s ease-out both;touch-action:pan-y}
   .role-assignment-panel{width:min(100%,430px);margin-top:2vh;background:linear-gradient(155deg,#24211d 0%,#111214 62%,#171416 100%);border:1px solid #8b704c;border-radius:20px;padding:clamp(22px,6vw,32px) 24px 18px;text-align:center;box-shadow:0 22px 80px #000c, inset 0 1px #ffffff12;animation:roleAssignIn .34s cubic-bezier(.2,.8,.2,1) both}
   .role-assignment-kicker{font-size:10px;font-weight:800;letter-spacing:3px;color:#c7a775}
@@ -616,10 +626,10 @@ function pump(g) {
   d.className = 'line ' + (it.cls || '');
   const ws = it.text.split(' ');
   d.innerHTML = ws.map((w, i) => `<span class="w" style="animation-delay:${i * WORD_MS}ms">${esc(w)}</span>`).join(' ');
+  // Appending story text must not move the whole page; mobile smooth scrolling
+  // here made narrator updates feel like the game screen was flashing/reloading.
   st.appendChild(d);
   while (st.children.length > 7) st.removeChild(st.firstChild);
-  const nearBottom = (window.innerHeight + window.scrollY) >= document.body.scrollHeight - 200;
-  if (nearBottom && !/^(INPUT|TEXTAREA)$/.test((document.activeElement || {}).tagName)) d.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   setTimeout(() => pump(g), ws.length * WORD_MS + 500);
 }
 
@@ -2197,7 +2207,13 @@ function render() {
     const mb = $('mafMessages'), mp = $('mafNewBtn');
     mafRestore = (mb && mafExpanded && mafDomSig !== '') ? { top: mb.scrollTop, bottom: mb.scrollTop + mb.clientHeight >= mb.scrollHeight - 5, pill: !!mp && !mp.classList.contains('hidden') } : null;
     const si = $('specInput'), sval = si ? si.value : '', sFocus = si && document.activeElement === si;
-    $('bot').innerHTML = h; lastBotHtml = h; chatDomSig = ''; ghostDomSig = ''; mafDomSig = ''; specDomSig = '';
+    const botNode = $('bot');
+    const keepPageY = window.scrollY;
+    botNode.innerHTML = h; lastBotHtml = h; chatDomSig = ''; ghostDomSig = ''; mafDomSig = ''; specDomSig = '';
+    // Mark after the first paint: initial entrance motion remains, later state
+    // updates replace content without replaying animations or jumping the page.
+    if (botNode.dataset.stable !== '1') requestAnimationFrame(() => { if (botNode.isConnected) botNode.dataset.stable = '1'; });
+    if (Math.abs(window.scrollY - keepPageY) > 2) window.scrollTo(0, keepPageY);
     const nsi = $('specInput'); if (nsi && sval) { nsi.value = sval; if (sFocus) nsi.focus(); }
     const ni = $('chatInput'); if (ni && val) { ni.value = val; if (hadFocus) ni.focus(); }
     const ngi = $('ghostInput'); if (ngi && gval) { ngi.value = gval; if (gFocus) ngi.focus(); }
