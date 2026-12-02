@@ -1848,7 +1848,7 @@ function btns(v, t) {
 }
 
 function syncGameBgm(v) {
-  const playing = !!v && v.phase !== 'lobby' && v.phase !== 'over' && !v.test;
+  const playing = !!v && v.phase !== 'lobby' && v.phase !== 'over';
   if (!playing) { if (gameBgm && !gameBgm.paused) { gameBgm.pause(); gameBgm.currentTime = 0; } return; }
   if (!gameBgm) { gameBgm = new Audio('./audio/bgm.mp3'); gameBgm.loop = true; gameBgm.volume = 0.35; gameBgm.preload = 'auto'; }
   if (gameBgm.paused) { const p = gameBgm.play(); if (p && p.catch) p.catch(()=>{}); }
