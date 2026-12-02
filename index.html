@@ -99,6 +99,12 @@
   .chk input { width: 18px; height: 18px; margin: 2px 0 0; padding: 0; flex: none; accent-color: var(--bronze); border: 0; background: none; border-radius: 0; }
   .chk small { display: block; color: var(--mut); font-size: 12px; }
   .chk.off { opacity: .4; }
+  .rules-advanced { margin-top: 12px; border: 1px solid var(--line); border-radius: 8px; background: rgba(0,0,0,.12); overflow: hidden; }
+  .rules-advanced > summary { list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px; color: var(--txt); font-size: 14px; font-weight: 600; cursor: pointer; user-select: none; }
+  .rules-advanced > summary::-webkit-details-marker { display: none; }
+  .rules-advanced > summary::after { content: '＋'; color: var(--bronze); font-size: 18px; line-height: 1; }
+  .rules-advanced[open] > summary::after { content: '−'; }
+  .rules-advanced-body { padding: 0 12px 10px; border-top: 1px solid var(--line); }
   select { width: 100%; padding: 12px; border-radius: 8px; border: 1px solid var(--line); background: #151515; color: var(--txt); font-size: 16px; outline: none; }
   .section-h { font-size: 12px; color: var(--bronze); text-transform: uppercase; letter-spacing: 1.5px; margin: 14px 0 4px; }
   .prompt-card { background: var(--role-soft); border: 1px solid var(--role-accent); padding: 16px; border-radius: 10px; margin: 12px 0; }
@@ -1620,9 +1626,10 @@ function rulesHTML(v) {
     return v.host
       ? `<label class="chk"><input type="checkbox" ${on ? 'checked' : ''} onchange="setOpt('${r[0]}', this.checked)"><span>${r[1]} <b>${r[2]}</b><small>${r[3]}</small></span></label>`
       : `<div class="chk ${on ? '' : 'off'}"><span>${r[1]} <b>${r[2]}</b>${on ? `<small>${r[3]}</small>` : ' — off'}</span></div>`; };
+  const advanced = RULES.map(g => `<p class="section-h">${g[0]}</p>` + g[1].map(row).join('')).join('');
   return `<div class="card"><h3>📏 Game rules</h3><p class="muted" style="font-size:12px;margin-bottom:6px">${v.host ? 'Set the house rules before you start. Everyone can see them, and they cannot change once the match begins.' : 'The host sets these before the match. They cannot change once it begins.'}</p>`
-    + (v.host ? `<div class="grid"><button class="gray" onclick="send({t:'rulePreset',name:'classic'})">Classic</button><button class="gray" onclick="send({t:'rulePreset',name:'chill'})">Chill</button><button class="gray" onclick="send({t:'rulePreset',name:'hardcore'})">Hardcore</button></div>` : '')
-    + RULES.map(g => `<p class="section-h">${g[0]}</p>` + g[1].map(row).join('')).join('') + `</div>`;
+    + (v.host ? `<div class="grid"><button class="gray" onclick="send({t:'rulePreset',name:'chill'})">Chill</button><button class="gray" onclick="send({t:'rulePreset',name:'classic'})">Classic</button><button class="gray" onclick="send({t:'rulePreset',name:'hardcore'})">Hardcore</button></div>` : '')
+    + `<details class="rules-advanced" ontoggle="window.rulesExpanded=this.open" ${window.rulesExpanded ? 'open' : ''}><summary>More game rules <span class="muted" style="font-size:11px;font-weight:400">Advanced settings</span></summary><div class="rules-advanced-body">${advanced}</div></details></div>`;
 }
 function testSettingsHTML(v) {
   const o = v.testOpts || {};
