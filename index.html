@@ -2298,12 +2298,14 @@ function render() {
   if (!$('story')) { app.innerHTML = '<div id="top"></div><div id="story"></div><div id="bot"></div>'; lastBotHtml = ''; lastTopHtml = ''; chatDomSig = ''; ghostDomSig = ''; mafDomSig = ''; specDomSig = ''; }
   driveSounds(v);
   syncGameBgm(v);
+  // Show every execution reveal, even when the game continues into the next night.
+  if(v.executionReveal && v.executionReveal.id !== executionRevealShown){
+    executionRevealShown=v.executionReveal.id;
+    showExecutionReveal(v.executionReveal);
+  }
   if(v.phase==='over'){
     pendingVictorySplash = {winner:v.winner, matchId:v.matchId};
-    if(v.executionReveal && v.executionReveal.id !== executionRevealShown){
-      executionRevealShown=v.executionReveal.id;
-      showExecutionReveal(v.executionReveal);
-    } else if(!$('executionReveal')) {
+    if(!$('executionReveal')){
       showVictorySplash(v.winner,v.matchId);
       pendingVictorySplash = null;
     }
