@@ -915,9 +915,11 @@ function botObserveChat(speaker, message) {
   const stance = accuses ? 'accuse' : defends ? 'defend' : questions ? 'question' : 'general';
   // Every public message becomes a conversation event. A single bot may answer it;
   // replies can spark one more exchange, but the chain is deliberately capped.
-  G.botTalkEvents = G.botTalkEvents || [];
-  G.botTalkEvents.push({id:(G.botTalkSeq=(G.botTalkSeq||0)+1), speakerId:speaker.id, text:raw, targetIds:targets.map(x=>x.id), stance, depth:G.botReplyDepth||0, used:false, at:Date.now()});
-  if (G.botTalkEvents.length > 20) G.botTalkEvents.shift();
+  if (['discussion','defense','day','nomination','retrial'].includes(G.phase)) {
+    G.botTalkEvents = G.botTalkEvents || [];
+    G.botTalkEvents.push({id:(G.botTalkSeq=(G.botTalkSeq||0)+1), speakerId:speaker.id, text:raw, targetIds:targets.map(x=>x.id), stance, depth:G.botReplyDepth||0, used:false, at:Date.now()});
+    if (G.botTalkEvents.length > 20) G.botTalkEvents.shift();
+  }
   if (!targets.length || (!accuses && !defends && !questions)) return;
   G.players.filter(x => x.bot || (G.autoHost && x === G.players[0])).forEach(b => {
     if (!b.alive || b.id === speaker.id) return;
