@@ -918,10 +918,11 @@ function botObserveChat(speaker, message) {
     if (!b.alive || b.id === speaker.id) return;
     const m = botMind(b);
     targets.forEach(t => {
-      const old = m.lastStance[t.id];
+      const stanceKey = speaker.id + ':' + t.id;
+      const old = m.lastStance[stanceKey];
       const stance = accuses ? 'accuse' : defends ? 'defend' : 'question';
       if (old && old !== stance && old !== 'question' && stance !== 'question') m.scores[speaker.id] = (m.scores[speaker.id] || 0) + 5;
-      m.lastStance[t.id] = stance;
+      m.lastStance[stanceKey] = stance;
       if (accuses) m.scores[t.id] = Math.max(-25, Math.min(60, (m.scores[t.id] || 0) + (b.botStyle === 'analytical' ? 5 : 3)));
       if (defends) m.scores[speaker.id] = Math.max(-25, Math.min(60, (m.scores[speaker.id] || 0) + 2));
       if (questions) m.trust[speaker.id] = Math.min(20, (m.trust[speaker.id] || 0) + 1);
