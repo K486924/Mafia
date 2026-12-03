@@ -901,8 +901,18 @@ function runBots() {
     }
     if (!others.length) continue;
     if (G.phase === 'night') {
-      if (isM(b.role) && botMaySpeak(b, P * 0.012)) act(b, {t:'maf', text: pick(BOT_TALK)(publicName(pick(others)))});
       if (!G || G.phase !== 'night' || !needsAct(b) || (b.id in G.acts)) continue;
+      if (isM(b.role)) {
+        // A Mafia bot's private proposal and its actual night vote are the SAME target.
+        // Each living Mafia bot proposes once, so chat shows the votes that resolveNight counts.
+        const targets = others.filter(x => !isM(x.role));
+        if (targets.length) {
+          const target = pick(targets);
+          act(b, {t:'maf', text:'I vote to kill ' + publicName(target) + '.'});
+          act(b, {t:'act', target:target.id});
+        } else act(b, {t:'act', target:pick(others).id});
+        continue;
+      }
       if (b.role === 'oracle') {
         if (others.length >= 2 && Math.random() < 0.5) { const a = pick(others); act(b, {t:'oracle', a: a.id, b: pick(others.filter(x => x !== a)).id}); }
         else act(b, {t:'oraclePass'});
