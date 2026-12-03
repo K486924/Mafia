@@ -2608,78 +2608,86 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
 </script>
 
 <script>
-/* Device download: build one ZIP and save it through the browser's normal download manager. */
+/* One-tap installation of game assets into this site's offline browser storage. */
 (()=>{
-  const DONE_KEY='mafia_device_asset_zip_v1';
-  const ASSETS=[
-    ['frames/Bronze.png','frames/Bronze.png'],['frames/Silver.png','frames/Silver.png'],
-    ['frames/Crimson.png','frames/Crimson.png'],['frames/Emerald.png','frames/Emerald.png'],
-    ['frames/Violet.png','frames/Violet.png'],['frames/Royal.png','frames/Royal.png'],
-    ['frames/Obsidian.png','frames/Obsidian.png'],['frames/Legend.png','frames/Legend.png'],
-    ['frames/mentalist.png','frames/mentalist.png'],['frames/fool.png','frames/fool.png'],
-    ['audio/bgm.mp3','audio/bgm.mp3'],['audio/civilianwin.mp3','audio/civilianwin.mp3'],
-    ['audio/jesterwin.mp3','audio/jesterwin.mp3'],['audio/mafiawin.mp3','audio/mafiawin.mp3'],
-    ['voiclines/dmr1.mp3','voiclines/dmr1.mp3'],['voiclines/tir1.mp3','voiclines/tir1.mp3'],
-    ['voiclines/jr1.mp3','voiclines/jr1.mp3'],['voiclines/granny1.mp3','voiclines/granny1.mp3'],
-    ['peerjs.min.js','https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js']
-  ];
-  let overlay=null;
+  let overlay=null,worker=null;
+  const ask=(type,onMessage,timeoutMs)=>{
+    return new Promise((resolve,reject)=>{
+      if(!worker)return reject(new Error('Offline storage is not ready yet.'));
+      const channel=new MessageChannel();
+      const timer=setTimeout(()=>{channel.port1.close();reject(new Error('The browser did not respond. Please retry.'));},timeoutMs||(type==='GET_GAME_ASSET_STATUS'?5000:180000));
+      channel.port1.onmessage=e=>{
+        const data=e.data||{};
+        if(onMessage)onMessage(data);
+        if(data.type==='status'||data.type==='complete'||data.type==='fatal'){
+          clearTimeout(timer);channel.port1.close();
+          if(data.type==='fatal')reject(new Error(data.error||'Installation failed.'));
+          else resolve(data);
+        }
+      };
+      worker.postMessage({type},[channel.port2]);
+    });
+  };
   function closePrompt(){if(overlay){overlay.remove();overlay=null;}}
-  function showPrompt(){
-    if(overlay)return;
+  function showPrompt(missing){
+    if(overlay||!missing.length)return;
     const style=document.createElement('style');
-    style.textContent='#assetPrompt{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;padding:22px;background:rgba(0,0,0,.76);backdrop-filter:blur(5px)}#assetPrompt .asset-card{width:min(100%,390px);padding:23px 20px;border:1px solid #66543e;border-radius:14px;background:#1d1b19;color:#eee8dc;box-shadow:0 18px 70px #0009;text-align:center;font:14px/1.55 system-ui}#assetPrompt h2{margin:0 0 8px;color:#d2b989;font:normal 24px Georgia,serif}#assetPrompt p{color:#bdb5a8;margin:0 0 15px}#assetPrompt .asset-note{font-size:12px;color:#938b80;margin-top:10px}#assetPrompt button{width:100%;margin:5px 0;padding:12px;border-radius:8px;font-weight:600}#assetPrompt .asset-primary{background:#762b32;color:#fff;border:1px solid #9b555a}#assetPrompt .asset-secondary{background:transparent;color:#ddd;border:1px solid #51483d}#assetPrompt .asset-progress{height:6px;border-radius:9px;background:#39332d;overflow:hidden;margin:13px 0 7px}#assetPrompt .asset-progress i{display:block;width:0;height:100%;background:#b49a68;transition:width .2s}';
+    style.textContent='#assetPrompt{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;padding:22px;background:rgba(0,0,0,.76);backdrop-filter:blur(5px)}#assetPrompt .asset-card{width:min(100%,390px);padding:23px 20px;border:1px solid #66543e;border-radius:14px;background:#1d1b19;color:#eee8dc;box-shadow:0 18px 70px #0009;text-align:center;font:14px/1.55 system-ui}#assetPrompt h2{margin:0 0 8px;color:#d2b989;font:normal 24px Georgia,serif}#assetPrompt p{color:#bdb5a8;margin:0 0 15px}#assetPrompt .asset-note{font-size:12px;color:#938b80;margin-top:10px}#assetPrompt button{width:100%;margin:5px 0;padding:12px;border-radius:8px;font-weight:600}#assetPrompt button:disabled{opacity:.65}#assetPrompt .asset-primary{background:#762b32;color:#fff;border:1px solid #9b555a}#assetPrompt .asset-secondary{background:transparent;color:#ddd;border:1px solid #51483d}#assetPrompt .asset-progress{height:6px;border-radius:9px;background:#39332d;overflow:hidden;margin:13px 0 7px}#assetPrompt .asset-progress i{display:block;width:0;height:100%;background:#b49a68;transition:width .2s}';
     document.head.appendChild(style);
     overlay=document.createElement('div');overlay.id='assetPrompt';
-    overlay.innerHTML='<div class="asset-card" role="dialog" aria-modal="true" aria-labelledby="assetPromptTitle"><h2 id="assetPromptTitle">Download Mafia Assets</h2><p>Save the game frames, music, narrator voices and multiplayer library as one ZIP file directly to your device.</p><button class="asset-primary" id="assetDownload">Download to device</button><button class="asset-secondary" id="assetSkip">Play with internet</button><div class="asset-note" id="assetStatus">The ZIP will appear in your browser Downloads. Tap anywhere outside this window to dismiss.</div></div>';
+    overlay.innerHTML='<div class="asset-card" role="dialog" aria-modal="true" aria-labelledby="assetPromptTitle"><h2 id="assetPromptTitle">Install Mafia Assets</h2><p>Save the frames, music, narrator voices and multiplayer library inside this browser on this device. No ZIP extraction is needed.</p><button class="asset-primary" id="assetInstall">Install assets</button><button class="asset-secondary" id="assetSkip">Play with internet</button><div class="asset-note" id="assetStatus">'+missing.length+' files need to be saved. Tap outside this window to dismiss.</div></div>';
     overlay.addEventListener('click',e=>{if(e.target===overlay)closePrompt();});
     overlay.querySelector('.asset-card').addEventListener('click',e=>e.stopPropagation());
     overlay.querySelector('#assetSkip').addEventListener('click',closePrompt);
-    overlay.querySelector('#assetDownload').addEventListener('click',async()=>{
-      const button=overlay.querySelector('#assetDownload'),status=overlay.querySelector('#assetStatus');
-      button.disabled=true;button.textContent='Building ZIP…';
-      status.innerHTML='Downloading assets<div class="asset-progress"><i id="assetBar"></i></div><span id="assetCount">0 / '+ASSETS.length+'</span>';
+    overlay.querySelector('#assetInstall').addEventListener('click',async()=>{
+      const button=overlay.querySelector('#assetInstall'),status=overlay.querySelector('#assetStatus');
+      button.disabled=true;button.textContent='Installing…';
+      status.innerHTML='Saving assets to this browser<div class="asset-progress"><i id="assetBar"></i></div><span id="assetCount">Starting…</span>';
       const bar=overlay.querySelector('#assetBar'),count=overlay.querySelector('#assetCount');
       try{
-        if(!window.JSZip){
-          await new Promise((resolve,reject)=>{
-            const script=document.createElement('script');
-            script.src='https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js';
-            script.onload=resolve;script.onerror=()=>reject(new Error('Could not load the ZIP builder. Check your internet connection.'));
-            document.head.appendChild(script);
-          });
+        const result=await ask('CACHE_GAME_ASSETS',data=>{
+          if(data.type==='progress'){
+            if(bar)bar.style.width=(data.done/data.total*100)+'%';
+            if(count)count.textContent=data.done+' / '+data.total+' assets checked'+(data.failed?' · '+data.failed+' failed':'');
+          }
+        });
+        if(result.failed&&result.failed.length){
+          const names=result.failed.map(item=>item.url||'unknown file').join(', ');
+          status.textContent='Some assets could not be installed ('+result.failed.length+'). Check your connection and retry.';
+          button.disabled=false;button.textContent='Retry installation';
+          console.warn('Mafia asset installation failures:',names,result.failed);
+        }else{
+          status.textContent='All game assets are installed in this browser on this device.';
+          button.textContent='Installed ✓';
+          setTimeout(closePrompt,1800);
         }
-        const zip=new JSZip(),failed=[];
-        for(let i=0;i<ASSETS.length;i++){
-          const [path,url]=ASSETS[i];
-          try{
-            const response=await fetch(url,{cache:'no-store'});
-            if(!response.ok)throw new Error('HTTP '+response.status);
-            zip.file(path,await response.blob());
-          }catch(error){failed.push(path);}
-          if(bar)bar.style.width=((i+1)/ASSETS.length*100)+'%';
-          if(count)count.textContent=(i+1)+' / '+ASSETS.length+' files'+(failed.length?' · '+failed.length+' failed':'');
-        }
-        if(failed.length)throw new Error('Could not download: '+failed.join(', '));
-        zip.file('README.txt','MAFIA GAME ASSET PACK\nExtract this ZIP to keep the game artwork, audio and PeerJS library together. This is an asset backup, not a standalone install of the game.\n');
-        const blob=await zip.generateAsync({type:'blob',compression:'DEFLATE',compressionOptions:{level:5}});
-        const url=URL.createObjectURL(blob),a=document.createElement('a');
-        a.href=url;a.download='Mafia-Assets.zip';a.style.display='none';document.body.appendChild(a);a.click();a.remove();
-        setTimeout(()=>URL.revokeObjectURL(url),60000);
-        try{localStorage.setItem(DONE_KEY,'1');}catch(e){}
-        status.textContent='Mafia-Assets.zip is ready. Check your Downloads folder.';
-        button.textContent='Downloaded ✓';
-        setTimeout(closePrompt,2600);
       }catch(error){
-        status.textContent=error.message||'The ZIP could not be created. Please try again.';
-        button.disabled=false;button.textContent='Retry download';
+        status.textContent='Installation failed: '+error.message;
+        button.disabled=false;button.textContent='Retry installation';
       }
     });
     document.body.appendChild(overlay);
   }
-  window.addEventListener('load',()=>{
-    let done=false;try{done=localStorage.getItem(DONE_KEY)==='1';}catch(e){}
-    if(!done)showPrompt();
+  window.addEventListener('load',async()=>{
+    if(!('serviceWorker'in navigator)||!('MessageChannel'in window))return;
+    try{
+      const registration=await navigator.serviceWorker.ready;
+      worker=navigator.serviceWorker.controller||registration.active;
+      if(!worker)return;
+      let status;
+      try{status=await ask('GET_GAME_ASSET_STATUS',null,4000);}
+      catch(firstError){
+        const previous=worker;
+        await registration.update().catch(()=>{});
+        for(let attempt=0;attempt<24;attempt++){
+          await new Promise(resolve=>setTimeout(resolve,250));
+          if(registration.active&&registration.active!==previous&&registration.active.state==='activated'){worker=registration.active;break;}
+        }
+        worker=navigator.serviceWorker.controller||registration.active;
+        status=await ask('GET_GAME_ASSET_STATUS',null,6000);
+      }
+      if(status.missing&&status.missing.length)showPrompt(status.missing);
+    }catch(error){console.warn('Mafia asset installer unavailable:',error);}
   });
 })();
 </script>
