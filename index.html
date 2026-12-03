@@ -265,15 +265,7 @@
   @keyframes roleAssignOut{to{opacity:0;transform:translateY(90px) scale(.96)}}
   @keyframes roleAssignTimer{to{transform:scaleX(0)}}
 
-  /* One-tap local asset setup */
-  #assetSetupOverlay{position:fixed;inset:0;z-index:20000;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(5,5,5,.94);backdrop-filter:blur(8px)}
-  #assetSetupPanel{width:100%;max-width:390px;padding:24px 20px;border:1px solid var(--bronze);border-radius:15px;background:#1d1c1b;box-shadow:0 20px 70px #000b;text-align:center}
-  #assetSetupPanel h2{color:var(--gold);font-size:23px;margin-bottom:9px}
-  #assetSetupPanel p{color:var(--mut);font-size:13px;line-height:1.55;margin:8px 0 15px}
-  #assetSetupProgress{height:7px;border-radius:10px;background:#34302b;overflow:hidden;margin:14px 0 8px}
-  #assetSetupProgressFill{height:100%;width:0;background:var(--gold);transition:width .18s}
-  #assetSetupStatus{font-size:12px;color:var(--mut);min-height:18px}
-  #assetSetupButton{margin-top:13px}
+
 
 </style>
 </head>
@@ -2582,75 +2574,7 @@ home();
 
 <script>
 (()=>{
-/* One-tap asset setup: cache and verify every shipped game asset on this device. */
-const MAFIA_ASSET_CACHE='mafia-game-assets-v1';
-const MAFIA_REQUIRED_ASSETS=[
- './','./index.html','./manifest.json','./sw.js','./icon-192.png','./icon-512.png',
- './frames/Bronze.png','./frames/Crimson.png','./frames/Emerald.png','./frames/Legend.png',
- './frames/Obsidian.png','./frames/Royal.png','./frames/Silver.png','./frames/Violet.png',
- './frames/fool.png','./frames/mentalist.png',
- './audio/bgm.mp3','./audio/civilianwin.mp3','./audio/jesterwin.mp3','./audio/mafiawin.mp3',
- './voiclines/dmr1.mp3','./voiclines/granny1.mp3','./voiclines/jr1.mp3','./voiclines/tir1.mp3'
-];
-function assetSetupOverlay(){
- let el=document.getElementById('assetSetupOverlay');
- if(el)return el;
- el=document.createElement('div');el.id='assetSetupOverlay';
- el.innerHTML='<div id="assetSetupPanel"><h2>Prepare Mafia</h2><p>Download and store the game assets on this device. This is a one-time setup unless Chrome data is cleared or an asset goes missing.</p><div id="assetSetupProgress"><div id="assetSetupProgressFill"></div></div><div id="assetSetupStatus">Checking game assets…</div><button id="assetSetupButton">Download Game Assets</button></div>';
- document.body.appendChild(el);
- document.getElementById('assetSetupButton').addEventListener('click',installMafiaAssets);
- return el;
-}
-async function missingMafiaAssets(){
- if(!('caches' in window))return MAFIA_REQUIRED_ASSETS.slice();
- try{
-  const cache=await caches.open(MAFIA_ASSET_CACHE),missing=[];
-  for(const url of MAFIA_REQUIRED_ASSETS){
-   const hit=await cache.match(new URL(url,location.href).href);
-   if(!hit||!hit.ok)missing.push(url);
-  }
-  return missing;
- }catch(e){return MAFIA_REQUIRED_ASSETS.slice();}
-}
-async function installMafiaAssets(){
- const button=document.getElementById('assetSetupButton'),status=document.getElementById('assetSetupStatus'),fill=document.getElementById('assetSetupProgressFill');
- if(!button||button.dataset.busy==='1')return;
- button.dataset.busy='1';button.disabled=true;button.textContent='Preparing…';
- try{
-  if(!('caches' in window))throw new Error('This browser does not support local asset storage. Please use Chrome.');
-  const cache=await caches.open(MAFIA_ASSET_CACHE);
-  const missing=await missingMafiaAssets();
-  let done=MAFIA_REQUIRED_ASSETS.length-missing.length;
-  fill.style.width=(done/MAFIA_REQUIRED_ASSETS.length*100)+'%';
-  for(const url of missing){
-   status.textContent='Downloading '+(done+1)+' of '+MAFIA_REQUIRED_ASSETS.length+'…';
-   const response=await fetch(new Request(url,{cache:'reload',credentials:'same-origin'}));
-   if(!response.ok)throw new Error('Could not download '+url+' (HTTP '+response.status+').');
-   await cache.put(new URL(url,location.href).href,response.clone());
-   done++;fill.style.width=(done/MAFIA_REQUIRED_ASSETS.length*100)+'%';
-  }
-  const remaining=await missingMafiaAssets();
-  if(remaining.length)throw new Error('Some assets could not be verified. Please try again.');
-  try{if(navigator.storage&&navigator.storage.persist)await navigator.storage.persist();}catch(e){}
-  status.textContent='All game assets are ready on this device.';
-  button.textContent='Ready';button.disabled=true;
-  setTimeout(()=>{const overlay=document.getElementById('assetSetupOverlay');if(overlay)overlay.remove();},650);
- }catch(error){
-  status.textContent=error&&error.message?error.message:'Asset setup failed. Check your connection and retry.';
-  button.dataset.busy='0';button.disabled=false;button.textContent='Retry Asset Download';
- }
-}
-async function checkMafiaAssets(){
- const missing=await missingMafiaAssets();
- if(!missing.length)return;
- assetSetupOverlay();
- const status=document.getElementById('assetSetupStatus');
- if(status)status.textContent=missing.length+' game asset'+(missing.length===1?'':'s')+' missing. Tap once to prepare the game.';
-}
-window.addEventListener('load',()=>{checkMafiaAssets().catch(()=>assetSetupOverlay());});
 
-})();
-</script>
 
 <script>
 /* Offline app shell: the game page can reopen from cache after its first online visit. */
