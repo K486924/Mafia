@@ -1843,15 +1843,29 @@ function recapHTML(rc) {
   h += `<div class="card"><h3>💡 What could have gone better</h3>${rc.tips.map(x => `<p class="rc-tip">${esc(x)}</p>`).join('')}</div>`;
   return h;
 }
-function rulesHTML(v) {
+function rulesAdvancedHTML(v) {
   const row = r => { const on = ruleOn(v.opts, r[0]);
     return v.host
       ? `<label class="chk"><input type="checkbox" ${on ? 'checked' : ''} onchange="setOpt('${r[0]}', this.checked)"><span>${r[1]} <b>${r[2]}</b><small>${r[3]}</small></span></label>`
       : `<div class="chk ${on ? '' : 'off'}"><span>${r[1]} <b>${r[2]}</b>${on ? `<small>${r[3]}</small>` : ' — off'}</span></div>`; };
-  const advanced = RULES.map(g => `<p class="section-h">${g[0]}</p>` + g[1].map(row).join('')).join('');
+  return RULES.map(g => `<p class="section-h">${g[0]}</p>` + g[1].map(row).join('')).join('');
+}
+function toggleRulesAdvanced(el) {
+  window.rulesExpanded = el.open;
+  if (!el.open || window.rulesContentLoaded) return;
+  const body = el.querySelector('.rules-advanced-body');
+  if (!body) return;
+  requestAnimationFrame(() => {
+    if (!el.open || window.rulesContentLoaded) return;
+    body.innerHTML = rulesAdvancedHTML(V);
+    window.rulesContentLoaded = true;
+  });
+}
+function rulesHTML(v) {
+  const advanced = window.rulesContentLoaded ? rulesAdvancedHTML(v) : '';
   return `<div class="card"><h3>📏 Game rules</h3><p class="muted" style="font-size:12px;margin-bottom:6px">${v.host ? 'Set the house rules before you start. Everyone can see them, and they cannot change once the match begins.' : 'The host sets these before the match. They cannot change once it begins.'}</p>`
     + (v.host ? `<div class="grid"><button class="gray" onclick="send({t:'rulePreset',name:'chill'})">Chill</button><button class="gray" onclick="send({t:'rulePreset',name:'classic'})">Classic</button><button class="gray" onclick="send({t:'rulePreset',name:'hardcore'})">Hardcore</button></div>` : '')
-    + `<details class="rules-advanced" ontoggle="window.rulesExpanded=this.open" ${window.rulesExpanded ? 'open' : ''}><summary>More game rules <span class="muted" style="font-size:11px;font-weight:400">Advanced settings</span></summary><div class="rules-advanced-body">${advanced}</div></details></div>`;
+    + `<details class="rules-advanced" ontoggle="toggleRulesAdvanced(this)" ${window.rulesExpanded ? 'open' : ''}><summary>More game rules <span class="muted" style="font-size:11px;font-weight:400">Advanced settings</span></summary><div class="rules-advanced-body">${advanced}</div></details></div>`;
 }
 function testSettingsHTML(v) {
   const o = v.testOpts || {};
