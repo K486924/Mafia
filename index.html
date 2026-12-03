@@ -867,14 +867,23 @@ function claimHost(gen) {
 }
 
 /* --- TEST MODE BOTS --- */
-const BOT_TALK = [n => `I think ${n} is acting suspicious.`, n => `Not sure about ${n}...`, n => `Why was ${n} so quiet?`, n => `I trust ${n}.`, n => `Let's vote ${n}.`];
+const BOT_TALK = [n => `${n} is my main suspect.`, n => `Their story doesn't add up, especially ${n}.`, n => `I'd like to hear ${n}'s explanation.`, n => `I have no solid read yet.`, n => `Let's focus on the evidence.`];
+function botMaySpeak(b, chance) {
+  const now = Date.now();
+  if (Math.random() >= chance) return false;
+  if (now - (G.botChatAt || 0) < 9000) return false; // one bot message across all chats every 9 seconds
+  if (now - (b.botChatAt || 0) < 30000) return false; // each bot gets at least 30 seconds between messages
+  G.botChatAt = now;
+  b.botChatAt = now;
+  return true;
+}
 function runBots() {
   if (G.botsPaused || G.phase === 'lobby' || G.phase === 'over') return;
   const P = {slow: 0.08, normal: 0.3, fast: 0.9}[G.botSpeed || 'normal'];   // chance per 0.5s that an idle bot acts
   const pick = a => a[Math.floor(Math.random() * a.length)];
   const heat = id => Object.values(G.nominations || {}).filter(t => t === id).length;
   (G.spectators || []).filter(sp => sp.bot).forEach(sp => {
-    if (Math.random() < P * 0.15) { G.spec = G.spec || []; G.spec.push(sp.name + ': ' + pick(['That was close!','The Mafia are hiding well.','Who do you trust?','This round is intense.','I called that one.'])); if (G.spec.length > 50) G.spec.shift(); push(); }
+    if (botMaySpeak(sp, P * 0.012)) { G.spec = G.spec || []; G.spec.push(sp.name + ': ' + pick(['Interesting vote.','That claim needs checking.','I am still watching the votes.'])); if (G.spec.length > 50) G.spec.shift(); push(); }
   });
   const actors = G.players.filter(b => (b.bot || (G.autoHost && b === G.players[0])) && !b.gone);
   for (const b of actors) {
@@ -886,13 +895,13 @@ function runBots() {
     if (!b.alive) {   // dead bots behave like ghosts
       if (dayish && others.length) {
         if (!isM(b.role) && !(G.ghostVotes || {})[b.id] && Math.random() < 0.5) act(b, {t:'ghostVote', target: pick(others).id});
-        else if (Math.random() < 0.15) act(b, {t:'ghost', text: pick(BOT_TALK)(publicName(pick(others)))});
+        else if (botMaySpeak(b, P * 0.012)) act(b, {t:'ghost', text: pick(BOT_TALK)(publicName(pick(others)))});
       }
       continue;
     }
     if (!others.length) continue;
     if (G.phase === 'night') {
-      if (isM(b.role) && Math.random() < 0.2) act(b, {t:'maf', text: pick(BOT_TALK)(publicName(pick(others)))});
+      if (isM(b.role) && botMaySpeak(b, P * 0.012)) act(b, {t:'maf', text: pick(BOT_TALK)(publicName(pick(others)))});
       if (!G || G.phase !== 'night' || !needsAct(b) || (b.id in G.acts)) continue;
       if (b.role === 'oracle') {
         if (others.length >= 2 && Math.random() < 0.5) { const a = pick(others); act(b, {t:'oracle', a: a.id, b: pick(others.filter(x => x !== a)).id}); }
@@ -904,7 +913,7 @@ function runBots() {
       if (b.role === 'doctor') pool = G.opts.doctorSelf === false ? others : G.players.filter(x => x.alive);
       if (pool.length) act(b, {t:'act', target: pick(pool).id});
     } else if (G.phase === 'discussion' || G.phase === 'defense') {
-      if (Math.random() < 0.35) act(b, {t:'chat', text: pick(BOT_TALK)(publicName(pick(others)))});
+      if (botMaySpeak(b, P * 0.06)) act(b, {t:'chat', text: pick(BOT_TALK)(publicName(pick(others)))});
     } else if (G.phase === 'nomination') {
       if (!(b.id in G.nominations)) {
         const hot = foes.filter(x => heat(x.id) > 0).sort((x, y) => heat(y.id) - heat(x.id))[0];   // town bots like to pile onto the most-nominated player
