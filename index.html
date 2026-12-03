@@ -1221,11 +1221,11 @@ function act(p, d) {
     push(); return;
   }
   if (d.t === 'testBots' && G.phase === 'lobby' && p === G.players[0]) {   // TEST MODE: fill the room with bots
-    const target = Math.max(1, Math.min(12, +d.n || 0));
-    const NAMES = ['Ava','Ben','Cleo','Dev','Esha','Finn','Gus','Hana','Ivan','Jia','Kai'];
+    const target = Math.max(1, Math.min(MAX_PLAYERS, +d.n || 0));
     while (G.players.length < target && G.players.length < MAX_PLAYERS) {
-      const nm = NAMES.map(x => 'Bot ' + x).find(x => !G.players.some(q => q.name === x));
-      if (!nm) break;
+      let index = 1, nm;
+      do { nm = 'Bot ' + index++; } while (G.players.some(q => q.name === nm) && index <= MAX_PLAYERS + 1);
+      if (G.players.some(q => q.name === nm)) break;
       G.players.push({ id: 'bot_' + Math.random().toString(36).slice(2, 8), name: nm, alive: true, conn: null, bot: true, botStyle: BOT_STYLES[(G.players.filter(x => x.bot).length) % BOT_STYLES.length], token: null, joinN: G.joinSeq++, profileId: null });
     }
     G.testMode = true; return push();
@@ -1880,7 +1880,7 @@ function testCardHTML(v) {
   const roleOpts = ['<option value="">Random</option>'].concat(Object.keys(ROLES).map(k => `<option value="${k}" ${v.testRole === k ? 'selected' : ''}>${ROLES[k][2]} ${ROLES[k][0]}</option>`)).join('');
   return `<div class="card"><details class="rules-advanced test-mode-advanced" ontoggle="window.testModeExpanded=this.open" ${window.testModeExpanded ? 'open' : ''}><summary>🧪 Test mode <span class="muted" style="font-size:11px;font-weight:400">Bots and testing controls</span></summary><div class="rules-advanced-body"><p class="muted" style="font-size:13px;margin:10px 0 8px">Play solo: bots join the room and play on their own. Test games do not count towards your stats.</p>
     <div class="grid"><button onclick="send({t:'testQuick',n:7})">⚡ Quick start (7)</button><button onclick="send({t:'testQuick',n:10})">⚡ Quick start (10)</button></div>
-    <div class="grid" style="margin-top:8px"><button class="gray" onclick="send({t:'testBots',n:${n + 1}})">+ 1 bot</button><button class="gray" onclick="send({t:'testBots',n:7})">Fill to 7</button><button class="gray" onclick="send({t:'testBots',n:10})">Fill to 10</button>${v.test ? `<button class="gray" onclick="send({t:'testClear'})">Remove bots</button>` : ''}</div>
+    <div class="grid" style="margin-top:8px"><button class="gray" onclick="send({t:'testBots',n:${n + 1}})">+ 1 bot</button><button class="gray" onclick="send({t:'testBots',n:7})">Fill to 7</button><button class="gray" onclick="send({t:'testBots',n:10})">Fill to 10</button><button class="gray" onclick="send({t:'testBots',n:15})">Fill to 15</button><button class="gray" onclick="send({t:'testBots',n:20})">Fill to 20</button>${v.test ? `<button class="gray" onclick="send({t:'testClear'})">Remove bots</button>` : ''}</div>
     ${v.test ? `<p class="section-h">My role next game</p><select onchange="send({t:'testRole',role:this.value})">${roleOpts}</select><p class="muted" style="font-size:12px">Only works if the role fits the lineup. Shapeshifter needs 7+ players.</p>${testSettingsHTML(v)}` : ''}</div></details></div>`;
 }
 function testToolsHTML(v) {
