@@ -1222,10 +1222,11 @@ function act(p, d) {
   }
   if (d.t === 'testBots' && G.phase === 'lobby' && p === G.players[0]) {   // TEST MODE: fill the room with bots
     const target = Math.max(1, Math.min(MAX_PLAYERS, +d.n || 0));
+    const BOT_NAMES = ['Ava','Ben','Mia','Leo','Zara','Arjun','Noah','Isha','Ryan','Sara','Kabir','Nina','Adam','Tara','Ibrahim','Riya','Dev','Maya','Omar'];
     while (G.players.length < target && G.players.length < MAX_PLAYERS) {
-      let index = 1, nm;
-      do { nm = 'Bot ' + index++; } while (G.players.some(q => q.name === nm) && index <= MAX_PLAYERS + 1);
-      if (G.players.some(q => q.name === nm)) break;
+      const base = BOT_NAMES.find(name => !G.players.some(q => q.name === name + 'ᵇ'));
+      if (!base) break;
+      const nm = base + 'ᵇ';
       G.players.push({ id: 'bot_' + Math.random().toString(36).slice(2, 8), name: nm, alive: true, conn: null, bot: true, botStyle: BOT_STYLES[(G.players.filter(x => x.bot).length) % BOT_STYLES.length], token: null, joinN: G.joinSeq++, profileId: null });
     }
     G.testMode = true; return push();
