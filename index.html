@@ -895,6 +895,73 @@ function botMaySpeak(b, chance) {
   b.botChatAt = now;
   return true;
 }
+const BOT_STYLES = ['aggressive','analytical','follower','independent','defensive','quiet','manipulative'];
+function botMind(b) {
+  G.botMind = G.botMind || {};
+  return G.botMind[b.id] || (G.botMind[b.id] = {scores:{}, lastStance:{}, trust:{}, seen:0});
+}
+function botScore(b, id) {
+  const m = botMind(b), p = G.players.find(x => x.id === id);
+  if (!p) return 0;
+  const heat = Object.values(G.nominations || {}).filter(x => x === id).length;
+  return (m.scores[id] || 0) + Math.min(12, heat * 3);
+}
+function botObserveChat(speaker, message) {
+  const text = String(message || '').toLowerCase();
+  const targets = G.players.filter(x => x.alive && x.id !== speaker.id && text.includes(publicName(x).toLowerCase()));
+  if (!targets.length) return;
+  const accuses = /suspect|suspicious|mafia|lying|liar|vote|accuse|doesn't add up|not trust|not buying|fake|shady|kill them/.test(text);
+  const defends = /trust|innocent|protect|defend|not mafia|isn't mafia|is not mafia|leave .* alone|don't vote|dont vote/.test(text);
+  const questions = /why|explain|evidence|proof|what makes|reason/.test(text);
+  if (!accuses && !defends && !questions) return;
+  G.players.filter(x => x.bot || (G.autoHost && x === G.players[0])).forEach(b => {
+    if (!b.alive || b.id === speaker.id) return;
+    const m = botMind(b);
+    targets.forEach(t => {
+      const old = m.lastStance[t.id];
+      const stance = accuses ? 'accuse' : defends ? 'defend' : 'question';
+      if (old && old !== stance && old !== 'question' && stance !== 'question') m.scores[speaker.id] = (m.scores[speaker.id] || 0) + 5;
+      m.lastStance[t.id] = stance;
+      if (accuses) m.scores[t.id] = Math.max(-25, Math.min(60, (m.scores[t.id] || 0) + (b.botStyle === 'analytical' ? 5 : 3)));
+      if (defends) m.scores[speaker.id] = Math.max(-25, Math.min(60, (m.scores[speaker.id] || 0) + 2));
+      if (questions) m.trust[speaker.id] = Math.min(20, (m.trust[speaker.id] || 0) + 1);
+    });
+  });
+}
+function botBestTarget(b, pool) {
+  if (!pool.length) return null;
+  const style = b.botStyle || 'analytical';
+  const ranked = pool.map(p => {
+    let score = botScore(b, p.id);
+    if (style === 'aggressive') score += Math.random() * 10;
+    else if (style === 'analytical') score += Math.random() * 2;
+    else score += Math.random() * 7;
+    if (style === 'follower') score += Math.min(10, Object.values(G.nominations || {}).filter(x => x === p.id).length * 3);
+    if (style === 'independent') score -= Math.min(8, Object.values(G.nominations || {}).filter(x => x === p.id).length * 2);
+    return {p, score};
+  }).sort((a,b) => b.score - a.score);
+  const best = ranked[0];
+  if (style === 'quiet' && best.score < 12 && Math.random() < 0.55) return null;
+  if (style === 'independent' && best.score < 10 && Math.random() < 0.45) return pool[Math.floor(Math.random()*pool.length)];
+  return best.p;
+}
+function botChatLine(b, others) {
+  const ranked = others.map(p => ({p, score:botScore(b,p.id)})).sort((a,b) => b.score-a.score);
+  const target = ranked[0];
+  const style = b.botStyle || 'analytical';
+  if (!target || target.score < 5) return ['I am not convinced by anyone yet.','Can we hear from the quieter players?','I want to see how people vote before deciding.','Something about this discussion feels off.'][Math.floor(Math.random()*4)];
+  const n = publicName(target.p);
+  const choices = style === 'aggressive'
+    ? [n + ' is looking very suspicious to me.','I think we should put pressure on ' + n + '.','I want ' + n + ' questioned before we vote.']
+    : style === 'follower'
+    ? ['I can see the case against ' + n + '.','I am leaning towards the same suspicion about ' + n + '.','What others said about ' + n + ' makes sense.']
+    : style === 'independent'
+    ? ['I am not automatically following the crowd on ' + n + '.','I want actual evidence against ' + n + ', not just votes.','Why is everyone settling on ' + n + '?']
+    : style === 'defensive'
+    ? ['Before we settle on ' + n + ', can someone explain the evidence?','I am not ready to pile onto ' + n + '.','There may be more to this than ' + n + '.']
+    : ['I noticed the suspicion around ' + n + '.','Can ' + n + ' explain that vote?','I am keeping ' + n + ' in mind, but I could be wrong.'];
+  return choices[Math.floor(Math.random()*choices.length)];
+}
 function runBots() {
   if (G.botsPaused || G.phase === 'lobby' || G.phase === 'over') return;
   const P = {slow: 0.08, normal: 0.3, fast: 0.9}[G.botSpeed || 'normal'];   // chance per 0.5s that an idle bot acts
@@ -941,24 +1008,31 @@ function runBots() {
       if (b.role === 'doctor') pool = G.opts.doctorSelf === false ? others : G.players.filter(x => x.alive);
       if (pool.length) act(b, {t:'act', target: pick(pool).id});
     } else if (G.phase === 'discussion' || G.phase === 'defense') {
-      if (botMaySpeak(b, P * 0.06)) act(b, {t:'chat', text: pick(BOT_TALK)(publicName(pick(others)))});
+      if (botMaySpeak(b, P * (b.botStyle === 'quiet' ? 0.035 : 0.085))) act(b, {t:'chat', text: botChatLine(b, others)});
     } else if (G.phase === 'nomination') {
       if (!(b.id in G.nominations)) {
-        const hot = foes.filter(x => heat(x.id) > 0).sort((x, y) => heat(y.id) - heat(x.id))[0];   // town bots like to pile onto the most-nominated player
-        act(b, {t:'nominate', target: Math.random() < 0.3 ? 'skip' : (hot && Math.random() < 0.5 ? hot.id : pick(foes).id)});
+        const choice = botBestTarget(b, foes);
+        const followChance = b.botStyle === 'follower' ? 0.78 : b.botStyle === 'independent' ? 0.18 : 0.42;
+        const hot = foes.filter(x => heat(x.id) > 0).sort((x, y) => heat(y.id) - heat(x.id))[0];
+        const target = hot && Math.random() < followChance ? hot : choice;
+        act(b, {t:'nominate', target: !target || Math.random() < (b.botStyle === 'quiet' ? 0.42 : 0.16) ? 'skip' : target.id});
       }
     } else if (G.phase === 'day') {
       if (!(b.id in G.votes) && !isSilenced(b.id)) {
         let pool = G.candidates && G.candidates.length ? G.candidates.filter(id => id !== b.id) : others.map(x => x.id);
         if (isM(b.role)) { const safe = pool.filter(id => { const q = G.players.find(x => x.id === id); return q && !isM(q.role); }); pool = safe; }   // Mafia bots skip rather than vote a teammate
-        const top = pool.slice().sort((x, y) => heat(y) - heat(x))[0];
-        act(b, {t:'vote', target: (!pool.length || Math.random() < 0.2) ? 'skip' : (Math.random() < 0.5 ? top : pick(pool))});
+        const eligible = pool.map(id => G.players.find(x => x.id === id)).filter(Boolean);
+        const choice = botBestTarget(b, eligible);
+        const hot = eligible.slice().sort((x, y) => heat(y.id) - heat(x.id))[0];
+        const followChance = b.botStyle === 'follower' ? 0.78 : b.botStyle === 'independent' ? 0.12 : 0.38;
+        const target = hot && heat(hot.id) > 0 && Math.random() < followChance ? hot : choice;
+        act(b, {t:'vote', target: (!target || Math.random() < (b.botStyle === 'quiet' ? 0.3 : 0.12)) ? 'skip' : target.id});
       }
     } else if (G.phase === 'retrial') {
       if (!(b.id in G.votes) && !isSilenced(b.id)) {
         let pool = (G.tieIds || []).filter(id => id !== b.id);
         if (isM(b.role)) { const safe = pool.filter(id => { const q = G.players.find(x => x.id === id); return q && !isM(q.role); }); if (safe.length) pool = safe; }
-        if (pool.length) act(b, {t:'vote', target: pick(pool)});
+        if (pool.length) { const eligible = pool.map(id => G.players.find(x => x.id === id)).filter(Boolean); const choice = botBestTarget(b, eligible); act(b, {t:'vote', target: choice ? choice.id : pick(pool)}); }
       }
     } else if (G.phase === 'judge' && b.id === G.judgeId) act(b, {t:'judge', call: Math.random() < 0.5});
     else if (G.phase === 'rebel' && b.id === G.rebelId) act(b, {t:'rebel', refuse: Math.random() < 0.5});
@@ -1151,7 +1225,7 @@ function act(p, d) {
     while (G.players.length < target && G.players.length < MAX_PLAYERS) {
       const nm = NAMES.map(x => 'Bot ' + x).find(x => !G.players.some(q => q.name === x));
       if (!nm) break;
-      G.players.push({ id: 'bot_' + Math.random().toString(36).slice(2, 8), name: nm, alive: true, conn: null, bot: true, token: null, joinN: G.joinSeq++, profileId: null });
+      G.players.push({ id: 'bot_' + Math.random().toString(36).slice(2, 8), name: nm, alive: true, conn: null, bot: true, botStyle: BOT_STYLES[(G.players.filter(x => x.bot).length) % BOT_STYLES.length], token: null, joinN: G.joinSeq++, profileId: null });
     }
     G.testMode = true; return push();
   }
@@ -1215,6 +1289,7 @@ function act(p, d) {
   if (d.t === 'chat' && (G.phase === 'lobby' || ['discussion','nomination','defense','day','retrial'].includes(G.phase) || (['shapeshift', 'judge', 'rebel'].includes(G.phase) && !prompted(p))) && p.alive) {
     const ct = String(d.text == null ? '' : d.text).trim().slice(0, 120); if (!ct) return;
     G.chat.push(publicName(p) + ': ' + ct);
+    botObserveChat(p, ct);
     G.chatN = (G.chatN || 0) + 1;   // monotonic: never reset, so clients can count arrivals exactly even at the 30-cap
     if (G.chat.length > 30) G.chat.shift();
     return push();
@@ -1290,7 +1365,7 @@ function start() {
   if (G.testMode && G.testRole) { const tj = roles.indexOf(G.testRole); if (tj > 0) [roles[0], roles[tj]] = [roles[tj], roles[0]]; }   // test mode: host gets the chosen role if it is in this lineup
   G.players.forEach((p, i) => { p.role = roles[i]; p.alive = true; p.displayName = p.name; p.canShift = p.role === 'shapeshifter'; p.judgeUsed = p.rebelUsed = p.oracleUsed = false; });
   G.ssId = G.judgeId = G.rebelId = G.tieIds = null; G.silenced = {};
-  G.round = 0; G.winner = null; G.shifterReveal = null; G.matchId = 'm_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,7); G.matchFacts = {}; G.players.forEach(p=>G.matchFacts[p.id]={role:p.role,kills:0,doctorSaves:0,selfSaves:0,guardSaves:0,detectiveFinds:0,protectedTargets:[],attacked:false,mafiaDeaths:0,nominations:0,votersAgainstIds:[],shifterSwap:false,shifterExposed:false,judgeMafiaElim:false,rebelSurvived:false,grannyKill:false,doctorOtherSave:false,noblesse:false,protectedUnique:0,votedInnocentElimination:false}); G.voteHistory = []; G.ghostPredictions = {}; G.nominations = {}; G.candidates = []; G.timeline = []; G.recap = null; G.ghostVotes = {}; G.markedId = null; G.whisper = null; G.log = ['The game begins.'].concat(ruleLog()); G.chat = []; G.ghost = []; G.maf = []; G.factHist = []; G.factAt = null;
+  G.round = 0; G.winner = null; G.shifterReveal = null; G.botMind = {}; G.matchId = 'm_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,7); G.matchFacts = {}; G.players.forEach(p=>G.matchFacts[p.id]={role:p.role,kills:0,doctorSaves:0,selfSaves:0,guardSaves:0,detectiveFinds:0,protectedTargets:[],attacked:false,mafiaDeaths:0,nominations:0,votersAgainstIds:[],shifterSwap:false,shifterExposed:false,judgeMafiaElim:false,rebelSurvived:false,grannyKill:false,doctorOtherSave:false,noblesse:false,protectedUnique:0,votedInnocentElimination:false}); G.voteHistory = []; G.ghostPredictions = {}; G.nominations = {}; G.candidates = []; G.timeline = []; G.recap = null; G.ghostVotes = {}; G.markedId = null; G.whisper = null; G.log = ['The game begins.'].concat(ruleLog()); G.chat = []; G.ghost = []; G.maf = []; G.factHist = []; G.factAt = null;
   startNight();
 }
 
