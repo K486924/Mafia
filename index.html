@@ -672,12 +672,30 @@ function home(msg) {
 
 function nm() { const n = $('nm').value.trim(); if(!n) { home('Enter a name first'); return null; } const p=activeProfile(); if(p && p.name!==n){p.name=n.slice(0,12);saveProfiles();} return n.slice(0,12); }
 
+/* --- ROOM FULLSCREEN --- */
+function enterRoomFullscreen() {
+  // Call directly from the Create/Join tap so browsers retain the user gesture.
+  if (document.fullscreenElement || document.webkitFullscreenElement) return;
+  const root = document.documentElement;
+  try {
+    if (root.requestFullscreen) {
+      const request = root.requestFullscreen();
+      if (request && typeof request.catch === 'function') request.catch(() => {});
+    } else if (root.webkitRequestFullscreen) {
+      root.webkitRequestFullscreen();
+    }
+    // Installed PWAs already run without browser chrome; unsupported browsers
+    // (notably some iOS versions) simply keep their normal standalone layout.
+  } catch (e) {}
+}
+
 /* --- HOST LOGIC --- */
 const PEER_OPTS = { debug: 1, config: { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:global.stun.twilio.com:3478' }] } };
 
 function create(retryName) {
   if (busy && !retryName) return;
   const n = retryName || nm(); if (!n) return;
+  if (!retryName) enterRoomFullscreen();
   home('Connecting to server... Please wait (up to 20s).');
   isHost = true; myName = n; busy = true; // must come AFTER home(), which resets them
 
@@ -1570,6 +1588,7 @@ let rcTimer = null, rcTries = 0, rcStart = 0, noResume = false;
 const rcExpired = () => Date.now() - rcStart > GRACE_MS + 10000;
 function join(codeArg, nameArg, isReconnect) {
   if (busy && !isReconnect) return;
+  if (!isReconnect) enterRoomFullscreen();
   let n, c;
   if (isReconnect && codeArg && nameArg) { n = nameArg; c = codeArg; }
   else {
