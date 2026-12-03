@@ -1,7 +1,7 @@
 /* Mafia offline app-shell cache. Bump CACHE_NAME when changing the cache strategy. */
 'use strict';
 
-const CACHE_NAME = 'mafia-shell-v4';
+const CACHE_NAME = 'mafia-shell-v5';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -9,6 +9,66 @@ const CORE_ASSETS = [
   './icon-192.png',
   './icon-512.png'
 ];
+const GAME_ASSETS = [
+  ...CORE_ASSETS,
+  './frames/Bronze.png',
+  './frames/Silver.png',
+  './frames/Crimson.png',
+  './frames/Emerald.png',
+  './frames/Violet.png',
+  './frames/Royal.png',
+  './frames/Obsidian.png',
+  './frames/Legend.png',
+  './frames/mentalist.png',
+  './frames/fool.png',
+  './audio/bgm.mp3',
+  './audio/civilianwin.mp3',
+  './audio/jesterwin.mp3',
+  './audio/mafiawin.mp3',
+  './voiclines/dmr1.mp3',
+  './voiclines/tir1.mp3',
+  './voiclines/jr1.mp3',
+  './voiclines/granny1.mp3',
+  'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js'
+];
+
+
+
+// On-demand offline asset pack. The shell remains usable even if an optional asset fails.
+self.addEventListener('message', event => {
+  const port = event.ports && event.ports[0];
+  const reply = data => { try { if (port) port.postMessage(data); } catch (e) {} };
+  if (!event.data || !['GET_GAME_ASSET_STATUS','CACHE_GAME_ASSETS'].includes(event.data.type)) return;
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE_NAME);
+    if (event.data.type === 'GET_GAME_ASSET_STATUS') {
+      const missing = [];
+      for (const url of GAME_ASSETS) if (!await cache.match(url)) missing.push(url);
+      reply({ type:'status', total:GAME_ASSETS.length, missing });
+      return;
+    }
+    let done = 0;
+    const failed = [];
+    for (const url of GAME_ASSETS) {
+      try {
+        if (!await cache.match(url)) {
+          if (url.startsWith('https://')) {
+            const response = await fetch(new Request(url, { mode:'no-cors', cache:'reload' }));
+            if (!response || (!response.ok && response.type !== 'opaque')) throw new Error('HTTP '+(response && response.status));
+            await cache.put(url, response);
+          } else {
+            await cache.add(url);
+          }
+        }
+      } catch (error) {
+        failed.push({ url, error:String(error && error.message || error) });
+      }
+      done++;
+      reply({ type:'progress', done, total:GAME_ASSETS.length, url, failed:failed.length });
+    }
+    reply({ type:'complete', total:GAME_ASSETS.length, failed });
+  })().catch(error => reply({ type:'fatal', error:String(error && error.message || error) })));
+});
 
 self.addEventListener('install', event => {
   event.waitUntil(
