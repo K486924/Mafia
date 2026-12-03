@@ -917,9 +917,9 @@ function botObserveChat(speaker, message) {
     return name && (' ' + clean + ' ').includes(' ' + name + ' ');
   });
   const negatesSus = has(/\b(not|isnt|isn't|never|no)\s+(sus|sussy|suspicious|mafia|lying)\b/);
-  const defends = has(/\b(trust|innocent|safe|protect|defend|not mafia|isnt mafia|isn't mafia|leave .+ alone|dont vote|don't vote|not sus|not sussy)\b/);
-  const accuses = !negatesSus && has(/\b(sus|sussy|suspicious|suspect|mafia|lying|liar|vote|voting|accuse|fake|shady|sketchy|kill them|its|it's|hes|he's|thats|that's)\b|\bdoesnt add up\b|\bdoesn't add up\b|\bnot buying\b|\bnot trust\b/);
-  const questions = has(/\b(why|who|what|how|explain|evidence|proof|reason|where|when)\b|\?/) || (targets.length > 0 && /^\w+\s*\?$/.test(clean));
+  const defends = has(/\b(trust|innocent|safe|protect|defend|not mafia|isnt mafia|isn't mafia|leave .+ alone|dont vote|don't vote|not sus|not sussy)\b/) || (targets.length > 0 && has(/^not\s+/));
+  const accuses = !negatesSus && has(/\b(sus|sussy|suspicious|suspect|mafia|lying|liar|vote|voting|accuse|fake|shady|sketchy|kill them|its|it's|hes|he's|thats|that's)\b|\bdoesnt add up\b|\bdoesn't add up\b|\bnot buying\b|\bnot trust\b/) || (targets.length > 0 && has(/^nah\s+/));
+  const questions = has(/\b(why|who|what|how|explain|evidence|proof|reason|where|when)\b/) || raw.includes('?');
   const quickReaction = has(/\b(nah|no way|bro|bruh|fr|real|cap|agree|same|exactly|hmm)\b/);
   const stance = defends ? 'defend' : accuses ? 'accuse' : questions ? 'question' : 'general';
   // Every public message becomes a conversation event. A single bot may answer it;
