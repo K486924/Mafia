@@ -44,6 +44,8 @@
   button.gray:hover { background: var(--card); border-color: var(--bronze); }
   button.act { background: var(--role-soft); border-color: var(--role-accent); color: var(--txt); }
   button.act:hover { background: var(--role-soft); filter: brightness(1.25); }
+  .offline-play-btn.offline-ready { border-color:#e4c47e; background:linear-gradient(135deg,#8c3039,#542027); box-shadow:0 0 0 1px rgba(228,196,126,.45),0 0 12px rgba(228,196,126,.55),0 0 28px rgba(190,73,83,.42); animation:offlineReadyPulse 1.7s ease-in-out infinite alternate; }
+  @keyframes offlineReadyPulse { from { filter:brightness(1); box-shadow:0 0 0 1px rgba(228,196,126,.35),0 0 10px rgba(228,196,126,.42),0 0 20px rgba(190,73,83,.3); } to { filter:brightness(1.3); box-shadow:0 0 0 1px rgba(255,225,165,.8),0 0 18px rgba(255,207,125,.8),0 0 36px rgba(190,73,83,.62); } }
   .card { background: var(--card); border-radius: 10px; padding: 16px; margin: 12px 0; border: 1px solid var(--line); animation: rise .5s both; }
   .muted { color: var(--mut); font-size: 14px; }
   .alert { background: rgba(118,43,50,.25); border: 1px solid var(--burgundy); color: #E8C9C9; padding: 12px; border-radius: 8px; margin: 10px 0; font-size: 14px; }
@@ -687,6 +689,7 @@ function home(msg) {
     <div class="card">
       <input id="nm" placeholder="Your Name" maxlength="12" value="${esc(activeProfile()?.name||'')}">
       <button onclick="create()">Create Room</button>
+      <button id="offlinePlayBtn" class="offline-play-btn" onclick="playOffline()">Play Offline</button>
     </div>
     <div class="card">
       <input id="cd" placeholder="Room Code" maxlength="5" style="text-transform:uppercase">
@@ -705,9 +708,14 @@ function home(msg) {
   `;
   if (keepNm && $('nm')) $('nm').value = keepNm; else if ($('nm') && activeProfile()) $('nm').value = activeProfile().name;
   if (keepCd && $('cd')) $('cd').value = keepCd;
+  syncOfflinePlayButton();
 }
 
 function nm() { const n = $('nm').value.trim(); if(!n) { home('Enter a name first'); return null; } const p=activeProfile(); if(p && p.name!==n){p.name=n.slice(0,12);saveProfiles();} return n.slice(0,12); }
+
+function syncOfflinePlayButton(){const b=$('offlinePlayBtn');if(!b)return;const offline=navigator.onLine===false;b.classList.toggle('offline-ready',offline);b.textContent=offline?'Play Offline · Ready':'Play Offline';}
+window.addEventListener('online',syncOfflinePlayButton);
+window.addEventListener('offline',syncOfflinePlayButton);
 
 /* --- ROOM FULLSCREEN --- */
 function enterRoomFullscreen() {
@@ -728,6 +736,19 @@ function enterRoomFullscreen() {
 
 /* --- HOST LOGIC --- */
 const PEER_OPTS = { debug: 1, config: { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:global.stun.twilio.com:3478' }] } };
+
+function playOffline() {
+  if (busy || G) return;
+  const n = nm(); if (!n) return;
+  enterRoomFullscreen();
+  home();
+  isHost = true; myName = n; busy = false; peer = null; hostConn = null;
+  code = 'LOCAL';
+  myId = 'offline_' + Math.random().toString(36).slice(2, 10);
+  const id = myId;
+  G = { phase:'lobby', round:0, opts:{...DEFAULT_OPTS}, players:[{id, name:myName, alive:true, conn:null, profileId:activeProfile()?.id||null, frame:activeProfile()?.frame||'bronze', pfp:safePfp(activeProfile()?.pfp), joinN:0}], spectators:[], joinSeq:1, hostGen:0, hostChanges:0, hostToken:getToken(), timeline:[], ghostVotes:{}, recap:null, acts:{}, votes:{}, nominations:{}, candidates:[], voteHistory:[], ghostPredictions:{}, log:[], info:{}, chat:[], chatN:0, ghost:[], ghostN:0, maf:[], mafN:0 };
+  act(G.players[0], {t:'testQuick', n:7});
+}
 
 function create(retryName) {
   if (busy && !retryName) return;
