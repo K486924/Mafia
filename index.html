@@ -2205,6 +2205,16 @@ function stopNarratorClip(){
   if(!narratorAudio) return;
   try { narratorAudio.pause(); narratorAudio.currentTime=0; } catch(e) {}
 }
+let pendingVictorySplash = null;
+function continueExecutionReveal(){
+  const el=$('executionReveal');
+  if(el)el.remove();
+  if(pendingVictorySplash){
+    const next=pendingVictorySplash;
+    pendingVictorySplash=null;
+    showVictorySplash(next.winner,next.matchId);
+  }
+}
 function showExecutionReveal(r){
   const old=$('executionReveal');if(old)old.remove();
   const el=document.createElement('div');el.className='reveal-screen';el.id='executionReveal';el.style.zIndex='94';
@@ -2218,7 +2228,7 @@ function showExecutionReveal(r){
   const nameLine=granny?'WAS CAUGHT BY GRANNY':'WAS VOTED OUT';
   const roleVisible = r.revealRole !== false || granny;
   const displayMessage = roleVisible ? message : 'Their role remains hidden for now. The town must work with what it knows…';
-  el.innerHTML=`<div class="stamp">${stamp}</div><h2>${roleVisible ? headline : 'PLAYER ELIMINATED'}</h2><div style="font-size:clamp(19px,5vw,27px);color:#f1d6a5;font-weight:800;margin:8px 0">${name} ${nameLine}</div>${roleVisible ? '<div class="truth" style="color:'+(granny?'#f2c477':mafia?'#83e0a5':jester?'#d9a0e8':'#ee8790')+'">'+esc(role.toUpperCase())+'</div>' : ''}<p>${displayMessage}</p><button onclick="$('executionReveal').remove()">Continue</button>`;
+  el.innerHTML=`<div class="stamp">${stamp}</div><h2>${roleVisible ? headline : 'PLAYER ELIMINATED'}</h2><div style="font-size:clamp(19px,5vw,27px);color:#f1d6a5;font-weight:800;margin:8px 0">${name} ${nameLine}</div>${roleVisible ? '<div class="truth" style="color:'+(granny?'#f2c477':mafia?'#83e0a5':jester?'#d9a0e8':'#ee8790')+'">'+esc(role.toUpperCase())+'</div>' : ''}<p>${displayMessage}</p><button onclick="continueExecutionReveal()">Continue</button>`;
   document.body.appendChild(el);
 }
 function showShapeshifterReveal(r){const old=$('shifterReveal');if(old)old.remove();const el=document.createElement('div');el.className='reveal-screen';el.id='shifterReveal';el.innerHTML=`<div class="stamp">THE FINAL TRUTH</div><h2>YOU WERE FOOLED!</h2><div class="truth">IT WAS MAFIA ${esc(r.originalName)} ALL ALONG!</div><p>The town voted out the player carrying Mafia ${esc(r.originalName)}’s name. But that player was actually Mafia ${esc(r.stolenName)}. The real Mafia ${esc(r.originalName)} survived by taking ${esc(r.stolenName)}’s identity.</p><button onclick="$('shifterReveal').remove()">Face the truth</button>`;document.body.appendChild(el);}
@@ -2288,9 +2298,17 @@ function render() {
   if (!$('story')) { app.innerHTML = '<div id="top"></div><div id="story"></div><div id="bot"></div>'; lastBotHtml = ''; lastTopHtml = ''; chatDomSig = ''; ghostDomSig = ''; mafDomSig = ''; specDomSig = ''; }
   driveSounds(v);
   syncGameBgm(v);
-  if(v.phase==='over') showVictorySplash(v.winner,v.matchId);
+  if(v.phase==='over'){
+    pendingVictorySplash = {winner:v.winner, matchId:v.matchId};
+    if(v.executionReveal && v.executionReveal.id !== executionRevealShown){
+      executionRevealShown=v.executionReveal.id;
+      showExecutionReveal(v.executionReveal);
+    } else if(!$('executionReveal')) {
+      showVictorySplash(v.winner,v.matchId);
+      pendingVictorySplash = null;
+    }
+  }
   if(v.phase==='over'&&!v.spectator&&!v.test){applyCompletedMatch(v);if(v.shapeshifterReveal&&revealShownFor!==v.matchId){revealShownFor=v.matchId;showShapeshifterReveal(v.shapeshifterReveal);}}
-   if(v.executionReveal && v.executionReveal.id !== executionRevealShown){executionRevealShown=v.executionReveal.id;showExecutionReveal(v.executionReveal);}
 
   /* story (typed text) */
   if (v.phase === 'lobby') { if (seenLog >= 0 || lastKey || roleShown) { resetStory(); $('story').innerHTML = ''; } }
