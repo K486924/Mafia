@@ -2576,6 +2576,12 @@ app.addEventListener('dblclick', e => { const player=e.target.closest&&e.target.
 app.addEventListener('contextmenu', e => { if (e.target.closest && e.target.closest('.pc[data-id]')) e.preventDefault(); });
 
 
+
+home();
+</script>
+
+<script>
+(()=>{
 /* One-tap asset setup: cache and verify every shipped game asset on this device. */
 const MAFIA_ASSET_CACHE='mafia-game-assets-v1';
 const MAFIA_REQUIRED_ASSETS=[
@@ -2643,7 +2649,7 @@ async function checkMafiaAssets(){
 }
 window.addEventListener('load',()=>{checkMafiaAssets().catch(()=>assetSetupOverlay());});
 
-home();
+})();
 </script>
 
 <script>
