@@ -910,39 +910,11 @@ function botObserveChat(speaker, message) {
   const raw = String(message || '').trim(), text = raw.toLowerCase();
   const clean = text.replace(/[^a-z0-9' ]+/g, ' ').replace(/\s+/g, ' ').trim();
   const has = re => re.test(clean);
-  // Match complete player names, not accidental pieces of another name.
+  // Match whole names so "Ann" does not accidentally match "Joanne".
   const targets = G.players.filter(x => {
     if (!x.alive || x.id === speaker.id) return false;
-    const name = publicName(x).toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\function botObserveChat(speaker, message) {
-  const raw = String(message || '').trim(), text = raw.toLowerCase();
-  const targets = G.players.filter(x => x.alive && x.id !== speaker.id && text.includes(publicName(x).toLowerCase()));
-  const accuses = /suspect|suspicious|mafia|lying|liar|vote|accuse|doesn't add up|not trust|not buying|fake|shady|kill them/.test(text);
-  const defends = /trust|innocent|protect|defend|not mafia|isn't mafia|is not mafia|leave .* alone|don't vote|dont vote/.test(text);
-  const questions = /why|explain|evidence|proof|what makes|reason|how do you know/.test(text);
-  const stance = accuses ? 'accuse' : defends ? 'defend' : questions ? 'question' : 'general';
-  // Every public message becomes a conversation event. A single bot may answer it;
-  // replies can spark one more exchange, but the chain is deliberately capped.
-  if (['discussion','defense','day','nomination','retrial'].includes(G.phase)) {
-    G.botTalkEvents = G.botTalkEvents || [];
-    G.botTalkEvents.push({id:(G.botTalkSeq=(G.botTalkSeq||0)+1), speakerId:speaker.id, text:raw, targetIds:targets.map(x=>x.id), stance, depth:G.botReplyDepth||0, used:false, at:Date.now()});
-    if (G.botTalkEvents.length > 20) G.botTalkEvents.shift();
-  }
-  if (!targets.length || (!accuses && !defends && !questions)) return;
-  G.players.filter(x => x.bot || (G.autoHost && x === G.players[0])).forEach(b => {
-    if (!b.alive || b.id === speaker.id) return;
-    const m = botMind(b);
-    targets.forEach(t => {
-      const stanceKey = speaker.id + ':' + t.id;
-      const old = m.lastStance[stanceKey];
-      if (old && old !== stance && old !== 'question' && stance !== 'question') m.scores[speaker.id] = (m.scores[speaker.id] || 0) + 5;
-      m.lastStance[stanceKey] = stance;
-      if (accuses) m.scores[t.id] = Math.max(-25, Math.min(60, (m.scores[t.id] || 0) + (b.botStyle === 'analytical' ? 5 : 3)));
-      if (defends) m.scores[speaker.id] = Math.max(-25, Math.min(60, (m.scores[speaker.id] || 0) + 2));
-      if (questions) m.trust[speaker.id] = Math.min(20, (m.trust[speaker.id] || 0) + 1);
-    });
-  });
-}');
-    return new RegExp('(^|\\s)' + name + '(?=$|\\s)').test(clean);
+    const name = publicName(x).toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
+    return name && (' ' + clean + ' ').includes(' ' + name + ' ');
   });
   const negatesSus = has(/\b(not|isnt|isn't|never|no)\s+(sus|sussy|suspicious|mafia|lying)\b/);
   const defends = has(/\b(trust|innocent|safe|protect|defend|not mafia|isnt mafia|isn't mafia|leave .+ alone|dont vote|don't vote|not sus|not sussy)\b/);
@@ -981,7 +953,7 @@ function botReplyLine(b, event) {
   if (event.stance === 'accuse' && name) {
     if (b.botStyle === 'follower') return pick(['Yeah, '+name+' is sus.','I was getting weird vibes from '+name+' too.','I can see why '+who+' said that.']);
     if (b.botStyle === 'independent' || b.botStyle === 'defensive') return pick(['Wait, why '+name+' though?','Not voting '+name+' just because.','Could be, but what did '+name+' actually do?']);
-    return pick([''+name+' sus? 👀','Hold up, '+name+' needs to explain that.','Why '+name+'? What did I miss?','I was side-eyeing '+name+' too.']);
+    return pick([name+' sus? 👀','Hold up, '+name+' needs to explain that.','Why '+name+'? What did I miss?','I was side-eyeing '+name+' too.']);
   }
   if (event.stance === 'defend' && name) return pick(['You trust '+name+' that much?','Maybe, but I am not clearing '+name+' yet.','Fair, '+name+' could be clean.']);
   if (event.stance === 'question' && name) return pick(['Yeah, what about '+name+'?','I want to hear '+name+' answer that.','Why are we looking at '+name+'?']);
