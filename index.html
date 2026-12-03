@@ -899,13 +899,15 @@ function botMaySpeak(b, chance) {
 const BOT_STYLES = ['aggressive','analytical','follower','independent','defensive','quiet','manipulative'];
 function botMind(b) {
   G.botMind = G.botMind || {};
-  return G.botMind[b.id] || (G.botMind[b.id] = {scores:{}, lastStance:{}, trust:{}, seen:0});
+  return G.botMind[b.id] || (G.botMind[b.id] = {scores:{}, lastStance:{}, trust:{}, claims:{}, seen:0});
 }
 function botScore(b, id) {
   const m = botMind(b), p = G.players.find(x => x.id === id);
-  if (!p) return 0;
+  if (!p) return -999;
   const heat = Object.values(G.nominations || {}).filter(x => x === id).length;
-  return (m.scores[id] || 0) + Math.min(12, heat * 3);
+  const trust = m.trust[id] || 0;
+  const score = (m.scores[id] || 0) - trust + Math.min(12, heat * 3);
+  return score;
 }
 function botObserveChat(speaker, message) {
   const raw = String(message || '').trim(), text = raw.toLowerCase();
@@ -937,11 +939,25 @@ function botObserveChat(speaker, message) {
     targets.forEach(t => {
       const stanceKey = speaker.id + ':' + t.id;
       const old = m.lastStance[stanceKey];
-      if (old && old !== stance && old !== 'question' && stance !== 'question') m.scores[speaker.id] = (m.scores[speaker.id] || 0) + 5;
+      // A player who flips from accusing to defending (or vice versa) without
+      // new evidence becomes more suspicious to this individual bot.
+      if (old && old !== stance && old !== 'question' && stance !== 'question') {
+        m.scores[speaker.id] = Math.min(60, (m.scores[speaker.id] || 0) + 7);
+        m.trust[speaker.id] = Math.max(-20, (m.trust[speaker.id] || 0) - 3);
+      }
       m.lastStance[stanceKey] = stance;
-      if (accuses) m.scores[t.id] = Math.max(-25, Math.min(60, (m.scores[t.id] || 0) + (b.botStyle === 'analytical' ? 5 : 3)));
-      if (defends) m.scores[speaker.id] = Math.max(-25, Math.min(60, (m.scores[speaker.id] || 0) + 2));
+      m.claims[stanceKey] = {stance, text:raw.slice(0,120), at:Date.now()};
+      if (accuses) {
+        m.scores[t.id] = Math.max(-25, Math.min(60, (m.scores[t.id] || 0) + (b.botStyle === 'analytical' ? 5 : 3)));
+        // Mafia bots remember who publicly puts pressure on their teammates.
+        if (isM(b.role) && isM(t.role)) m.scores[speaker.id] = Math.min(60, (m.scores[speaker.id] || 0) + 4);
+      }
+      if (defends) {
+        m.scores[t.id] = Math.max(-25, (m.scores[t.id] || 0) - 2);
+        m.trust[speaker.id] = Math.min(20, (m.trust[speaker.id] || 0) + 2);
+      }
       if (questions) m.trust[speaker.id] = Math.min(20, (m.trust[speaker.id] || 0) + 1);
+      m.seen = (m.seen || 0) + 1;
     });
   });
 }
@@ -1041,7 +1057,10 @@ function runBots() {
         // Each living Mafia bot proposes once, so chat shows the votes that resolveNight counts.
         const targets = others.filter(x => !isM(x.role));
         if (targets.length) {
-          const target = pick(targets);
+          // Prefer removing players who have built the strongest public case
+          // against Mafia, while retaining a little unpredictability.
+          const threat = botBestTarget(b, targets);
+          const target = threat && Math.random() < 0.78 ? threat : pick(targets);
           act(b, {t:'maf', text:'I vote to kill ' + publicName(target) + '.'});
           act(b, {t:'act', target:target.id});
         } else act(b, {t:'act', target:pick(others).id});
