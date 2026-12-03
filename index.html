@@ -2611,10 +2611,10 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
 /* Optional one-tap offline asset pack. The game itself remains playable online. */
 (()=>{
   let overlay=null, worker=null;
-  const ask=(type,onMessage)=>{
+  const ask=(type,onMessage,timeoutMs)=>{
     return new Promise((resolve,reject)=>{
       if(!worker)return reject(new Error('Offline worker is not ready.'));
-      const channel=new MessageChannel(), timer=setTimeout(()=>{channel.port1.close();reject(new Error('The offline cache did not respond.'));},20000);
+      const channel=new MessageChannel(), timer=setTimeout(()=>{channel.port1.close();reject(new Error('The offline cache did not respond.'));},timeoutMs||(type==='GET_GAME_ASSET_STATUS'?3500:120000));
       channel.port1.onmessage=e=>{
         const data=e.data||{};
         if(onMessage)onMessage(data);
@@ -2665,7 +2665,18 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
       const registration=await navigator.serviceWorker.ready;
       worker=navigator.serviceWorker.controller||registration.active;
       if(!worker)return;
-      const status=await ask('GET_GAME_ASSET_STATUS');
+      let status;
+      try{status=await ask('GET_GAME_ASSET_STATUS',null,3000);}
+      catch(firstError){
+        const previous=worker;
+        await registration.update().catch(()=>{});
+        for(let attempt=0;attempt<24;attempt++){
+          await new Promise(resolve=>setTimeout(resolve,250));
+          if(registration.active&&registration.active!==previous&&registration.active.state==='activated'){worker=registration.active;break;}
+        }
+        worker=navigator.serviceWorker.controller||registration.active;
+        status=await ask('GET_GAME_ASSET_STATUS',null,5000);
+      }
       if(status.missing&&status.missing.length)showPrompt(status.missing);
     }catch(error){console.warn('Mafia offline asset prompt unavailable:',error);}
   });
