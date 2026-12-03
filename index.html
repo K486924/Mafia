@@ -273,6 +273,30 @@
 <div class="app" id="app"></div>
 
 <script>
+/* Startup diagnostics: reveal early JavaScript failures instead of leaving a silent black page. */
+(()=>{
+  const root=document.getElementById('app');
+  let reported=false;
+  function report(kind,detail){
+    if(reported||!root||root.children.length||root.textContent.trim())return;
+    reported=true;
+    const panel=document.createElement('div');
+    panel.style.cssText='margin:36px auto;padding:18px;border:1px solid #8a3640;border-radius:10px;background:#202020;color:#eee;text-align:left;font:14px/1.5 system-ui;white-space:pre-wrap;overflow-wrap:anywhere';
+    const heading=document.createElement('strong');
+    heading.textContent='MAFIA STARTUP ERROR';
+    heading.style.cssText='display:block;color:#e58b8b;margin-bottom:10px;font-size:16px';
+    const message=document.createElement('div');
+    message.textContent=kind+'\\n'+String(detail||'No additional error details').slice(0,1800);
+    panel.append(heading,message);
+    root.append(panel);
+  }
+  window.addEventListener('error',e=>report('JavaScript error',e.message+'\\n'+(e.filename||'')+':'+(e.lineno||'')));
+  window.addEventListener('unhandledrejection',e=>report('Unhandled promise rejection',e.reason&&e.reason.stack||e.reason));
+  setTimeout(()=>report('Startup timeout','The page loaded, but the game did not render within 8 seconds. Please screenshot this message.'),8000);
+})();
+</script>
+
+<script>
 const $ = id => document.getElementById(id);
 const app = $('app');
 /* ============================================================
