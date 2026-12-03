@@ -1469,6 +1469,7 @@ function resolveNight() {
   let msg = '';
   if (tg && tg.role === 'granny') {
     const ks = maf.filter(m => G.acts[m.id] === tid); ks.forEach(k => k.alive = false);
+    if(ks.length) G.execReveal = {id:'granny_'+G.round+'_'+ks.map(k=>k.id).join('_')+'_'+Date.now(), name:ks.map(publicName).join(', '), role:'Mafia', outcome:'granny'};
     msg = '🌅 The sun rises. The mafia attacked Granny... and ' + ks.map(publicName).join(', ') + (ks.length > 1 ? ' (all Mafia) were' : ' (Mafia) was') + ' killed instead!';
   } else if (saved) {
     msg = '🌅 The sun rises. The mafia struck, but the victim was protected. Nobody died.';
@@ -1652,7 +1653,7 @@ const hid = p => ['shapeshift', 'judge', 'rebel'].includes(G.phase) && !prompted
 function view(p) {
   return {
     gen: G.hostGen || 0, hostChanges: G.hostChanges || 0, succ: G.opts.handover === false ? [] : succession().map(x => x.id), specN: (G.spectators || []).filter(x => x.conn || x.bot).length, ghostVote: (!p.alive && p.role) ? ((G.ghostVotes || {})[p.id] || null) : null, ghostTally: (!p.alive && p.role) ? ghostTally() : {}, recap: G.phase === 'over' ? (G.recap || null) : null, test: !!G.testMode, testRole: G.testRole || '', testOpts: { speed: G.botSpeed || 'normal', paused: !!G.botsPaused, god: !!(G.testMode && G.godView && p === G.players[0]), auto: !!G.autoHost }, whisper: (G.whisper && G.whisper.to === p.id && p.alive) ? G.whisper.text : '',
-    executionReveal: G.opts.revealDead === false ? null : (G.execReveal ? {...G.execReveal} : null), phase: hid(p) ? 'day' : G.phase, code, round: G.round, host: p.id === myId, opts: {...G.opts}, left: !G.deadline ? null : hid(p) ? 0 : Math.max(0, G.deadline - Date.now()), counting: hid(p), tie: G.phase === 'retrial' ? G.tieIds : G.phase === 'judge' && p.id === G.judgeId ? G.tieIds : null, silenced: isSilenced(p.id), players: G.players.map(x => ({ id: x.id, name: publicName(x), alive: x.alive, marked: !!(G.markedId && G.markedId === x.id && x.alive), dc: !!x.dcAt, vt: (G.opts.voteDots !== false && (G.phase === 'day' || G.phase === 'retrial') && x.alive && !isSilenced(x.id)) ? (x.id in G.votes) : null, role: (G.phase==='over'||(!x.alive&&(G.opts.revealDead!==false||(!p.alive&&p.role)))||(G.testMode&&G.godView&&p===G.players[0])) ? x.role : (isM(p.role)&&isM(x.role)) ? 'mafia' : null, frame: FRAME_SET.some(f=>f.id===x.frame)?x.frame:'bronze', pfp:safePfp(x.pfp) })),
+    executionReveal: G.opts.revealDead === false && !(G.execReveal && G.execReveal.outcome === 'granny') ? null : (G.execReveal ? {...G.execReveal} : null), phase: hid(p) ? 'day' : G.phase, code, round: G.round, host: p.id === myId, opts: {...G.opts}, left: !G.deadline ? null : hid(p) ? 0 : Math.max(0, G.deadline - Date.now()), counting: hid(p), tie: G.phase === 'retrial' ? G.tieIds : G.phase === 'judge' && p.id === G.judgeId ? G.tieIds : null, silenced: isSilenced(p.id), players: G.players.map(x => ({ id: x.id, name: publicName(x), alive: x.alive, marked: !!(G.markedId && G.markedId === x.id && x.alive), dc: !!x.dcAt, vt: (G.opts.voteDots !== false && (G.phase === 'day' || G.phase === 'retrial') && x.alive && !isSilenced(x.id)) ? (x.id in G.votes) : null, role: (G.phase==='over'||(!x.alive&&(G.opts.revealDead!==false||(!p.alive&&p.role)))||(G.testMode&&G.godView&&p===G.players[0])) ? x.role : (isM(p.role)&&isM(x.role)) ? 'mafia' : null, frame: FRAME_SET.some(f=>f.id===x.frame)?x.frame:'bronze', pfp:safePfp(x.pfp) })),
     you: { id: p.id, role: p.role, alive: p.alive }, log: G.log.slice(-5), logBase: Math.max(0, G.log.length - 5), chat: G.chat, chatN: G.chatN || 0, maf: ((G.phase === 'night' && p.alive && isM(p.role)) || (!p.alive && p.role && G.phase !== 'lobby' && G.opts.ghostMafia !== false)) ? (G.maf || []) : [], mafN: ((G.phase === 'night' && p.alive && isM(p.role)) || (!p.alive && p.role && G.phase !== 'lobby' && G.opts.ghostMafia !== false)) ? (G.mafN || 0) : 0, ghost: (p.alive || G.opts.ghostChat === false) ? [] : (G.ghost || []), ghostN: (p.alive || G.opts.ghostChat === false) ? 0 : (G.ghostN || 0), info: G.info[p.id] || '', winner: G.winner, matchId:G.matchId||null, matchFacts:G.phase==='over'?(G.matchFacts&&G.matchFacts[p.id]?{...G.matchFacts[p.id],role:p.role}:null):null, shapeshifterReveal:G.phase==='over'&&G.winner==='Mafia'&&G.shifterReveal?{...G.shifterReveal}:null, candidates: (G.candidates || []).map(id => ({id, name:publicName(G.players.find(x => x.id === id) || {name:'Unknown'})})), voteHistory: G.phase === 'over' ? (G.voteHistory || []) : [], ghostPrediction: !p.alive ? (G.ghostPredictions || {})[p.id] || null : null, predictionCorrect: G.phase === 'over' && !p.alive && (G.ghostPredictions || {})[p.id] ? (G.ghostPredictions || {})[p.id] === G.winner : null,
     need: (G.phase==='night'&&needsAct(p)&&!(p.id in G.acts))?'act':(G.phase==='nomination'&&p.alive&&!(p.id in (G.nominations||{})))?'nominate':((G.phase==='day'||G.phase==='retrial')&&p.alive&&!isSilenced(p.id)&&!(p.id in G.votes))?'vote':null,
     voted: (G.phase === 'day' || G.phase === 'retrial') && p.id in G.votes, nominated: G.phase === 'nomination' && p.id in (G.nominations||{}), waiting: G.phase === 'nomination' ? waitingNominators().length : (G.phase === 'day' || G.phase === 'retrial') ? waitingVoters().length : 0
@@ -2126,39 +2127,40 @@ function driveSounds(v) {
   soundPromptKey = promptKey;
   soundInit = true;
 }
-function speakNarrator(text, mood='dramatic'){
-  if(!SFX.isEnabled() || !('speechSynthesis' in window) || !('SpeechSynthesisUtterance' in window)) return;
+let narratorAudio = null;
+function playNarratorClip(file){
+  if(!SFX.isEnabled() || !file) return;
   try {
-    window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = 'en-US';
-    utterance.rate = mood==='excited'?1.04:mood==='somber'?0.88:0.94;
-    utterance.pitch = mood==='excited'?1.12:mood==='somber'?0.82:0.92;
-    utterance.volume = 1;
-    const voices = window.speechSynthesis.getVoices();
-    const englishVoice = voices.find(v => /^en(-|_)/i.test(v.lang) && /natural|google|microsoft/i.test(v.name)) || voices.find(v => /^en(-|_)/i.test(v.lang));
-    if (englishVoice) utterance.voice = englishVoice;
-    window.speechSynthesis.speak(utterance);
+    if(narratorAudio){ narratorAudio.pause(); narratorAudio.currentTime=0; }
+    narratorAudio = new Audio('./voiclines/' + file);
+    narratorAudio.preload = 'auto';
+    narratorAudio.volume = 1;
+    const playback = narratorAudio.play();
+    if(playback && playback.catch) playback.catch(()=>{});
   } catch(e) {}
+}
+function stopNarratorClip(){
+  if(!narratorAudio) return;
+  try { narratorAudio.pause(); narratorAudio.currentTime=0; } catch(e) {}
 }
 function showExecutionReveal(r){
   const old=$('executionReveal');if(old)old.remove();
   const el=document.createElement('div');el.className='reveal-screen';el.id='executionReveal';el.style.zIndex='94';
   const role=String(r.role||'Unknown role'), name=esc(r.name||'A player');
-  const mafia=r.outcome==='mafia', jester=r.outcome==='jester';
-  el.style.background=mafia?'radial-gradient(ellipse at center,#17452f 0%,#101b16 58%,#050807 100%)':jester?'radial-gradient(ellipse at center,#45204b 0%,#1a1020 58%,#050505 100%)':'radial-gradient(ellipse at center,#482027 0%,#1b1014 58%,#050505 100%)';
-  const stamp=mafia?'🎉 THE TOWN GOT IT RIGHT!':jester?'🤡 A TERRIBLE TWIST!':'💔 A TRAGIC MISTAKE';
-  const headline=mafia?'MAFIA EXPOSED!':jester?'THE JESTER WINS!':'THE WRONG PERSON…';
-  const message=mafia?'One of the Mafia has been caught. The town erupts in celebration — justice, at last!':jester?'The Jester fooled the entire town. This was their plan all along.':'They were innocent. The town has lost one of its own… and the Mafia are still hiding among you.';
-  const spoken=mafia?`The town got it right! ${r.name} was Mafia! One of the killers has been caught. The town celebrates!`:jester?`What a twist! ${r.name} was the Jester! The town has given them exactly what they wanted!`:`Oh no… ${r.name} was innocent. They were ${role}. The town has condemned one of its own. The real Mafia are still out there.`;
-  speakNarrator(spoken,mafia?'excited':jester?'dramatic':'somber');
-  el.innerHTML=`<div class="stamp">${stamp}</div><h2>${headline}</h2><div style="font-size:clamp(19px,5vw,27px);color:#f1d6a5;font-weight:800;margin:8px 0">${name} WAS VOTED OUT</div><div class="truth" style="color:${mafia?'#83e0a5':jester?'#d9a0e8':'#ee8790'}">${esc(role.toUpperCase())}</div><p>${message}</p><button onclick="$('executionReveal').remove()">Continue</button>`;
+  const mafia=r.outcome==='mafia', jester=r.outcome==='jester', granny=r.outcome==='granny';
+  el.style.background=granny?'radial-gradient(ellipse at center,#68451b 0%,#24190d 58%,#080604 100%)':mafia?'radial-gradient(ellipse at center,#17452f 0%,#101b16 58%,#050807 100%)':jester?'radial-gradient(ellipse at center,#45204b 0%,#1a1020 58%,#050505 100%)':'radial-gradient(ellipse at center,#482027 0%,#1b1014 58%,#050505 100%)';
+  const stamp=granny?'👵 GRANNY STRIKES!':mafia?'🎉 THE TOWN GOT IT RIGHT!':jester?'🤡 A TERRIBLE TWIST!':'💔 A TRAGIC MISTAKE';
+  const headline=granny?'WRONG HOUSE, MAFIA!':mafia?'MAFIA EXPOSED!':jester?'THE JESTER WINS!':'THE WRONG PERSON…';
+  const message=granny?'The Mafia picked the wrong house. Granny sent them packing.':mafia?'One of the Mafia has been caught. The town erupts in celebration — justice, at last!':jester?'The Jester fooled the entire town. This was their plan all along.':'They were innocent. The town has lost one of its own… and the Mafia are still hiding among you.';
+  playNarratorClip(granny?'granny1.mp3':mafia?'dmr1.mp3':jester?'jr1.mp3':'tir1.mp3');
+  const nameLine=granny?'WAS CAUGHT BY GRANNY':'WAS VOTED OUT';
+  el.innerHTML=`<div class="stamp">${stamp}</div><h2>${headline}</h2><div style="font-size:clamp(19px,5vw,27px);color:#f1d6a5;font-weight:800;margin:8px 0">${name} ${nameLine}</div><div class="truth" style="color:${granny?'#f2c477':mafia?'#83e0a5':jester?'#d9a0e8':'#ee8790'}">${esc(role.toUpperCase())}</div><p>${message}</p><button onclick="$('executionReveal').remove()">Continue</button>`;
   document.body.appendChild(el);
 }
 function showShapeshifterReveal(r){const old=$('shifterReveal');if(old)old.remove();const el=document.createElement('div');el.className='reveal-screen';el.id='shifterReveal';el.innerHTML=`<div class="stamp">THE FINAL TRUTH</div><h2>YOU WERE FOOLED!</h2><div class="truth">IT WAS MAFIA ${esc(r.originalName)} ALL ALONG!</div><p>The town voted out the player carrying Mafia ${esc(r.originalName)}’s name. But that player was actually Mafia ${esc(r.stolenName)}. The real Mafia ${esc(r.originalName)} survived by taking ${esc(r.stolenName)}’s identity.</p><button onclick="$('shifterReveal').remove()">Face the truth</button>`;document.body.appendChild(el);}
 function toggleSound() {
   SFX.setEnabled(!SFX.isEnabled());
-  if (!SFX.isEnabled() && 'speechSynthesis' in window) window.speechSynthesis.cancel();
+  if (!SFX.isEnabled()) stopNarratorClip();
   try { localStorage.setItem('mafia-muted', SFX.isEnabled() ? '0' : '1'); } catch(e) {}
   syncGameBgm(V);
   render();
