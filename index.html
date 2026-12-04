@@ -768,6 +768,12 @@ function playOffline() {
 function create(retryName) {
   if (busy && !retryName) return;
   const n = retryName || nm(); if (!n) return;
+  // The host's own equipped frame counts as joining the lobby too. Play inside
+  // the original host-button gesture so mobile browsers allow the audio.
+  if (!retryName) {
+    const hostFrame = activeProfile()?.frame || 'bronze';
+    if (FRAME_JOIN_AUDIO[hostFrame]) playFrameJoinSound(hostFrame, 'host-start:' + String(sess) + ':' + String(Date.now()));
+  }
   if (!retryName) enterRoomFullscreen();
   home('Connecting to server... Please wait (up to 20s).');
   isHost = true; myName = n; busy = true; // must come AFTER home(), which resets them
