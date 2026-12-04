@@ -344,6 +344,20 @@ const SFX = (() => {
     lose()   { chord([220, 174, 146], 0.55, 'sawtooth', 0.10); }
   };
 })();
+const FRAME_JOIN_AUDIO = { mentalist: './audio/MFA.mp3' };
+const playedFrameJoinEvents = new Set();
+function playFrameJoinSound(frame, eventId) {
+  if (frame !== 'mentalist' || !eventId || !SFX.isEnabled() || playedFrameJoinEvents.has(eventId)) return;
+  playedFrameJoinEvents.add(eventId);
+  if (playedFrameJoinEvents.size > 100) playedFrameJoinEvents.delete(playedFrameJoinEvents.values().next().value);
+  try {
+    const audio = new Audio(FRAME_JOIN_AUDIO[frame]);
+    audio.preload = 'auto';
+    audio.volume = 0.85;
+    const playback = audio.play();
+    if (playback && typeof playback.catch === 'function') playback.catch(() => {});
+  } catch (e) {}
+}
 try { if (localStorage.getItem('mafia-muted') === '1') SFX.setEnabled(false); } catch(e) {}
 ['click', 'touchstart', 'keydown'].forEach(ev => document.addEventListener(ev, SFX.unlock, { once: true, passive: true }));
 
@@ -831,7 +845,16 @@ function hostMsg(c, d) {
     const base = String(d.name || '').trim().slice(0, 12) || 'Player';
     let n = base, i = 1;
     while (G.players.some(p => p.name === n)) { const suf = String(i++); n = base.slice(0, Math.max(1, 12 - suf.length)) + suf; if (i > 200) return c.send({t:'err', m:'Room is full'}); }
-    G.players.push({ id: c.peer, name: n, alive: true, conn: c, token: token || null, profileId: String(d.profileId||'').slice(0,40), frame: FRAME_SET.some(f=>f.id===d.frame)?d.frame:'bronze', pfp:safePfp(d.pfp), joinN: G.joinSeq++ });
+    const joinedPlayer = { id: c.peer, name: n, alive: true, conn: c, token: token || null, profileId: String(d.profileId||'').slice(0,40), frame: FRAME_SET.some(f=>f.id===d.frame)?d.frame:'bronze', pfp:safePfp(d.pfp), joinN: G.joinSeq++ };
+    G.players.push(joinedPlayer);
+    // Join-frame audio is a one-off lobby event, never part of state rendering.
+    if (G.phase === 'lobby' && joinedPlayer.frame === 'mentalist') {
+      const eventId = String(G.hostGen || 0) + ':' + String(joinedPlayer.joinN) + ':' + String(Date.now());
+      G.players.forEach(player => {
+        if (player.conn) { try { player.conn.send({t:'frameJoinSound', frame:joinedPlayer.frame, eventId}); } catch(e) {} }
+      });
+      if (isHost) playFrameJoinSound(joinedPlayer.frame, eventId);
+    }
     push(); return;
   }
   const sp0 = (G.spectators || []).find(x => x.conn === c);
@@ -1836,6 +1859,7 @@ function join(codeArg, nameArg, isReconnect) {
         V = d.v; hostGen = d.v.gen || 0; lastSucc = d.v.succ || []; lastHandover = d.v.opts ? d.v.opts.handover !== false : true; lastMe = d.v.you.id; lastChanges = d.v.hostChanges || 0; lastSpectator = !!d.v.spectator;
         render();
       }
+      else if (d.t === 'frameJoinSound') { playFrameJoinSound(d.frame, d.eventId); }
       else if (d.t === 'snap') { snapStr = d.s; }
       else if (d.t === 'err') { clearSession(); home(d.m); }
       else if (d.t === 'end') { clearSession(); home('Host ended the game.'); }
