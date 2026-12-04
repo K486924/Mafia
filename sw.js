@@ -23,6 +23,7 @@ const GAME_ASSETS = [
   './frames/fool.png',
   './audio/bgm.mp3',
   './audio/MFA.mp3',
+  './audio/JFA.mp3',
   './audio/civilianwin.mp3',
   './audio/jesterwin.mp3',
   './audio/mafiawin.mp3',
