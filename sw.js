@@ -1,7 +1,7 @@
 /* Mafia offline app-shell cache. Bump CACHE_NAME when changing the cache strategy. */
 'use strict';
 
-const CACHE_NAME = 'mafia-shell-v5';
+const CACHE_NAME = 'mafia-shell-v6';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -22,6 +22,7 @@ const GAME_ASSETS = [
   './frames/mentalist.png',
   './frames/fool.png',
   './audio/bgm.mp3',
+  './audio/MFA.mp3',
   './audio/civilianwin.mp3',
   './audio/jesterwin.mp3',
   './audio/mafiawin.mp3',
