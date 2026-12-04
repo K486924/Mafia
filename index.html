@@ -344,10 +344,10 @@ const SFX = (() => {
     lose()   { chord([220, 174, 146], 0.55, 'sawtooth', 0.10); }
   };
 })();
-const FRAME_JOIN_AUDIO = { mentalist: './audio/MFA.mp3' };
+const FRAME_JOIN_AUDIO = { mentalist: './audio/MFA.mp3', fool: './audio/JFA.mp3' };
 const playedFrameJoinEvents = new Set();
 function playFrameJoinSound(frame, eventId) {
-  if (frame !== 'mentalist' || !eventId || !SFX.isEnabled() || playedFrameJoinEvents.has(eventId)) return;
+  if (!FRAME_JOIN_AUDIO[frame] || !eventId || !SFX.isEnabled() || playedFrameJoinEvents.has(eventId)) return;
   playedFrameJoinEvents.add(eventId);
   if (playedFrameJoinEvents.size > 100) playedFrameJoinEvents.delete(playedFrameJoinEvents.values().next().value);
   try {
@@ -848,7 +848,7 @@ function hostMsg(c, d) {
     const joinedPlayer = { id: c.peer, name: n, alive: true, conn: c, token: token || null, profileId: String(d.profileId||'').slice(0,40), frame: FRAME_SET.some(f=>f.id===d.frame)?d.frame:'bronze', pfp:safePfp(d.pfp), joinN: G.joinSeq++ };
     G.players.push(joinedPlayer);
     // Join-frame audio is a one-off lobby event, never part of state rendering.
-    if (G.phase === 'lobby' && joinedPlayer.frame === 'mentalist') {
+    if (G.phase === 'lobby' && FRAME_JOIN_AUDIO[joinedPlayer.frame]) {
       const eventId = String(G.hostGen || 0) + ':' + String(joinedPlayer.joinN) + ':' + String(Date.now());
       G.players.forEach(player => {
         if (player.conn) { try { player.conn.send({t:'frameJoinSound', frame:joinedPlayer.frame, eventId}); } catch(e) {} }
