@@ -720,7 +720,7 @@ function showRoleAssignment(role) {
     '.role-card-overlay .role-card-front p{font:13px/1.55 Georgia,serif;color:#e9e4da;margin:0;max-height:34%;overflow:auto}'+
     '.role-card-overlay .role-card-hint{position:absolute;top:calc(50% + min(56vw,235px) + 19px);left:0;right:0;text-align:center;color:#f4f0e7;font-size:10px;letter-spacing:3px;white-space:nowrap;opacity:.88;z-index:3}'+
     '.role-card-overlay .role-smoke{position:absolute;inset:-20%;z-index:4;pointer-events:none;opacity:0;filter:blur(24px);mix-blend-mode:screen}'+
-    '.role-card-overlay .role-smoke i{position:absolute;display:block;width:48vw;height:48vw;border-radius:50%;background:radial-gradient(circle,var(--role-accent) 0%,color-mix(in srgb,var(--role-accent) 52%,transparent) 34%,transparent 72%);opacity:0;transform:scale(.35)}'+
+    '.role-card-overlay .role-smoke i{position:absolute;display:block;width:48vw;height:48vw;border-radius:50%;background:radial-gradient(circle,var(--role-accent) 0%,transparent 72%);opacity:0;transform:scale(.35)}'+
     '.role-card-overlay .role-smoke i:nth-child(1){left:4%;top:10%}.role-card-overlay .role-smoke i:nth-child(2){right:0;top:18%;width:58vw;height:58vw}.role-card-overlay .role-smoke i:nth-child(3){left:18%;bottom:2%;width:62vw;height:62vw}.role-card-overlay .role-smoke i:nth-child(4){right:12%;bottom:8%}.role-card-overlay .role-smoke i:nth-child(5){left:35%;top:35%;width:70vw;height:70vw}'+
     '.role-card-overlay .role-colour-wash{position:absolute;inset:0;z-index:5;pointer-events:none;background:var(--role-accent);opacity:0;transform:scale(.15);border-radius:50%;filter:blur(30px)}'+
     '.role-card-overlay.role-revealing .role-card{animation:roleCardTurn .72s cubic-bezier(.2,.75,.25,1) forwards}'+
@@ -757,7 +757,6 @@ function showRoleAssignment(role) {
     if(hapticsEnabled)vibrate(40);
     setTimeout(()=>{
       if(finished||!el.isConnected)return;
-      el.classList.remove('role-revealing');
       el.classList.add('role-dissolving');
       setTimeout(finish,1750);
     },1050);
