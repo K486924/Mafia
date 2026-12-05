@@ -8,6 +8,7 @@
 <meta name="theme-color" content="#111111">
 <link rel="apple-touch-icon" href="./icon-192.png">
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <style>
   /* ===== MAFIA design system: charcoal, ivory, muted bronze. Role colours are a local accent layer (body[data-role]). ===== */
   * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
@@ -745,6 +746,7 @@ function home(msg) {
     <div class="card">
       <input id="nm" placeholder="Your Name" maxlength="12" value="${esc(activeProfile()?.name||'')}">
       <button onclick="create()">Create Room</button>
+      <button id="hapticsToggle" class="gray" onclick="toggleHaptics()">📳 Haptics: On</button>
       <button id="offlinePlayBtn" class="offline-play-btn" onclick="playOffline()">Play a Match</button>
     </div>
     <div class="card">
@@ -763,7 +765,9 @@ function home(msg) {
     ${CREDITS_FOOTER}
   `;
   if (keepNm && $('nm')) $('nm').value = keepNm; else if ($('nm') && activeProfile()) $('nm').value = activeProfile().name;
-  if (keepCd && $('cd')) $('cd').value = keepCd;
+  const qrRoom=new URLSearchParams(location.search).get('room');
+  if (keepCd && $('cd')) $('cd').value = keepCd; else if(qrRoom && $('cd')) $('cd').value=qrRoom.toUpperCase().slice(0,5);
+  const ht=$('hapticsToggle');if(ht)ht.textContent='📳 Haptics: '+(hapticsEnabled?'On':'Off');
   syncOfflinePlayButton();
   if(firstRunNeedsName) showFirstRunName(); else if(firstRunFocus) showFirstRunFocus();
 }
@@ -1658,6 +1662,7 @@ function resolveNight() {
   const gd = G.players.find(p => p.alive && p.role === 'guard');
   const saved = (doc && tid && G.acts[doc.id] === tid) || (gd && tid && G.acts[gd.id] === tid);
   if(tid){const tf=G.matchFacts[tid];if(tf)tf.attacked=true;}
+  G.attackSignal=tid?{round:G.round,targetId:tid}:null;
   if(saved&&tid&&!(tg&&tg.role==='granny')){if(doc&&G.acts[doc.id]===tid){const df=G.matchFacts[doc.id];if(df){df.doctorSaves++;df.protectedTargets.push(tid);df.protectedUnique=new Set(df.protectedTargets).size;if(tid===doc.id)df.selfSaves++;else df.doctorOtherSave=true;}}if(gd&&G.acts[gd.id]===tid){const gf=G.matchFacts[gd.id];if(gf){gf.guardSaves++;gf.protectedTargets.push(tid);gf.protectedUnique=new Set(gf.protectedTargets).size;}}}
   if(tg&&tg.role==='granny'&&G.matchFacts[tg.id])G.matchFacts[tg.id].grannyKill=true;
   if(tg&&!saved&&tg.role==='shapeshifter'&&G.matchFacts[tg.id])G.matchFacts[tg.id].shifterExposed=true;   // killed at night: role is announced
@@ -1850,7 +1855,7 @@ const prompted = p => (G.phase === 'shapeshift' && p.id === G.ssId) || (G.phase 
 const hid = p => ['shapeshift', 'judge', 'rebel'].includes(G.phase) && !prompted(p);   // everyone else just sees 'counting votes'
 function view(p) {
   return {
-    gen: G.hostGen || 0, hostChanges: G.hostChanges || 0, succ: G.opts.handover === false ? [] : succession().map(x => x.id), specN: (G.spectators || []).filter(x => x.conn || x.bot).length, ghostVote: (!p.alive && p.role) ? ((G.ghostVotes || {})[p.id] || null) : null, ghostTally: (!p.alive && p.role) ? ghostTally() : {}, recap: G.phase === 'over' ? (G.recap || null) : null, test: !!G.testMode, testRole: G.testRole || '', testOpts: { speed: G.botSpeed || 'normal', paused: !!G.botsPaused, god: !!(G.testMode && G.godView && p === G.players[0]), auto: !!G.autoHost }, whisper: (G.whisper && G.whisper.to === p.id && p.alive) ? G.whisper.text : '',
+    gen: G.hostGen || 0, hostChanges: G.hostChanges || 0, targetedRound: G.attackSignal&&G.attackSignal.targetId===p.id?G.attackSignal.round:null, succ: G.opts.handover === false ? [] : succession().map(x => x.id), specN: (G.spectators || []).filter(x => x.conn || x.bot).length, ghostVote: (!p.alive && p.role) ? ((G.ghostVotes || {})[p.id] || null) : null, ghostTally: (!p.alive && p.role) ? ghostTally() : {}, recap: G.phase === 'over' ? (G.recap || null) : null, test: !!G.testMode, testRole: G.testRole || '', testOpts: { speed: G.botSpeed || 'normal', paused: !!G.botsPaused, god: !!(G.testMode && G.godView && p === G.players[0]), auto: !!G.autoHost }, whisper: (G.whisper && G.whisper.to === p.id && p.alive) ? G.whisper.text : '',
     executionReveal: G.execReveal ? {...G.execReveal, revealRole: G.opts.revealDead !== false || G.execReveal.outcome === 'granny'} : null, phase: hid(p) ? 'day' : G.phase, code, round: G.round, host: p.id === myId, opts: {...G.opts}, left: !G.deadline ? null : hid(p) ? 0 : Math.max(0, G.deadline - Date.now()), counting: hid(p), tie: G.phase === 'retrial' ? G.tieIds : G.phase === 'judge' && p.id === G.judgeId ? G.tieIds : null, silenced: isSilenced(p.id), players: G.players.map(x => ({ id: x.id, name: publicName(x), alive: x.alive, marked: !!(G.markedId && G.markedId === x.id && x.alive), dc: !!x.dcAt, vt: (G.opts.voteDots !== false && (G.phase === 'day' || G.phase === 'retrial') && x.alive && !isSilenced(x.id)) ? (x.id in G.votes) : null, role: (G.phase==='over'||(!x.alive&&(G.opts.revealDead!==false||(!p.alive&&p.role)))||(G.testMode&&G.godView&&p===G.players[0])) ? x.role : (isM(p.role)&&isM(x.role)) ? 'mafia' : null, frame: FRAME_SET.some(f=>f.id===x.frame)?x.frame:'bronze', pfp:safePfp(x.pfp) })),
     you: { id: p.id, role: p.role, alive: p.alive }, log: G.log.slice(-5), logBase: Math.max(0, G.log.length - 5), chat: G.chat, chatN: G.chatN || 0, maf: ((G.phase === 'night' && p.alive && isM(p.role)) || (!p.alive && p.role && G.phase !== 'lobby' && G.opts.ghostMafia !== false)) ? (G.maf || []) : [], mafN: ((G.phase === 'night' && p.alive && isM(p.role)) || (!p.alive && p.role && G.phase !== 'lobby' && G.opts.ghostMafia !== false)) ? (G.mafN || 0) : 0, ghost: (p.alive || G.opts.ghostChat === false) ? [] : (G.ghost || []), ghostN: (p.alive || G.opts.ghostChat === false) ? 0 : (G.ghostN || 0), info: G.info[p.id] || '', winner: G.winner, matchId:G.matchId||null, matchFacts:G.phase==='over'?(G.matchFacts&&G.matchFacts[p.id]?{...G.matchFacts[p.id],role:p.role}:null):null, shapeshifterReveal:G.phase==='over'&&G.winner==='Mafia'&&G.shifterReveal?{...G.shifterReveal}:null, candidates: (G.candidates || []).map(id => ({id, name:publicName(G.players.find(x => x.id === id) || {name:'Unknown'})})), voteHistory: G.phase === 'over' ? (G.voteHistory || []) : [], ghostPrediction: !p.alive ? (G.ghostPredictions || {})[p.id] || null : null, predictionCorrect: G.phase === 'over' && !p.alive && (G.ghostPredictions || {})[p.id] ? (G.ghostPredictions || {})[p.id] === G.winner : null,
     need: (G.phase==='night'&&needsAct(p)&&!(p.id in G.acts))?'act':(G.phase==='nomination'&&p.alive&&!(p.id in (G.nominations||{})))?'nominate':((G.phase==='day'||G.phase==='retrial')&&p.alive&&!isSilenced(p.id)&&!(p.id in G.votes))?'vote':null,
@@ -1971,6 +1976,10 @@ function reconnect() { noResume = false; rcTries = 0; rcStart = Date.now(); rcRe
 /* --- RENDER UI --- */
 const winText = w => ({ Civilians:'The Civilians win!', Mafia:'The Mafia win!', Jester:'The Jester wins!' }[w] || (w + ' wins!'));
 const INVITE_URL = 'https://k486924.github.io/Mafia/';
+let hapticsEnabled=true;try{hapticsEnabled=localStorage.getItem('mafia-haptics')!=='off';}catch(e){}
+function toggleHaptics(){hapticsEnabled=!hapticsEnabled;try{localStorage.setItem('mafia-haptics',hapticsEnabled?'on':'off');}catch(e){}const b=$('hapticsToggle');if(b)b.textContent='📳 Haptics: '+(hapticsEnabled?'On':'Off');}
+function vibrate(pattern){if(!hapticsEnabled||!navigator.vibrate)return;try{navigator.vibrate(pattern);}catch(e){}}
+function drawRoomQr(roomCode){const box=$('roomQr');if(!box||!roomCode)return;box.innerHTML='';const invite=INVITE_URL+'?room='+encodeURIComponent(roomCode);if(typeof QRCode==='undefined'){box.innerHTML='<small class="muted">QR generator unavailable. Use Copy invite.</small>';return;}try{new QRCode(box,{text:invite,width:168,height:168,colorDark:'#111111',colorLight:'#ffffff',correctLevel:QRCode.CorrectLevel.M});}catch(e){box.textContent='QR unavailable';}}
 function copyInvite(btn) {
   const text = INVITE_URL + ' — code ' + (V ? V.code : '');
   const done = ok => {
@@ -2505,8 +2514,10 @@ function decisionPopupHtml(v) {
   }
   return '';
 }
+let lastHapticTargetRound=null;
 function render() {
   const v = V; if (!v) return;
+  if(v.targetedRound&&v.targetedRound!==lastHapticTargetRound){lastHapticTargetRound=v.targetedRound;vibrate([200,100,200]);}
   if (v.phase !== 'night' || v.you.role !== 'oracle' || v.need !== 'act') oraSel = [];
   document.body.className = v.phase === 'night' ? 'night' : ['discussion','nomination','defense','day', 'shapeshift', 'judge', 'rebel', 'retrial'].includes(v.phase) ? 'day' : v.phase === 'over' ? 'over' : '';
   if (v.you.role && v.phase !== 'lobby' && v.phase !== 'over') activateRoleTheme(v.you.role); else resetRoleTheme();
@@ -2558,7 +2569,7 @@ function render() {
   /* bottom */
   let h = '';
   if (v.phase === 'lobby') {
-    h += `<p class="muted" style="margin:14px 0">Share code <b>${v.code}</b> with friends. (Need 5+ players)</p><button class="gray" onclick="copyInvite(this)">📋 Copy invite</button>`;
+    h += `<p class="muted" style="margin:14px 0">Share code <b>${v.code}</b> with friends. (Need 5+ players)</p><div class="card" style="display:flex;flex-direction:column;align-items:center;gap:8px"><div id="roomQr" style="padding:8px;background:#fff;border-radius:8px;min-width:184px;min-height:184px;display:flex;align-items:center;justify-content:center"></div><small class="muted">Scan to join this room</small></div><button class="gray" onclick="copyInvite(this)">📋 Copy invite</button>`;
     const n = v.players.length;
     { const n = v.players.length, mc = Math.max(1, Math.floor((n - 1) / 3)), slots = n - mc;
       const selected = OPTIONAL_ROLES.filter(k => k !== 'shapeshifter' && v.opts[k]).slice(0, slots);
@@ -2664,7 +2675,7 @@ function render() {
     const si = $('specInput'), sval = si ? si.value : '', sFocus = si && document.activeElement === si;
     const botNode = $('bot');
     const keepPageY = window.scrollY;
-    botNode.innerHTML = h; lastBotHtml = h; chatDomSig = ''; ghostDomSig = ''; mafDomSig = ''; specDomSig = '';
+    botNode.innerHTML = h; lastBotHtml = h; if(v.phase==='lobby')drawRoomQr(v.code); chatDomSig = ''; ghostDomSig = ''; mafDomSig = ''; specDomSig = '';
     // Mark after the first paint: initial entrance motion remains, later state
     // updates replace content without replaying animations or jumping the page.
     if (botNode.dataset.stable !== '1') requestAnimationFrame(() => { if (botNode.isConnected) botNode.dataset.stable = '1'; });
