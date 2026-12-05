@@ -2450,40 +2450,14 @@ function dismissDefenseNotice() {
   render();
 }
 function decisionPopupHtml(v) {
-  if (roleCardPending || $('roleAssignment')) return '';
   if (!v || v.spectator || !v.you.alive) return '';
-  if (v.phase === 'defense' && defenseNoticeSeen !== 'defense:' + v.round) {
-    const names=(v.candidates||[]).map(p=>'<div class="decision-result-row">'+av(p.name,p.frame,p.pfp,p.id)+'<b>'+esc(p.name)+'</b></div>').join('');
-    return decisionPopup('Nomination results','These players received the most nominations and are now on trial. Listen to their defence before the final vote.', '<div class="decision-results">'+(names||'<p>No candidates were nominated.</p>')+'</div><button class="act" onclick="dismissDefenseNotice()">Continue to defence</button>','nomination-results');
+  // Keep only the two shared daytime decisions as focused popups.
+  if (v.phase === 'nomination' && v.need === 'nominate') {
+    return decisionPopup('Nominate a suspect','Choose one living player to put forward for trial, or abstain.',btns(v,'nominate')+'<button class="gray" onclick="send({t:\'nominate\',target:\'skip\'})">Abstain</button>','nomination-choice');
   }
-  if (v.phase === 'night' && isM(v.you.role)) {
-    if (v.need === 'act') {
-      const title = 'Choose the night’s target';
-      const sub = 'Choose your target and coordinate privately with your Mafia team. The private chat stays open until every living Mafia member has chosen.';
-      return decisionPopup(title,sub,btns(v,'act')+mafHTML(v),'night-choice mafia-night-choice');
-    }
-    if ((v.mafPending || 0) > 0) return decisionPopup('Target submitted','Your choice is locked in. Keep coordinating with your team while the others decide. The chat closes when everyone has chosen.',mafHTML(v)+'<p class="muted" style="text-align:center;margin-top:8px">Waiting for '+v.mafPending+' Mafia member'+(v.mafPending===1?'':'s')+'…</p>','mafia-chat-wait');
-    return '';
+  if (v.phase === 'day' && v.need === 'vote') {
+    return decisionPopup('Cast your final vote',v.candidates&&v.candidates.length?'Choose one of the nominated candidates, or skip.':'Choose one living player, or skip.',btns(v,'vote'),'vote-choice');
   }
-  if (v.phase === 'night' && v.need === 'act') {
-    if (v.you.role === 'oracle') {
-      const body = '<div class="decision-player-grid">'+v.players.filter(p=>p.alive).map(p=>'<button class="decision-player '+(oraSel.includes(p.id)?'sel':'')+'" data-id="'+esc(p.id)+'" onclick="oraPick(this.dataset.id)">'+av(p.name,p.frame,p.pfp,p.id)+'<span>'+esc(p.name)+'</span>'+(oraSel.includes(p.id)?'<b>✓</b>':'')+'</button>').join('')+'</div>'+
-        '<button class="act" '+(oraSel.length!==2?'disabled':'')+' onclick="oraGo()">🔮 Compare players</button><button class="gray" onclick="send({t:\'oraclePass\'})">Save ability for another night</button>';
-      return decisionPopup('The Oracle','Choose two living players to compare. Their factions will be revealed privately.',body,'oracle');
-    }
-    const title = isM(v.you.role) ? 'Choose the night’s target' : v.you.role === 'doctor' ? 'Choose who to save' : v.you.role === 'guard' ? 'Choose who to protect' : 'Choose who to investigate';
-    const sub = isM(v.you.role) ? 'The Mafia must agree on one player to eliminate.' : v.you.role === 'doctor' ? 'Select one living player to protect tonight.' : v.you.role === 'guard' ? 'Select one living player. You cannot protect yourself.' : 'Select one living player to investigate.';
-    return decisionPopup(title,sub,btns(v,'act')+(isM(v.you.role)?mafHTML(v):''),'night-choice');
-  }
-  if (v.phase === 'nomination' && v.need === 'nominate') return decisionPopup('Nominate a suspect','Choose one living player to put forward for trial, or abstain.',btns(v,'nominate')+'<button class="gray" onclick="send({t:\'nominate\',target:\'skip\'})">Abstain</button>','nomination-choice');
-  if (v.phase === 'day' && v.need === 'vote') return decisionPopup('Cast your final vote',v.candidates&&v.candidates.length?'Choose one of the nominated candidates, or skip.':'Choose one living player, or skip.',btns(v,'vote'),'vote-choice');
-  if (v.phase === 'retrial' && v.need === 'vote') return decisionPopup('Judge’s retrial','Choose between the two tied candidates.',btns(v,'vote'),'vote-choice');
-  if (v.phase === 'judge') {
-    const names=(v.tie||[]).map(id=>esc((v.players.find(p=>p.id===id)||{}).name||'Unknown')).join(' and ');
-    return decisionPopup('The vote is tied',names+'. Do you want to call a retrial? Your ability is spent only if you activate it.','<button class="act" onclick="send({t:\'judge\',call:true})">⚖️ Call retrial</button><button class="gray" onclick="send({t:\'judge\',call:false})">Decline</button>','judge-choice');
-  }
-  if (v.phase === 'rebel') return decisionPopup('Your execution is imminent','You can refuse once per match. If you refuse, you survive but lose your next day vote.','<button class="act" onclick="send({t:\'rebel\',refuse:true})">✊ Refuse execution</button><button class="gray" onclick="send({t:\'rebel\',refuse:false})">Accept fate</button>','rebel-choice');
-  if (v.phase === 'shapeshift') return decisionPopup('You were voted out','Choose a living Mafia member to die in your place. Your names will be swapped.',btns(v,'shapeshift'),'shifter-choice');
   return '';
 }
 function render() {
@@ -2512,7 +2486,7 @@ function render() {
   /* story (typed text) */
   if (v.phase === 'lobby') { if (seenLog >= 0 || lastKey || roleShown) { resetStory(); $('story').innerHTML = ''; } }
   else {
-    if (!roleShown) { roleShown = true; if (v.spectator) say('👁 You are watching as a spectator. You can follow the public chat and the log, but you cannot play.', 'role'); else { const r = ROLES[v.you.role]; if (r) say('You are the ' + r[0] + '. ' + r[1], 'role'); let alreadySeen = false; try { const k = 'mafia-role-seen:' + (v.matchId || '') + ':' + v.you.id; alreadySeen = !!localStorage.getItem(k); if (!alreadySeen && v.matchId) localStorage.setItem(k, '1'); } catch(e) {} if (!alreadySeen) showRoleAssignment(v.you.role); } }
+    if (!roleShown) { roleShown = true; if (v.spectator) say('👁 You are watching as a spectator. You can follow the public chat and the log, but you cannot play.', 'role'); else { const r = ROLES[v.you.role]; if (r) say('You are the ' + r[0] + '. ' + r[1], 'role'); let alreadySeen = false; try { const k = 'mafia-role-seen:' + (v.matchId || '') + ':' + v.you.id; alreadySeen = !!localStorage.getItem(k); if (!alreadySeen && v.matchId) localStorage.setItem(k, '1'); } catch(e) {} /* Role assignment is shown in the normal private role area; no blocking role popup. */ } }
     v.log.forEach((l, i) => { if (v.logBase + i > seenLog) { seenLog = v.logBase + i; if (l.startsWith('📜 ')) say(l.slice(3), 'narrator'); else say(l); } });
     const key = v.phase + v.round;
     if (key !== lastKey && ['night','discussion','nomination','defense','day'].includes(v.phase)) {
