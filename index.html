@@ -696,142 +696,74 @@ function showRoleAssignment(role) {
   const accent = colors[role] || '#B49A68';
   const el = document.createElement('div');
   el.id='roleAssignment'; el.className='role-assignment role-card-overlay'; el.dataset.seq=String(seq);
-  el.innerHTML='<div class="role-card-stage" role="dialog" aria-modal="true" aria-labelledby="roleAssignmentTitle"><div class="role-card" id="roleCard"><div class="role-card-flipper" id="roleCardFlipper"><div class="role-card-face role-card-back">?</div><div class="role-card-face role-card-front"><div class="role-card-kicker">YOUR ROLE</div><div class="role-card-icon">'+data[2]+'</div><h2 id="roleAssignmentTitle">'+esc(data[0])+'</h2><div class="role-card-rule"></div><p>'+esc(ROLE_INSTRUCTIONS[role]||data[1])+'</p></div></div></div><div class="role-card-hint" id="roleCardHint">TAP TO REVEAL</div><div class="role-card-countdown" id="roleCardCountdown"></div><svg class="role-slash-fx" id="roleSlashFx" aria-hidden="true"></svg></div>';
+  el.style.setProperty('--role-accent',accent);
+  el.innerHTML='<div class="role-card-stage" role="dialog" aria-modal="true" aria-labelledby="roleAssignmentTitle"><div class="role-card" id="roleCard"><div class="role-card-face role-card-back"><div class="role-card-frame"><span class="role-card-corner tl"></span><span class="role-card-corner tr"></span><span class="role-card-corner bl"></span><span class="role-card-corner br"></span><div class="role-card-topline">✦ &nbsp; THE SECRET SOCIETY &nbsp; ✦</div><div class="role-card-sigil">✧</div><div class="role-card-center-mark">M</div><div class="role-card-bottomline">✦ &nbsp; REVEAL YOUR FATE &nbsp; ✦</div></div></div><div class="role-card-face role-card-front"><div class="role-card-frame"><span class="role-card-corner tl"></span><span class="role-card-corner tr"></span><span class="role-card-corner bl"></span><span class="role-card-corner br"></span><div class="role-card-topline">✦ &nbsp; YOUR DESTINY &nbsp; ✦</div><div class="role-card-sigil">'+data[2]+'</div><h2 id="roleAssignmentTitle">'+esc(data[0])+'</h2><div class="role-card-rule"></div><p>'+esc(ROLE_INSTRUCTIONS[role]||data[1])+'</p><div class="role-card-bottomline">✦ &nbsp; TRUST NO ONE &nbsp; ✦</div></div></div></div></div><div class="role-card-hint" id="roleCardHint">TAP TO REVEAL</div><div class="role-smoke" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div><div class="role-colour-wash" aria-hidden="true"></div></div>';
 
   const style=document.createElement('style');
-  style.textContent='.role-card-overlay{position:fixed;inset:0;z-index:999;background:rgba(7,7,9,.94);display:flex;align-items:center;justify-content:center;overflow:hidden;touch-action:none;perspective:900px}'+
-    '.role-card-overlay .role-card-stage{position:relative;width:min(72vw,300px);height:min(108vw,450px);max-height:70vh;display:flex;align-items:center;justify-content:center;transform-style:preserve-3d}'+
-    '.role-card-overlay .role-card{position:relative;width:100%;height:100%;touch-action:none;will-change:transform;opacity:0;transform-style:preserve-3d}'+
-    '.role-card-overlay .role-card-flipper{position:absolute;inset:0;transform-style:preserve-3d;transition:transform .55s cubic-bezier(.2,.75,.25,1)}'+
-    '.role-card-overlay .role-card-face{position:absolute;inset:0;border-radius:15px;backface-visibility:hidden;-webkit-backface-visibility:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:13px;padding:25px 22px;text-align:center;background:linear-gradient(155deg,#29292d,#151518 72%);color:#f4f0e7;border:1.5px solid '+accent+';box-shadow:0 22px 60px #000b,inset 0 0 28px #0008,0 0 18px '+accent+'22;overflow:hidden}'+
-    '.role-card-overlay .role-card-back{font:normal 88px Georgia,serif;color:#f4f0e7;text-shadow:0 0 22px '+accent+'88}'+
-    '.role-card-overlay .role-card-front{transform:rotateY(180deg)}'+
-    '.role-card-overlay .role-card-kicker{font-size:10px;letter-spacing:5px;color:'+accent+';opacity:.95}'+
-    '.role-card-overlay .role-card-icon{font-size:48px;line-height:1.1;filter:drop-shadow(0 4px 10px #000)}'+
-    '.role-card-overlay .role-card-front h2{font:normal clamp(24px,7vw,32px) Georgia,serif;letter-spacing:2px;color:#fff;margin:0}'+
-    '.role-card-overlay .role-card-rule{height:1px;width:52%;background:linear-gradient(90deg,transparent,'+accent+',#f4f0e7,'+accent+',transparent)}'+
-    '.role-card-overlay .role-card-front p{font:13px/1.5 Georgia,serif;color:#e8e2d6;margin:0;max-height:38%;overflow:auto}'+
-    '.role-card-overlay .role-card-hint{position:absolute;top:calc(50% + min(54vw,225px) + 18px);left:0;right:0;text-align:center;color:#f4f0e7;font-size:11px;letter-spacing:2.5px;white-space:nowrap;opacity:.9}'+
-    '.role-card-overlay .role-card-countdown{position:absolute;top:calc(50% + min(54vw,225px) + 39px);height:2px;width:0;max-width:min(72vw,300px);background:'+accent+';box-shadow:0 0 10px '+accent+';transition:width 2s linear}'+
-    '.role-card-overlay .role-slash-fx{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none;z-index:5}'+
-    '.role-card-overlay .role-slash-line{fill:none;stroke:#fff;stroke-width:3.5;stroke-linecap:round;filter:drop-shadow(0 0 5px '+accent+') drop-shadow(0 0 12px #fff);stroke-dasharray:1;stroke-dashoffset:1;animation:roleSlashDraw .16s ease-out forwards}'+
-    '.role-card-overlay .role-fragment{position:absolute;inset:0;width:100%;height:100%;transform-style:preserve-3d;pointer-events:none;will-change:transform,opacity,filter}'+
-    '.role-card-overlay .role-fragment .role-card{width:100%;height:100%;opacity:1}'+
-    '@keyframes roleSlashDraw{to{stroke-dashoffset:0}}'+
-    '@media(max-height:600px){.role-card-overlay .role-card-stage{height:64vh;width:calc(64vh * .667)}.role-card-overlay .role-card-front{gap:8px;padding:16px}.role-card-overlay .role-card-icon{font-size:34px}.role-card-overlay .role-card-front p{font-size:11px;max-height:32%}}';
+  style.textContent='.role-card-overlay{--role-accent:'+accent+';position:fixed;inset:0;z-index:999;background:radial-gradient(ellipse at center,#19191d 0%,#09090b 72%);display:flex;align-items:center;justify-content:center;overflow:hidden;touch-action:manipulation;perspective:1000px}'+
+    '.role-card-overlay .role-card-stage{position:relative;width:min(76vw,320px);height:min(112vw,470px);max-height:72vh;display:flex;align-items:center;justify-content:center;z-index:2}'+
+    '.role-card-overlay .role-card{position:relative;width:100%;height:100%;opacity:0;transform-style:preserve-3d;transition:transform .7s cubic-bezier(.2,.75,.25,1);cursor:pointer;will-change:transform,opacity,filter}'+
+    '.role-card-overlay .role-card-face{position:absolute;inset:0;border-radius:8px;backface-visibility:hidden;-webkit-backface-visibility:hidden;overflow:hidden;background:linear-gradient(145deg,#242429 0%,#101014 58%,#1c1b20 100%);color:#fff;box-shadow:0 24px 70px #000b,inset 0 0 45px #0009}'+
+    '.role-card-overlay .role-card-back{border:1px solid #f6f0e4}'+
+    '.role-card-overlay .role-card-front{transform:rotateY(180deg);border:1px solid #f6f0e4}'+
+    '.role-card-overlay .role-card-face:before{content:"";position:absolute;inset:7px;border:1px solid #f6f0e4b8;pointer-events:none}'+
+    '.role-card-overlay .role-card-face:after{content:"";position:absolute;inset:14px;border:1px solid #f6f0e455;pointer-events:none}'+
+    '.role-card-overlay .role-card-frame{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:34px 28px;gap:15px;text-align:center}'+
+    '.role-card-overlay .role-card-corner{position:absolute;width:46px;height:46px;border-color:#fff;border-style:solid;opacity:.95}'+
+    '.role-card-overlay .role-card-corner.tl{top:18px;left:18px;border-width:1px 0 0 1px}.role-card-overlay .role-card-corner.tr{top:18px;right:18px;border-width:1px 1px 0 0}.role-card-overlay .role-card-corner.bl{bottom:18px;left:18px;border-width:0 0 1px 1px}.role-card-overlay .role-card-corner.br{bottom:18px;right:18px;border-width:0 1px 1px 0}'+
+    '.role-card-overlay .role-card-topline,.role-card-overlay .role-card-bottomline{font:9px Georgia,serif;letter-spacing:3px;color:#fff;opacity:.9;white-space:nowrap}'+
+    '.role-card-overlay .role-card-sigil{font-size:44px;line-height:1;color:var(--role-accent);text-shadow:0 0 22px var(--role-accent);filter:drop-shadow(0 0 9px var(--role-accent))}'+
+    '.role-card-overlay .role-card-center-mark{font:normal 112px Georgia,serif;line-height:1;color:var(--role-accent);text-shadow:0 0 28px var(--role-accent),0 3px 12px #000;position:relative}'+
+    '.role-card-overlay .role-card-center-mark:before,.role-card-overlay .role-card-center-mark:after{content:"";position:absolute;left:50%;width:112px;height:1px;transform:translateX(-50%);background:linear-gradient(90deg,transparent,#fff,transparent)}.role-card-overlay .role-card-center-mark:before{top:-18px}.role-card-overlay .role-card-center-mark:after{bottom:-18px}'+
+    '.role-card-overlay .role-card-front h2{font:normal clamp(26px,7vw,34px) Georgia,serif;letter-spacing:2px;color:#fff;margin:0;text-shadow:0 2px 15px #000}'+
+    '.role-card-overlay .role-card-rule{height:1px;width:62%;background:linear-gradient(90deg,transparent,#fff,var(--role-accent),#fff,transparent);box-shadow:0 0 12px var(--role-accent)}'+
+    '.role-card-overlay .role-card-front p{font:13px/1.55 Georgia,serif;color:#e9e4da;margin:0;max-height:34%;overflow:auto}'+
+    '.role-card-overlay .role-card-hint{position:absolute;top:calc(50% + min(56vw,235px) + 19px);left:0;right:0;text-align:center;color:#f4f0e7;font-size:10px;letter-spacing:3px;white-space:nowrap;opacity:.88;z-index:3}'+
+    '.role-card-overlay .role-smoke{position:absolute;inset:-20%;z-index:4;pointer-events:none;opacity:0;filter:blur(24px);mix-blend-mode:screen}'+
+    '.role-card-overlay .role-smoke i{position:absolute;display:block;width:48vw;height:48vw;border-radius:50%;background:radial-gradient(circle,var(--role-accent) 0%,color-mix(in srgb,var(--role-accent) 52%,transparent) 34%,transparent 72%);opacity:0;transform:scale(.35)}'+
+    '.role-card-overlay .role-smoke i:nth-child(1){left:4%;top:10%}.role-card-overlay .role-smoke i:nth-child(2){right:0;top:18%;width:58vw;height:58vw}.role-card-overlay .role-smoke i:nth-child(3){left:18%;bottom:2%;width:62vw;height:62vw}.role-card-overlay .role-smoke i:nth-child(4){right:12%;bottom:8%}.role-card-overlay .role-smoke i:nth-child(5){left:35%;top:35%;width:70vw;height:70vw}'+
+    '.role-card-overlay .role-colour-wash{position:absolute;inset:0;z-index:5;pointer-events:none;background:var(--role-accent);opacity:0;transform:scale(.15);border-radius:50%;filter:blur(30px)}'+
+    '.role-card-overlay.role-revealing .role-card{animation:roleCardTurn .72s cubic-bezier(.2,.75,.25,1) forwards}'+
+    '.role-card-overlay.role-revealing .role-card-hint{opacity:0;transition:opacity .2s}'+
+    '.role-card-overlay.role-dissolving .role-card{animation:roleCardDissolve .9s ease-in forwards}'+
+    '.role-card-overlay.role-dissolving .role-smoke{animation:roleSmokeShow 1.25s ease-out forwards}'+
+    '.role-card-overlay.role-dissolving .role-smoke i{animation:roleSmokeBloom 1.25s ease-out forwards}'+
+    '.role-card-overlay.role-dissolving .role-smoke i:nth-child(2){animation-delay:.06s}.role-card-overlay.role-dissolving .role-smoke i:nth-child(3){animation-delay:.12s}.role-card-overlay.role-dissolving .role-smoke i:nth-child(4){animation-delay:.18s}.role-card-overlay.role-dissolving .role-smoke i:nth-child(5){animation-delay:.1s}'+
+    '.role-card-overlay.role-dissolving .role-colour-wash{animation:roleColourFill 1.45s ease-out .28s forwards}'+
+    '@keyframes roleCardTurn{0%{opacity:1;transform:rotateY(0) scale(1)}100%{opacity:1;transform:rotateY(180deg) scale(1)}}'+
+    '@keyframes roleCardDissolve{0%{opacity:1;filter:blur(0);transform:rotateY(180deg) scale(1)}45%{opacity:.72;filter:blur(5px);transform:rotateY(180deg) scale(1.04)}100%{opacity:0;filter:blur(24px);transform:rotateY(180deg) scale(1.16)}}'+
+    '@keyframes roleSmokeShow{0%{opacity:0}35%{opacity:.9}100%{opacity:.65}}'+
+    '@keyframes roleSmokeBloom{0%{opacity:0;transform:scale(.35) translateY(8%)}45%{opacity:.85}100%{opacity:.22;transform:scale(1.8) translateY(-8%)}}'+
+    '@keyframes roleColourFill{0%{opacity:0;transform:scale(.15);border-radius:50%;filter:blur(30px)}55%{opacity:.88;transform:scale(2.1);border-radius:30%;filter:blur(18px)}78%{opacity:.78;transform:scale(3.2);border-radius:0;filter:blur(0)}100%{opacity:0;transform:scale(3.5);border-radius:0;filter:blur(0)}}'+
+    '@media(max-height:600px){.role-card-overlay .role-card-stage{height:64vh;width:calc(64vh * .68)}.role-card-overlay .role-card-frame{gap:9px;padding:25px 20px}.role-card-overlay .role-card-sigil{font-size:34px}.role-card-overlay .role-card-center-mark{font-size:84px}.role-card-overlay .role-card-front p{font-size:11px;max-height:30%}}';
   el.appendChild(style); document.body.appendChild(el);
 
-  const stage=el.querySelector('.role-card-stage'), card=el.querySelector('#roleCard');
-  const flipper=el.querySelector('#roleCardFlipper'), hint=el.querySelector('#roleCardHint');
-  const countdown=el.querySelector('#roleCardCountdown'), slashFx=el.querySelector('#roleSlashFx');
-  slashFx.setAttribute('viewBox','0 0 '+innerWidth+' '+innerHeight);
-  let ready=false,flipped=false,dragging=false,finished=false,startX=0,startY=0,lastX=0,lastY=0,autoTimer=null,swipeStart=0;
-
+  const card=el.querySelector('#roleCard');
+  let ready=false,flipped=false,finished=false;
   const finish=()=>{
     if(finished||!el.isConnected)return; finished=true;
-    clearTimeout(autoTimer);
     finishRoleAssignment(seq);
   };
-  const sinkWholeCard=()=>{
-    if(finished||!card.isConnected)return; finished=true; clearTimeout(autoTimer);
-    hint.textContent='';
-    card.animate([
-      {transform:'translate3d(0,0,0) scale(1)',opacity:1,filter:'blur(0px)'},
-      {transform:'translate3d(0,0,-1050px) scale(.12)',opacity:0,filter:'blur(8px)'}
-    ],{duration:1050,easing:'cubic-bezier(.45,0,.85,.35)',fill:'forwards'}).finished.then(()=>finishRoleAssignment(seq)).catch(()=>{});
-  };
-  const polygonHalf=(points,a,b,positive)=>{
-    const out=[];
-    const side=p=>((b.x-a.x)*(p.y-a.y)-(b.y-a.y)*(p.x-a.x))*(positive?1:-1);
-    for(let i=0;i<points.length;i++){
-      const cur=points[i],prev=points[(i+points.length-1)%points.length];
-      const dc=side(cur),dp=side(prev),inc=dc>=0,inp=dp>=0;
-      if(inc!==inp){const t=dp/(dp-dc);out.push({x:prev.x+(cur.x-prev.x)*t,y:prev.y+(cur.y-prev.y)*t});}
-      if(inc)out.push(cur);
-    }
-    return out;
-  };
-  const pointsToClip=pts=>'polygon('+pts.map(p=>(p.x/300*100)+'% '+(p.y/450*100)+'%').join(',')+')';
-
-  const cutCard=(x1,y1,x2,y2)=>{
-    if(finished)return;
-    const rect=card.getBoundingClientRect();
-    const a={x:(x1-rect.left)/rect.width*300,y:(y1-rect.top)/rect.height*450};
-    const b={x:(x2-rect.left)/rect.width*300,y:(y2-rect.top)/rect.height*450};
-    const base=[{x:0,y:0},{x:300,y:0},{x:300,y:450},{x:0,y:450}];
-    const p1=polygonHalf(base,a,b,true),p2=polygonHalf(base,a,b,false);
-    if(p1.length<3||p2.length<3)return;
-    finished=true;clearTimeout(autoTimer);
-    const svgNS='http://www.w3.org/2000/svg';
-    const path=document.createElementNS(svgNS,'path');
-    path.setAttribute('d','M'+x1+' '+y1+' L'+x2+' '+y2);
-    path.setAttribute('class','role-slash-line');
-    path.setAttribute('pathLength','1');slashFx.appendChild(path);
-    if(hapticsEnabled)vibrate(28);
-    const clones=[];
-    [p1,p2].forEach((poly,index)=>{
-      const frag=document.createElement('div');frag.className='role-fragment';
-      const clone=card.cloneNode(true);clone.removeAttribute('id');
-      clone.querySelectorAll('[id]').forEach(n=>n.removeAttribute('id'));
-      clone.style.opacity='1';clone.style.transform='none';
-      clone.querySelector('.role-card-flipper').style.transition='none';
-      clone.querySelector('.role-card-flipper').style.transform='rotateY(180deg)';
-      frag.style.clipPath=pointsToClip(poly);
-      frag.appendChild(clone);stage.appendChild(frag);clones.push(frag);
-    });
-    card.style.opacity='0';hint.textContent='';
-    setTimeout(()=>{
-      clones.forEach((frag,index)=>{
-        const x=index===0?-34:34, tilt=index===0?-2.5:2.5;
-        frag.animate([
-          {transform:'translate3d(0,0,0) rotate(0deg) scale(1)',opacity:1,filter:'blur(0px)'},
-          {transform:'translate3d('+x+'px,0,-1050px) rotate('+tilt+'deg) scale(.1)',opacity:0,filter:'blur(9px)'}
-        ],{duration:1100,easing:'cubic-bezier(.45,0,.85,.35)',fill:'forwards'});
-      });
-      setTimeout(()=>finishRoleAssignment(seq),1160);
-    },130);
-  };
-
   const intro=card.animate([
-    {transform:'translate3d(0,-30px,0) scale(.96)',opacity:0},
+    {transform:'translate3d(0,-28px,0) scale(.94)',opacity:0},
     {transform:'translate3d(0,0,0) scale(1)',opacity:1}
-  ],{duration:420,easing:'cubic-bezier(.2,.8,.25,1)',fill:'forwards'});
+  ],{duration:480,easing:'cubic-bezier(.2,.8,.25,1)',fill:'forwards'});
   intro.finished.then(()=>{if(!card.isConnected)return;card.style.opacity='1';intro.cancel();ready=true;}).catch(()=>{});
-
-  card.addEventListener('pointerdown',e=>{
-    if(!ready||finished)return;
-    if(!flipped){return;}
-    dragging=true;swipeStart=performance.now();startX=lastX=e.clientX;startY=lastY=e.clientY;
-    try{el.setPointerCapture(e.pointerId);}catch(_){}
-  });
-  el.addEventListener('pointermove',e=>{
-    if(!dragging||finished)return;
-    lastX=e.clientX;lastY=e.clientY;
-  });
-  el.addEventListener('pointerup',e=>{
-    if(!dragging||finished)return;dragging=false;
-    const distance=Math.hypot(e.clientX-startX,e.clientY-startY);
-    if(distance<42)return;
-    const rect=card.getBoundingClientRect();
-    const mx=(startX+e.clientX)/2,my=(startY+e.clientY)/2;
-    if(mx<rect.left-35||mx>rect.right+35||my<rect.top-35||my>rect.bottom+35)return;
-    cutCard(startX,startY,e.clientX,e.clientY);
-  });
-  el.addEventListener('pointercancel',()=>{dragging=false;});
 
   const reveal=()=>{
     if(!ready||flipped||finished)return;
-    flipped=true;flipper.style.transform='rotateY(180deg)';
-    hint.textContent='SLASH THE CARD!';
-    countdown.style.width='min(72vw,300px)';
+    flipped=true;
+    el.classList.add('role-revealing');
     if(hapticsEnabled)vibrate(40);
-    autoTimer=setTimeout(()=>{if(!finished)sinkWholeCard();},2000);
+    setTimeout(()=>{
+      if(finished||!el.isConnected)return;
+      el.classList.remove('role-revealing');
+      el.classList.add('role-dissolving');
+      setTimeout(finish,1750);
+    },1050);
   };
-  card.addEventListener('click',e=>{
-    if(!flipped){reveal();}
-  });
+  card.addEventListener('click',reveal);
 }
-
 function say(text, cls) { Q.push({ text, cls }); if (!qBusy) pump(qGen); }
 
 function pump(g) {
