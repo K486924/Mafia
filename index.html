@@ -770,7 +770,7 @@ function home(msg) {
 
 function nm() { const n = $('nm').value.trim(); if(!n) { home('Enter a name first'); return null; } const p=activeProfile(); if(p && p.name!==n){p.name=n.slice(0,12);saveProfiles();} return n.slice(0,12); }
 
-function syncOfflinePlayButton(){const b=$('offlinePlayBtn');if(!b)return;const offline=navigator.onLine===false;b.classList.toggle('offline-ready',offline);b.textContent=offline?'Play Offline · Ready':'Play Offline';}
+function syncOfflinePlayButton(){const b=$('offlinePlayBtn');if(!b)return;const offline=navigator.onLine===false;b.classList.toggle('offline-ready',offline);b.textContent='Play a Match';}
 window.addEventListener('online',syncOfflinePlayButton);
 window.addEventListener('offline',syncOfflinePlayButton);
 
