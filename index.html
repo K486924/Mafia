@@ -818,6 +818,8 @@ function playOffline() {
   if (busy || G) return;
   const n = nm(); if (!n) return;
   firstRunFocus=false; const focus=$('firstRunFocus');if(focus)focus.remove();
+  // A fresh offline match must always begin with a fresh role-reveal state.
+  resetStory(); roleShown=false; roleCardPending=false;
   enterRoomFullscreen();
   home();
   isHost = true; myName = n; busy = false; peer = null; hostConn = null;
@@ -2558,7 +2560,7 @@ function render() {
   /* story (typed text) */
   if (v.phase === 'lobby') { if (seenLog >= 0 || lastKey || roleShown) { resetStory(); $('story').innerHTML = ''; } }
   else {
-    if (!roleShown) { roleShown = true; if (v.spectator) say('👁 You are watching as a spectator. You can follow the public chat and the log, but you cannot play.', 'role'); else { const r = ROLES[v.you.role]; if (r) say('You are the ' + r[0] + '. ' + r[1], 'role'); let alreadySeen = false; try { const k = 'mafia-role-seen:' + (v.matchId || '') + ':' + v.you.id; alreadySeen = !!localStorage.getItem(k); if (!alreadySeen && v.matchId) localStorage.setItem(k, '1'); } catch(e) {} if (!alreadySeen) showRoleAssignment(v.you.role); } }
+    if (!roleShown) { roleShown = true; if (v.spectator) say('👁 You are watching as a spectator. You can follow the public chat and the log, but you cannot play.', 'role'); else { const r = ROLES[v.you.role]; if (r) say('You are the ' + r[0] + '. ' + r[1], 'role'); let alreadySeen = false; try { const k = 'mafia-role-seen:' + (v.matchId || '') + ':' + v.you.id; alreadySeen = !!localStorage.getItem(k); if (!alreadySeen && v.matchId) localStorage.setItem(k, '1'); } catch(e) {} if (!alreadySeen || (v.test && v.code === 'LOCAL')) showRoleAssignment(v.you.role); } }
     v.log.forEach((l, i) => { if (v.logBase + i > seenLog) { seenLog = v.logBase + i; if (l.startsWith('📜 ')) say(l.slice(3), 'narrator'); else say(l); } });
     const key = v.phase + v.round;
     if (key !== lastKey && ['night','discussion','nomination','defense','day'].includes(v.phase)) {
