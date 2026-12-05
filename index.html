@@ -652,14 +652,14 @@ function cleanup() {
 
 /* --- WORD-BY-WORD FADE TEXT --- */
 let Q = [], qBusy = false, qGen = 0, seenLog = -1, lastKey = '', roleShown = false, infoRound = 0, overShown = false, executionRevealShown = '';
-let roleCardTimer = null, roleCardSeq = 0;
+let roleCardTimer = null, roleCardSeq = 0, roleCardPending = false;
 
 /* ROLE THEME: local only, derived from this player's own v.you.role; never sent over the network */
 const ROLE_THEME = { civilian:'civilian', judge:'special', mayor:'special', guard:'special', rebel:'special', oracle:'special', granny:'special', jester:'special', doctor:'doctor', detective:'detective', mafia:'mafia', shapeshifter:'shapeshifter' };
 const roleTheme = r => ROLE_THEME[r] || 'default';
 function activateRoleTheme(role) { document.body.dataset.role = roleTheme(role); }
 function resetRoleTheme() { document.body.dataset.role = 'default'; }
-function resetStory() { chatUnread = 0; chatSeenSig = ''; chatSeenN = 0; chatSeenInit = false; chatDomSig = ''; lastBotHtml = ''; lastTopHtml = ''; chatRestore = null; ghostUnread = 0; ghostSeenN = 0; ghostSeenInit = false; ghostDomSig = ''; ghostRestore = null; mafUnread = 0; mafSeenN = 0; mafSeenInit = false; mafDomSig = ''; mafRestore = null; soundMafN = 0; mafExpanded = true; soundPhase = ''; soundLog = 0; soundChatN = 0; soundGhostN = 0; chatExpanded = true; ghostExpanded = true; soundPromptKey = ''; soundInit = false; clearTimeout(roleCardTimer); roleCardTimer = null; roleCardSeq++; const oldRoleCard = $('roleAssignment'); if (oldRoleCard) oldRoleCard.remove(); qGen++; Q = []; qBusy = false; seenLog = -1; lastKey = ''; roleShown = false; infoRound = 0; overShown = false; whisperSeen = ''; }
+function resetStory() { chatUnread = 0; chatSeenSig = ''; chatSeenN = 0; chatSeenInit = false; chatDomSig = ''; lastBotHtml = ''; lastTopHtml = ''; chatRestore = null; ghostUnread = 0; ghostSeenN = 0; ghostSeenInit = false; ghostDomSig = ''; ghostRestore = null; mafUnread = 0; mafSeenN = 0; mafSeenInit = false; mafDomSig = ''; mafRestore = null; soundMafN = 0; mafExpanded = true; soundPhase = ''; soundLog = 0; soundChatN = 0; soundGhostN = 0; chatExpanded = true; ghostExpanded = true; soundPromptKey = ''; soundInit = false; clearTimeout(roleCardTimer); roleCardTimer = null; roleCardPending = false; roleCardSeq++; const oldRoleCard = $('roleAssignment'); if (oldRoleCard) oldRoleCard.remove(); qGen++; Q = []; qBusy = false; seenLog = -1; lastKey = ''; roleShown = false; infoRound = 0; overShown = false; whisperSeen = ''; }
 
 
 const ROLE_INSTRUCTIONS = {
@@ -681,12 +681,13 @@ function dismissRoleAssignment(id) {
   if (!el || (id && el.dataset.seq !== String(id))) return;
   clearTimeout(roleCardTimer); roleCardTimer = null;
   el.classList.add('role-assignment-dismiss');
-  setTimeout(() => { if (el.isConnected) el.remove(); }, 430);
+  setTimeout(() => { if (el.isConnected) el.remove(); roleCardPending = false; if (V) render(); }, 430);
 }
 function showRoleAssignment(role) {
   const data = ROLES[role];
   if (!data) return;
   const seq = ++roleCardSeq;
+  roleCardPending = true;
   clearTimeout(roleCardTimer);
   const prior = $('roleAssignment'); if (prior) prior.remove();
   const el = document.createElement('div');
@@ -2449,6 +2450,7 @@ function dismissDefenseNotice() {
   render();
 }
 function decisionPopupHtml(v) {
+  if (roleCardPending || $('roleAssignment')) return '';
   if (!v || v.spectator || !v.you.alive) return '';
   if (v.phase === 'defense' && defenseNoticeSeen !== 'defense:' + v.round) {
     const names=(v.candidates||[]).map(p=>'<div class="decision-result-row">'+av(p.name,p.frame,p.pfp,p.id)+'<b>'+esc(p.name)+'</b></div>').join('');
