@@ -281,7 +281,7 @@
 .decision-kicker{font-size:10px;letter-spacing:.22em;font-weight:800;color:#b99c6d;margin-bottom:9px}
 .decision-panel h2{font:600 clamp(23px,6vw,30px)/1.12 Georgia,serif;color:#f0dfc2;margin:0 0 9px}
 .decision-panel>p{font-size:13px;line-height:1.5;color:#aaa49a;margin:0 0 17px}
-.decision-options>.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.decision-results{display:grid;gap:8px;margin:8px 0 14px}.decision-result-row{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid #51483c;border-radius:10px;background:#1b1a18;text-align:left}.decision-result-row b{color:#eee3d0}.decision-options>.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
 .decision-options>.grid button,.decision-player{min-height:55px;border:1px solid #494239;background:#201f1d;color:#eee8dc;border-radius:11px;padding:9px 8px}
 .decision-options>.grid button:active,.decision-player:active{transform:scale(.98)}
 .decision-options>button{margin-top:9px}
@@ -2441,8 +2441,17 @@ document.addEventListener('pointerdown',()=>{if(victoryAudio) dismissVictorySpla
 function decisionPopup(title, subtitle, body, tone='') {
   return '<div class="decision-backdrop"><section class="decision-panel '+tone+'" role="dialog" aria-modal="true"><div class="decision-kicker">YOUR TURN</div><h2>'+title+'</h2><p>'+subtitle+'</p><div class="decision-options">'+body+'</div></section></div>';
 }
+let defenseNoticeSeen = '';
+function dismissDefenseNotice() {
+  if (V) defenseNoticeSeen = 'defense:' + V.round;
+  render();
+}
 function decisionPopupHtml(v) {
   if (!v || v.spectator || !v.you.alive) return '';
+  if (v.phase === 'defense' && defenseNoticeSeen !== 'defense:' + v.round) {
+    const names=(v.candidates||[]).map(p=>'<div class="decision-result-row">'+av(p.name,p.frame,p.pfp,p.id)+'<b>'+esc(p.name)+'</b></div>').join('');
+    return decisionPopup('Nomination results','These players received the most nominations and are now on trial. Listen to their defence before the final vote.', '<div class="decision-results">'+(names||'<p>No candidates were nominated.</p>')+'</div><button class="act" onclick="dismissDefenseNotice()">Continue to defence</button>','nomination-results');
+  }
   if (v.phase === 'night' && v.need === 'act') {
     if (v.you.role === 'oracle') {
       const body = '<div class="decision-player-grid">'+v.players.filter(p=>p.alive).map(p=>'<button class="decision-player '+(oraSel.includes(p.id)?'sel':'')+'" data-id="'+esc(p.id)+'" onclick="oraPick(this.dataset.id)">'+av(p.name,p.frame,p.pfp,p.id)+'<span>'+esc(p.name)+'</span>'+(oraSel.includes(p.id)?'<b>✓</b>':'')+'</button>').join('')+'</div>'+
