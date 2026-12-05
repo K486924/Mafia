@@ -1849,6 +1849,8 @@ function view(p) {
     executionReveal: G.execReveal ? {...G.execReveal, revealRole: G.opts.revealDead !== false || G.execReveal.outcome === 'granny'} : null, phase: hid(p) ? 'day' : G.phase, code, round: G.round, host: p.id === myId, opts: {...G.opts}, left: !G.deadline ? null : hid(p) ? 0 : Math.max(0, G.deadline - Date.now()), counting: hid(p), tie: G.phase === 'retrial' ? G.tieIds : G.phase === 'judge' && p.id === G.judgeId ? G.tieIds : null, silenced: isSilenced(p.id), players: G.players.map(x => ({ id: x.id, name: publicName(x), alive: x.alive, marked: !!(G.markedId && G.markedId === x.id && x.alive), dc: !!x.dcAt, vt: (G.opts.voteDots !== false && (G.phase === 'day' || G.phase === 'retrial') && x.alive && !isSilenced(x.id)) ? (x.id in G.votes) : null, role: (G.phase==='over'||(!x.alive&&(G.opts.revealDead!==false||(!p.alive&&p.role)))||(G.testMode&&G.godView&&p===G.players[0])) ? x.role : (isM(p.role)&&isM(x.role)) ? 'mafia' : null, frame: FRAME_SET.some(f=>f.id===x.frame)?x.frame:'bronze', pfp:safePfp(x.pfp) })),
     you: { id: p.id, role: p.role, alive: p.alive }, log: G.log.slice(-5), logBase: Math.max(0, G.log.length - 5), chat: G.chat, chatN: G.chatN || 0, maf: ((G.phase === 'night' && p.alive && isM(p.role)) || (!p.alive && p.role && G.phase !== 'lobby' && G.opts.ghostMafia !== false)) ? (G.maf || []) : [], mafN: ((G.phase === 'night' && p.alive && isM(p.role)) || (!p.alive && p.role && G.phase !== 'lobby' && G.opts.ghostMafia !== false)) ? (G.mafN || 0) : 0, ghost: (p.alive || G.opts.ghostChat === false) ? [] : (G.ghost || []), ghostN: (p.alive || G.opts.ghostChat === false) ? 0 : (G.ghostN || 0), info: G.info[p.id] || '', winner: G.winner, matchId:G.matchId||null, matchFacts:G.phase==='over'?(G.matchFacts&&G.matchFacts[p.id]?{...G.matchFacts[p.id],role:p.role}:null):null, shapeshifterReveal:G.phase==='over'&&G.winner==='Mafia'&&G.shifterReveal?{...G.shifterReveal}:null, candidates: (G.candidates || []).map(id => ({id, name:publicName(G.players.find(x => x.id === id) || {name:'Unknown'})})), voteHistory: G.phase === 'over' ? (G.voteHistory || []) : [], ghostPrediction: !p.alive ? (G.ghostPredictions || {})[p.id] || null : null, predictionCorrect: G.phase === 'over' && !p.alive && (G.ghostPredictions || {})[p.id] ? (G.ghostPredictions || {})[p.id] === G.winner : null,
     need: (G.phase==='night'&&needsAct(p)&&!(p.id in G.acts))?'act':(G.phase==='nomination'&&p.alive&&!(p.id in (G.nominations||{})))?'nominate':((G.phase==='day'||G.phase==='retrial')&&p.alive&&!isSilenced(p.id)&&!(p.id in G.votes))?'vote':null,
+    mafTotal: G.phase==='night'&&p.alive&&isM(p.role) ? G.players.filter(x=>x.alive&&isM(x.role)&&needsAct(x)).length : 0,
+    mafPending: G.phase==='night'&&p.alive&&isM(p.role) ? G.players.filter(x=>x.alive&&isM(x.role)&&needsAct(x)&&!(x.id in G.acts)).length : 0,
     voted: (G.phase === 'day' || G.phase === 'retrial') && p.id in G.votes, nominated: G.phase === 'nomination' && p.id in (G.nominations||{}), waiting: G.phase === 'nomination' ? waitingNominators().length : (G.phase === 'day' || G.phase === 'retrial') ? waitingVoters().length : 0
   };
 }
@@ -2173,7 +2175,7 @@ function mafHTML(v) {
     </div></div>`;
   }
   if (v.phase !== 'night' || !v.you.alive || !isM(v.you.role)) return '';
-  const mates = v.players.filter(x => x.alive && x.role === 'mafia' && x.id !== v.you.id).length;
+  const mates = v.players.filter(x => x.alive && isM(x.role) && x.id !== v.you.id).length;
   if (!mates) return '';
   return `<div class="card chat-card maf-card">
     <button id="mafToggle" class="chat-toggle" onclick="toggleMafBox()"><span>🔪 Mafia Chat <span id="mafBadge" class="chat-badge hidden"></span></span><span class="chev">▼</span></button>
@@ -2452,6 +2454,15 @@ function decisionPopupHtml(v) {
     const names=(v.candidates||[]).map(p=>'<div class="decision-result-row">'+av(p.name,p.frame,p.pfp,p.id)+'<b>'+esc(p.name)+'</b></div>').join('');
     return decisionPopup('Nomination results','These players received the most nominations and are now on trial. Listen to their defence before the final vote.', '<div class="decision-results">'+(names||'<p>No candidates were nominated.</p>')+'</div><button class="act" onclick="dismissDefenseNotice()">Continue to defence</button>','nomination-results');
   }
+  if (v.phase === 'night' && isM(v.you.role)) {
+    if (v.need === 'act') {
+      const title = 'Choose the night’s target';
+      const sub = 'Choose your target and coordinate privately with your Mafia team. The private chat stays open until every living Mafia member has chosen.';
+      return decisionPopup(title,sub,btns(v,'act')+mafHTML(v),'night-choice mafia-night-choice');
+    }
+    if ((v.mafPending || 0) > 0) return decisionPopup('Target submitted','Your choice is locked in. Keep coordinating with your team while the others decide. The chat closes when everyone has chosen.',mafHTML(v)+'<p class="muted" style="text-align:center;margin-top:8px">Waiting for '+v.mafPending+' Mafia member'+(v.mafPending===1?'':'s')+'…</p>','mafia-chat-wait');
+    return '';
+  }
   if (v.phase === 'night' && v.need === 'act') {
     if (v.you.role === 'oracle') {
       const body = '<div class="decision-player-grid">'+v.players.filter(p=>p.alive).map(p=>'<button class="decision-player '+(oraSel.includes(p.id)?'sel':'')+'" data-id="'+esc(p.id)+'" onclick="oraPick(this.dataset.id)">'+av(p.name,p.frame,p.pfp,p.id)+'<span>'+esc(p.name)+'</span>'+(oraSel.includes(p.id)?'<b>✓</b>':'')+'</button>').join('')+'</div>'+
@@ -2572,7 +2583,7 @@ function render() {
       if (v.host) h += '<button onclick="again()">Play Again</button>';
     }
     if (v.phase === 'night') {
-      if (!(v.need === 'act' && isM(v.you.role))) h += mafHTML(v);
+      if (!(v.you.alive && isM(v.you.role))) h += mafHTML(v);
       if (v.need === 'act' && v.you.role === 'oracle') {
         h += `<p style="margin-top:8px">Pick two players to compare (${oraSel.length}/2):</p><div class="grid">` + v.players.filter(p => p.alive).map(p => `<button class="${oraSel.includes(p.id) ? 'sel' : ''}" data-id="${esc(p.id)}" onclick="oraPick(this.dataset.id)">${av(p.name,p.frame,p.pfp,p.id)}${esc(p.name)}</button>`).join('') + `</div>`;
         if (oraSel.length === 2) h += `<button class="act" onclick="oraGo()">🔮 Reveal</button>`;
