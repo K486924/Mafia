@@ -679,34 +679,50 @@ const ROLE_INSTRUCTIONS = {
   rebel: 'Once per game, if you are about to be executed, you may refuse your own execution. In exchange, you lose your vote on the next day. Use this only when surviving is worth the trade.',
   oracle: 'Once per game at night, choose two different living players. You will learn whether they belong to the same faction or different factions. This does not reveal their exact roles — compare the result with what you already know.'
 };
-function dismissRoleAssignment(id) {
+function finishRoleAssignment(seq) {
   const el = $('roleAssignment');
-  if (!el || (id && el.dataset.seq !== String(id))) return;
+  if (!el || (seq && el.dataset.seq !== String(seq))) return;
   clearTimeout(roleCardTimer); roleCardTimer = null;
-  el.classList.add('role-assignment-dismiss');
-  setTimeout(() => { if (el.isConnected) el.remove(); roleCardPending = false; if (V) render(); }, 430);
+  el.remove(); roleCardPending = false;
+  if (V) render();
 }
 function showRoleAssignment(role) {
-  const data = ROLES[role];
-  if (!data) return;
-  const seq = ++roleCardSeq;
-  roleCardPending = true;
+  const data = ROLES[role]; if (!data) return;
+  const seq = ++roleCardSeq; roleCardPending = true;
   clearTimeout(roleCardTimer);
   const prior = $('roleAssignment'); if (prior) prior.remove();
+  const colors = {civilian:'#a8c58a',mafia:'#d66b68',shapeshifter:'#c34c60',doctor:'#75cbd1',detective:'#8fa3b8',granny:'#d4a66b',guard:'#c6b879',judge:'#c6b879',mayor:'#c6b879',rebel:'#c6b879',oracle:'#c6b879',jester:'#d5a0cf'};
+  const accent = colors[role] || '#e8d9b5';
   const el = document.createElement('div');
-  el.id = 'roleAssignment'; el.className = 'role-assignment'; el.dataset.seq = String(seq);
-  el.innerHTML = `<div class="role-assignment-panel" role="dialog" aria-modal="true" aria-labelledby="roleAssignmentTitle">
-    <div class="role-assignment-kicker">YOUR ROLE</div>
-    <div class="role-assignment-icon">${data[2]}</div>
-    <h2 id="roleAssignmentTitle">${esc(data[0])}</h2>
-    <div class="role-assignment-rule"></div>
-    <p>${esc(ROLE_INSTRUCTIONS[role] || data[1])}</p>
-    <div class="role-assignment-hint">Tap anywhere to dismiss <span>·</span> closes in 5 seconds</div>
-    <div class="role-assignment-progress"><i></i></div>
-  </div>`;
-  el.addEventListener('pointerdown', () => dismissRoleAssignment(seq), { once: true });
-  document.body.appendChild(el);
-  roleCardTimer = setTimeout(() => dismissRoleAssignment(seq), 5000);
+  el.id='roleAssignment';el.className='role-assignment role-card-overlay';el.dataset.seq=String(seq);
+  el.innerHTML='<div class="role-card-stage" role="dialog" aria-modal="true" aria-labelledby="roleAssignmentTitle"><div class="role-card" id="roleCard"><div class="role-card-flipper" id="roleCardFlipper"><div class="role-card-face role-card-back">?</div><div class="role-card-face role-card-front"><div class="role-card-kicker">YOUR ROLE</div><div class="role-card-icon">'+data[2]+'</div><h2 id="roleAssignmentTitle">'+esc(data[0])+'</h2><div class="role-card-rule"></div><p>'+esc(ROLE_INSTRUCTIONS[role]||data[1])+'</p></div></div></div><div class="role-card-hint" id="roleCardHint">TAP THE CARD</div></div>';
+  const style=document.createElement('style');
+  style.textContent='.role-card-overlay{position:fixed;inset:0;z-index:999;background:rgba(10,10,12,.9);display:flex;align-items:center;justify-content:center;overflow:hidden;touch-action:none;perspective:1000px}'+
+    '.role-card-overlay .role-card-stage{position:relative;width:min(72vw,300px);height:min(108vw,450px);max-height:70vh;display:flex;align-items:center;justify-content:center}'+
+    '.role-card-overlay .role-card{position:relative;width:100%;height:100%;touch-action:none;will-change:transform;opacity:0}'+
+    '.role-card-overlay .role-card-flipper{position:absolute;inset:0;transform-style:preserve-3d;transition:transform .62s cubic-bezier(.3,.8,.3,1)}'+
+    '.role-card-overlay .role-card-face{position:absolute;inset:0;border-radius:18px;backface-visibility:hidden;-webkit-backface-visibility:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:22px;text-align:center;background:#1b1b1f;color:#e8d9b5;border:2px solid '+accent+';box-shadow:0 20px 50px #000a,inset 0 0 40px #0008;overflow:auto}'+
+    '.role-card-overlay .role-card-back{font-size:88px;color:'+accent+';font-family:Georgia,serif}.role-card-overlay .role-card-front{transform:rotateY(180deg)}'+
+    '.role-card-overlay .role-card-kicker{font-size:11px;letter-spacing:4px;color:'+accent+';opacity:.85}.role-card-overlay .role-card-icon{font-size:44px;line-height:1.1}'+
+    '.role-card-overlay .role-card-front h2{font-size:clamp(23px,7vw,32px);letter-spacing:2px;color:'+accent+';margin:0}.role-card-overlay .role-card-rule{height:1px;width:55%;background:'+accent+';opacity:.6}'+
+    '.role-card-overlay .role-card-front p{font-size:14px;line-height:1.55;opacity:.88;margin:0;max-height:40%;overflow:auto}'+
+    '.role-card-overlay .role-card-hint{position:absolute;top:calc(100% + 22px);left:0;right:0;text-align:center;color:'+accent+';font-size:12px;letter-spacing:2px;animation:roleCardHint 1.6s infinite;white-space:nowrap}'+
+    '@keyframes roleCardHint{50%{opacity:.35}}@media(max-height:600px){.role-card-overlay .role-card-stage{height:64vh;width:calc(64vh * .667)}.role-card-overlay .role-card-front{gap:7px;padding:14px}.role-card-overlay .role-card-icon{font-size:32px}.role-card-overlay .role-card-front p{font-size:12px}}';
+  el.appendChild(style);document.body.appendChild(el);
+  const card=el.querySelector('#roleCard'),flipper=el.querySelector('#roleCardFlipper'),hint=el.querySelector('#roleCardHint');
+  let ready=false,flipped=false,dragging=false,startX=0,startY=0,dx=0,dy=0,samples=[];
+  const setCard=(x,y)=>{card.style.transform='translate('+x+'px,'+y+'px) rotate('+(x*.06)+'deg)';};
+  const fly=card.animate([{transform:'translate(0,-120vh) rotate(-28deg) scale(.6)',opacity:0},{transform:'translate(0,0) rotate(0) scale(1)',opacity:1}],{duration:820,easing:'cubic-bezier(.2,.9,.3,1.15)',fill:'forwards'});
+  fly.finished.then(()=>{if(!card.isConnected)return;setCard(0,0);card.style.opacity='1';fly.cancel();ready=true;}).catch(()=>{});
+  const spring=()=>{const a=card.animate([{transform:card.style.transform},{transform:'translate(0,0) rotate(0deg)'}],{duration:320,easing:'cubic-bezier(.3,1.5,.5,1)',fill:'forwards'});a.finished.then(()=>{if(card.isConnected)setCard(0,0);}).catch(()=>{});dx=dy=0;samples=[];};
+  card.addEventListener('pointerdown',e=>{if(!ready||dragging)return;dragging=true;startX=e.clientX;startY=e.clientY;samples=[{t:performance.now(),x:e.clientX,y:e.clientY}];try{card.setPointerCapture(e.pointerId);}catch(_){}});
+  card.addEventListener('pointermove',e=>{if(!dragging)return;dx=e.clientX-startX;dy=e.clientY-startY;if(flipped)setCard(dx,dy);samples.push({t:performance.now(),x:e.clientX,y:e.clientY});const now=samples[samples.length-1].t;samples=samples.filter(q=>now-q.t<=110);});
+  card.addEventListener('pointerup',()=>{if(!dragging)return;dragging=false;const distance=Math.hypot(dx,dy);
+    if(!flipped){if(distance<12){flipped=true;flipper.style.transform='rotateY(180deg)';hint.textContent='FLICK IT AWAY';if(hapticsEnabled)vibrate(40);}dx=dy=0;samples=[];return;}
+    const first=samples[0],last=samples[samples.length-1];let vx=0,vy=0;if(first&&last&&last.t>first.t){vx=(last.x-first.x)/(last.t-first.t);vy=(last.y-first.y)/(last.t-first.t);}const speed=Math.hypot(vx,vy);
+    if(speed>.6||distance>160){const mag=Math.hypot(vx,vy),ux=mag>.2?vx/mag:(distance?dx/distance:0),uy=mag>.2?vy/mag:(distance?dy/distance:-1),far=Math.max(innerWidth,innerHeight)*1.65;const fling=card.animate([{transform:card.style.transform,opacity:1},{transform:'translate('+(ux*far)+'px,'+(uy*far)+'px) rotate('+(ux*540+uy*360)+'deg) scale(.48)',opacity:0}],{duration:Math.max(360,720-speed*230),easing:'cubic-bezier(.2,.6,.4,1)',fill:'forwards'});hint.textContent='';fling.finished.then(()=>finishRoleAssignment(seq)).catch(()=>{});}else spring();
+  });
+  card.addEventListener('pointercancel',()=>{if(dragging){dragging=false;if(flipped)spring();}});
 }
 
 function say(text, cls) { Q.push({ text, cls }); if (!qBusy) pump(qGen); }
