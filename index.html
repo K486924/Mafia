@@ -724,6 +724,7 @@ function showRoleAssignment(role) {
   const stage=el.querySelector('.role-card-stage'), card=el.querySelector('#roleCard');
   const flipper=el.querySelector('#roleCardFlipper'), hint=el.querySelector('#roleCardHint');
   const countdown=el.querySelector('#roleCardCountdown'), slashFx=el.querySelector('#roleSlashFx');
+  slashFx.setAttribute('viewBox','0 0 '+innerWidth+' '+innerHeight);
   let ready=false,flipped=false,dragging=false,finished=false,startX=0,startY=0,lastX=0,lastY=0,autoTimer=null,swipeStart=0;
 
   const finish=()=>{
