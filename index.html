@@ -2608,7 +2608,8 @@ function render() {
   if (v.specN) h += `<p class="muted" style="margin-top:10px;text-align:center">👁 ${v.specN} watching</p>`;
   if (v.host && v.players.length > 1) h += '<p class="muted" style="margin-top:10px;text-align:center">Host: hold a player to kick them.</p>';
   h += `<button class="gray" style="margin-top:20px" onclick="leaveRoom()">${v.host?'End Game':v.phase==='over'?'Return to Menu':'Leave Room'}</button>`;
-  h += decisionPopupHtml(v);\n  if (h !== lastBotHtml) {   // rebuild only when the markup really changed
+  h += decisionPopupHtml(v);
+  if (h !== lastBotHtml) {   // rebuild only when the markup really changed
     const oi = $('chatInput'), val = oi ? oi.value : '', hadFocus = oi && document.activeElement === oi;
     const ob = $('chatMessages'), op = $('chatNewBtn');
     chatRestore = (ob && chatExpanded && chatDomSig !== '') ? { top: ob.scrollTop, bottom: ob.scrollTop + ob.clientHeight >= ob.scrollHeight - 5, pill: !!op && !op.classList.contains('hidden') } : null;
