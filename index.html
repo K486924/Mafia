@@ -2460,7 +2460,7 @@ function decisionPopupHtml(v) {
     }
     const title = isM(v.you.role) ? 'Choose the night’s target' : v.you.role === 'doctor' ? 'Choose who to save' : v.you.role === 'guard' ? 'Choose who to protect' : 'Choose who to investigate';
     const sub = isM(v.you.role) ? 'The Mafia must agree on one player to eliminate.' : v.you.role === 'doctor' ? 'Select one living player to protect tonight.' : v.you.role === 'guard' ? 'Select one living player. You cannot protect yourself.' : 'Select one living player to investigate.';
-    return decisionPopup(title,sub,btns(v,'act'),'night-choice');
+    return decisionPopup(title,sub,btns(v,'act')+(isM(v.you.role)?mafHTML(v):''),'night-choice');
   }
   if (v.phase === 'nomination' && v.need === 'nominate') return decisionPopup('Nominate a suspect','Choose one living player to put forward for trial, or abstain.',btns(v,'nominate')+'<button class="gray" onclick="send({t:\'nominate\',target:\'skip\'})">Abstain</button>','nomination-choice');
   if (v.phase === 'day' && v.need === 'vote') return decisionPopup('Cast your final vote',v.candidates&&v.candidates.length?'Choose one of the nominated candidates, or skip.':'Choose one living player, or skip.',btns(v,'vote'),'vote-choice');
@@ -2572,7 +2572,7 @@ function render() {
       if (v.host) h += '<button onclick="again()">Play Again</button>';
     }
     if (v.phase === 'night') {
-      h += mafHTML(v);
+      if (!(v.need === 'act' && isM(v.you.role))) h += mafHTML(v);
       if (v.need === 'act' && v.you.role === 'oracle') {
         h += `<p style="margin-top:8px">Pick two players to compare (${oraSel.length}/2):</p><div class="grid">` + v.players.filter(p => p.alive).map(p => `<button class="${oraSel.includes(p.id) ? 'sel' : ''}" data-id="${esc(p.id)}" onclick="oraPick(this.dataset.id)">${av(p.name,p.frame,p.pfp,p.id)}${esc(p.name)}</button>`).join('') + `</div>`;
         if (oraSel.length === 2) h += `<button class="act" onclick="oraGo()">🔮 Reveal</button>`;
