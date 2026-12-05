@@ -274,6 +274,28 @@
 
 
 
+
+/* Understated Noir decision overlays */
+.decision-backdrop{position:fixed;inset:0;z-index:1200;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(3,4,6,.82);backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px);animation:decisionFade .18s ease-out}
+.decision-panel{width:min(100%,440px);max-height:min(86dvh,760px);overflow:auto;padding:23px 19px 19px;border:1px solid rgba(190,165,124,.32);border-radius:18px;background:linear-gradient(155deg,#22201e,#111214 72%);box-shadow:0 24px 90px #000b;color:#eee9df;text-align:center}
+.decision-kicker{font-size:10px;letter-spacing:.22em;font-weight:800;color:#b99c6d;margin-bottom:9px}
+.decision-panel h2{font:600 clamp(23px,6vw,30px)/1.12 Georgia,serif;color:#f0dfc2;margin:0 0 9px}
+.decision-panel>p{font-size:13px;line-height:1.5;color:#aaa49a;margin:0 0 17px}
+.decision-options>.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.decision-options>.grid button,.decision-player{min-height:55px;border:1px solid #494239;background:#201f1d;color:#eee8dc;border-radius:11px;padding:9px 8px}
+.decision-options>.grid button:active,.decision-player:active{transform:scale(.98)}
+.decision-options>button{margin-top:9px}
+.decision-options button:disabled{opacity:.38}
+.decision-player-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;max-height:42dvh;overflow:auto;margin-bottom:10px}
+.decision-player{display:flex;align-items:center;gap:8px;text-align:left;font-size:13px;min-width:0}
+.decision-player span:not(.av){overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+.decision-player b{color:#cbb181}
+.decision-player.sel{border-color:#c5a36b;background:#342b20}
+.decision-panel.oracle .decision-kicker{color:#bda4e2}
+.decision-panel.rebel-choice .decision-kicker{color:#d77c83}
+.decision-panel.judge-choice .decision-kicker{color:#b7b0a1}
+@keyframes decisionFade{from{opacity:0}to{opacity:1}}
+@media(max-width:380px){.decision-panel{padding:20px 13px}.decision-options>.grid{gap:7px}.decision-options>.grid button{padding:8px 5px}}
 </style>
 </head>
 <body>
@@ -2414,6 +2436,34 @@ function dismissVictorySplash() {
 }
 document.addEventListener('pointerdown',()=>{if(victoryAudio) dismissVictorySplash();},true);
 
+
+/* Focused decision overlays: the existing host-authoritative actions stay unchanged. */
+function decisionPopup(title, subtitle, body, tone='') {
+  return '<div class="decision-backdrop"><section class="decision-panel '+tone+'" role="dialog" aria-modal="true"><div class="decision-kicker">YOUR TURN</div><h2>'+title+'</h2><p>'+subtitle+'</p><div class="decision-options">'+body+'</div></section></div>';
+}
+function decisionPopupHtml(v) {
+  if (!v || v.spectator || !v.you.alive) return '';
+  if (v.phase === 'night' && v.need === 'act') {
+    if (v.you.role === 'oracle') {
+      const body = '<div class="decision-player-grid">'+v.players.filter(p=>p.alive).map(p=>'<button class="decision-player '+(oraSel.includes(p.id)?'sel':'')+'" data-id="'+esc(p.id)+'" onclick="oraPick(this.dataset.id)">'+av(p.name,p.frame,p.pfp,p.id)+'<span>'+esc(p.name)+'</span>'+(oraSel.includes(p.id)?'<b>✓</b>':'')+'</button>').join('')+'</div>'+
+        '<button class="act" '+(oraSel.length!==2?'disabled':'')+' onclick="oraGo()">🔮 Compare players</button><button class="gray" onclick="send({t:\'oraclePass\'})">Save ability for another night</button>';
+      return decisionPopup('The Oracle','Choose two living players to compare. Their factions will be revealed privately.',body,'oracle');
+    }
+    const title = isM(v.you.role) ? 'Choose the night’s target' : v.you.role === 'doctor' ? 'Choose who to save' : v.you.role === 'guard' ? 'Choose who to protect' : 'Choose who to investigate';
+    const sub = isM(v.you.role) ? 'The Mafia must agree on one player to eliminate.' : v.you.role === 'doctor' ? 'Select one living player to protect tonight.' : v.you.role === 'guard' ? 'Select one living player. You cannot protect yourself.' : 'Select one living player to investigate.';
+    return decisionPopup(title,sub,btns(v,'act'),'night-choice');
+  }
+  if (v.phase === 'nomination' && v.need === 'nominate') return decisionPopup('Nominate a suspect','Choose one living player to put forward for trial, or abstain.',btns(v,'nominate')+'<button class="gray" onclick="send({t:\'nominate\',target:\'skip\'})">Abstain</button>','nomination-choice');
+  if (v.phase === 'day' && v.need === 'vote') return decisionPopup('Cast your final vote',v.candidates&&v.candidates.length?'Choose one of the nominated candidates, or skip.':'Choose one living player, or skip.',btns(v,'vote'),'vote-choice');
+  if (v.phase === 'retrial' && v.need === 'vote') return decisionPopup('Judge’s retrial','Choose between the two tied candidates.',btns(v,'vote'),'vote-choice');
+  if (v.phase === 'judge') {
+    const names=(v.tie||[]).map(id=>esc((v.players.find(p=>p.id===id)||{}).name||'Unknown')).join(' and ');
+    return decisionPopup('The vote is tied',names+'. Do you want to call a retrial? Your ability is spent only if you activate it.','<button class="act" onclick="send({t:\'judge\',call:true})">⚖️ Call retrial</button><button class="gray" onclick="send({t:\'judge\',call:false})">Decline</button>','judge-choice');
+  }
+  if (v.phase === 'rebel') return decisionPopup('Your execution is imminent','You can refuse once per match. If you refuse, you survive but lose your next day vote.','<button class="act" onclick="send({t:\'rebel\',refuse:true})">✊ Refuse execution</button><button class="gray" onclick="send({t:\'rebel\',refuse:false})">Accept fate</button>','rebel-choice');
+  if (v.phase === 'shapeshift') return decisionPopup('You were voted out','Choose a living Mafia member to die in your place. Your names will be swapped.',btns(v,'shapeshift'),'shifter-choice');
+  return '';
+}
 function render() {
   const v = V; if (!v) return;
   if (v.phase !== 'night' || v.you.role !== 'oracle' || v.need !== 'act') oraSel = [];
@@ -2558,7 +2608,7 @@ function render() {
   if (v.specN) h += `<p class="muted" style="margin-top:10px;text-align:center">👁 ${v.specN} watching</p>`;
   if (v.host && v.players.length > 1) h += '<p class="muted" style="margin-top:10px;text-align:center">Host: hold a player to kick them.</p>';
   h += `<button class="gray" style="margin-top:20px" onclick="leaveRoom()">${v.host?'End Game':v.phase==='over'?'Return to Menu':'Leave Room'}</button>`;
-  if (h !== lastBotHtml) {   // rebuild only when the markup really changed
+  h += decisionPopupHtml(v);\n  if (h !== lastBotHtml) {   // rebuild only when the markup really changed
     const oi = $('chatInput'), val = oi ? oi.value : '', hadFocus = oi && document.activeElement === oi;
     const ob = $('chatMessages'), op = $('chatNewBtn');
     chatRestore = (ob && chatExpanded && chatDomSig !== '') ? { top: ob.scrollTop, bottom: ob.scrollTop + ob.clientHeight >= ob.scrollHeight - 5, pill: !!op && !op.classList.contains('hidden') } : null;
