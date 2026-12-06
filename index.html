@@ -2530,16 +2530,16 @@ function playBloodInkBurst(){
   canvas.style.cssText='position:fixed;inset:0;width:100%;height:100%;z-index:93;pointer-events:none;mix-blend-mode:screen;opacity:.78';
   document.body.appendChild(canvas);
   const ctx=canvas.getContext('2d');if(!ctx){canvas.remove();return;}
-  let w=0,h=0,dpr=1,raf=0;const start=performance.now(),duration=3400,cx=innerWidth*.5,cy=innerHeight*.47;
+  let w=0,h=0,dpr=1,raf=0,cx=0,cy=0;const start=performance.now(),duration=3400;
   const rand=(a,b)=>a+Math.random()*(b-a);
   const drops=Array.from({length:105},()=>({a:rand(0,Math.PI*2),speed:rand(.18,1),size:rand(1.5,8),delay:rand(0,650),drift:rand(-.32,.32)}));
   const tendrils=Array.from({length:26},()=>({a:rand(0,Math.PI*2),len:rand(.48,1.18),bend:rand(-.65,.65),width:rand(2,8),phase:rand(0,Math.PI*2)}));
-  function resize(){dpr=Math.min(devicePixelRatio||1,2);w=innerWidth;h=innerHeight;canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);}
+  function resize(){dpr=Math.min(devicePixelRatio||1,2);w=innerWidth;h=innerHeight;cx=w*.5;cy=h*.47;canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);}
   resize();window.addEventListener('resize',resize);
   function frame(now){
     const t=now-start,p=Math.min(1,t/duration),ease=1-Math.pow(1-p,2.2);
     ctx.clearRect(0,0,w,h);
-    const scale=Math.min(w,h)*(.015+.48*ease),fade=p>.68?1-(p-.68)/.32:1;
+    const scale=Math.hypot(w,h)*(.012+.34*ease),fade=p>.68?1-(p-.68)/.32:1;
     ctx.save();ctx.translate(cx,cy);ctx.globalAlpha=Math.max(0,fade)*.82;
     const core=ctx.createRadialGradient(0,0,2,0,0,scale*.78);
     core.addColorStop(0,'rgba(105,0,15,.92)');core.addColorStop(.42,'rgba(150,5,27,.72)');core.addColorStop(.76,'rgba(105,0,18,.28)');core.addColorStop(1,'rgba(75,0,12,0)');
