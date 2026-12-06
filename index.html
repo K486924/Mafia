@@ -1022,7 +1022,7 @@ function serializeG() {
   if (o.players[0]) o.players[0].token = G.hostToken || o.players[0].token;   // so the old host can rejoin as a normal player
   return JSON.stringify(o);
 }
-function queueSnap() { if (!isHost || snapTimer) return; snapTimer = setTimeout(() => { snapTimer = null; sendSnaps(); }, 3000); }
+function queueSnap(immediate=false) { if (!isHost) return; if (immediate) { clearTimeout(snapTimer); snapTimer=null; sendSnaps(); return; } if (snapTimer) return; snapTimer = setTimeout(() => { snapTimer = null; sendSnaps(); }, 3000); }
 function sendSnaps() {
   if (!isHost || !G || G.opts.handover === false) return;
   const succ=succession().slice(0,4);if(!succ.length)return;G.replicaSeq=(G.replicaSeq||0)+1;let sn;try{sn=serializeG();}catch(e){return;}const seq=G.replicaSeq,brainSeq=G.brain?G.brain.seq||0:0;succ.forEach(p=>{try{p.conn.send({t:'snap',s:sn,seq,brainSeq});}catch(e){}});
@@ -1616,10 +1616,11 @@ function act(p, d) {
   if (d.t === 'chat' && (G.phase === 'lobby' || ['discussion','nomination','defense','day','retrial'].includes(G.phase) || (['shapeshift', 'judge', 'rebel'].includes(G.phase) && !prompted(p))) && p.alive) {
     const ct = String(d.text == null ? '' : d.text).trim().slice(0, 120); if (!ct) return;
     G.chat.push(publicName(p) + ': ' + ct);
+    if (d.brainReplyId && G.brain) { const ids=G.brain.sentIds||(G.brain.sentIds=[]); if(!ids.includes(d.brainReplyId)){ids.push(d.brainReplyId);if(ids.length>180)ids.shift();} G.brain.pending=(G.brain.pending||[]).filter(x=>x.id!==d.brainReplyId); G.brain.rev=(G.brain.rev||0)+1; G.brain.updatedAt=Date.now(); }
     botObserveChat(p, ct);
     G.chatN = (G.chatN || 0) + 1;   // monotonic: never reset, so clients can count arrivals exactly even at the 30-cap
     if (G.chat.length > 30) G.chat.shift();
-    return push();
+    return push(!!d.brainReplyId);
   }
   if (d.t === 'oracle' && G.phase === 'night' && needsAct(p) && p.role === 'oracle' && !(p.id in G.acts)) {
     const a = G.players.find(x => x.id === d.a && x.alive), b = G.players.find(x => x.id === d.b && x.alive);
@@ -1989,10 +1990,10 @@ function view(p) {
   };
 }
 
-function push() {
+function push(immediateSnap=false) {
   G.players.forEach(p => { if (p.bot) return; const v = view(p); if (p.conn) { try { p.conn.send({t:'v',v}); } catch(e) {} } else if (p === G.players[0]) { V = v; render(); } });
   (G.spectators || []).forEach(sp => { if (sp.conn) { try { sp.conn.send({t:'v', v: viewSpec(sp)}); } catch(e) {} } });
-  queueSnap();
+  queueSnap(immediateSnap);
 }
 
 /* --- CLIENT LOGIC --- */
@@ -3382,7 +3383,7 @@ function schedule(b,text,ev){
  const Bn=B(),m=M(b),ph=G.phase,round=G.round;if(isBusy(b))return false;
  const delay=(1300+rnd(0,2600)+Math.min(80,text.length)*40)/pace()*(1-.25*m.mood.anx),id='reply_'+Bn.n+++'_'+Date.now().toString(36)+'_'+b.id;
  Bn.pending.push({id,botId:b.id,text,phase:ph,round,dueAt:Date.now()+delay,eventId:ev?ev.id:null,depth:ev?ev.depth+1:0});
- if(ev){ev.pendingId=id;ev.inFlight=b.id;}Bn.lastSay=Date.now();dirty();return true;
+ if(ev){ev.pendingId=id;ev.inFlight=b.id;}Bn.lastSay=Date.now();dirty();queueSnap(true);return true;
 }
 function recoverBrain(){
  const Bn=B(),gen=G.hostGen||0;if(Bn.hostGen===gen)return;Bn.hostGen=gen;const now=Date.now();
