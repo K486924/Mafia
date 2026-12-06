@@ -1616,7 +1616,7 @@ function act(p, d) {
   if (d.t === 'chat' && (G.phase === 'lobby' || ['discussion','nomination','defense','day','retrial'].includes(G.phase) || (['shapeshift', 'judge', 'rebel'].includes(G.phase) && !prompted(p))) && p.alive) {
     const ct = String(d.text == null ? '' : d.text).trim().slice(0, 120); if (!ct) return;
     G.chat.push(publicName(p) + ': ' + ct);
-    if (d.brainReplyId && G.brain) { const ids=G.brain.sentIds||(G.brain.sentIds=[]); if(!ids.includes(d.brainReplyId)){ids.push(d.brainReplyId);if(ids.length>180)ids.shift();} G.brain.pending=(G.brain.pending||[]).filter(x=>x.id!==d.brainReplyId); G.brain.rev=(G.brain.rev||0)+1; G.brain.updatedAt=Date.now(); }
+    if (d.brainReplyId && G.brain) { const ids=G.brain.sentIds||(G.brain.sentIds=[]); if(!ids.includes(d.brainReplyId)){ids.push(d.brainReplyId);if(ids.length>180)ids.shift();} const pending=G.brain.pending||[],sent=pending.find(x=>x.id===d.brainReplyId),ev=sent&&sent.eventId?(G.brain.q||[]).find(x=>x.id===sent.eventId):null; if(ev){ev.todo=(ev.todo||[]).filter(id=>id!==p.id);delete ev.pendingId;delete ev.inFlight;ev.done=!ev.todo.length;} G.brain.pending=pending.filter(x=>x.id!==d.brainReplyId); G.brain.rev=(G.brain.rev||0)+1; G.brain.updatedAt=Date.now(); }
     botObserveChat(p, ct);
     G.chatN = (G.chatN || 0) + 1;   // monotonic: never reset, so clients can count arrivals exactly even at the 30-cap
     if (G.chat.length > 30) G.chat.shift();
