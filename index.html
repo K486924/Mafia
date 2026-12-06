@@ -876,7 +876,7 @@ function playOffline() {
 
 function create(retryName) {
   if (busy && !retryName) return;
-  if (!retryName) { snapStr=null; snapSeq=0; }
+  snapStr=null; snapSeq=0;
   const n = retryName || nm(); if (!n) return;
   // The host's own equipped frame counts as joining the lobby too. Play inside
   // the original host-button gesture so mobile browsers allow the audio.
@@ -3022,7 +3022,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
 </script>
 <script>
 /* ============================================================================
-   BOT BRAIN v1  (drop-in <script>, placed AFTER the main game script)
+   BOT BRAIN v2  (integrated after the main game script)
    HEAR      parse() turns chat into {stance, targets, polarity, strength, claim, result, question}
    REMEMBER  G.brain.nodes = shared facts, each with a LOCK; bots hold KEYS (role/team/alive/traits)
    EVOLVE    beliefs (sus), trust, grudge, mood move on events and decay each phase
@@ -3204,7 +3204,7 @@ function parse(spk, text) {
 const addSus = (m, id, d) => { m.sus[id] = clamp((m.sus[id] || 0) + d, -1, 1); };
 function hear(spk,rec,access){
  const Bn=B(),bots=G.players.filter(p=>p.bot&&!p.gone&&p.id!==spk.id&&(!access||!access.team||isM(p.role))&&(!access||!access.ghost||!p.alive)&&(!access||access.ghost||p.alive));
- if(rec.claim&&(rec.k==='claim'||rec.k==='result')){const prev=Bn.claims[spk.id];if(prev&&prev.role!==rec.claim){Bn.liar[spk.id]=1;addNode({kind:'contradiction',who:spk.id,text:nm(spk)+' changed their role claim',w:.9});}Bn.claims[spk.id]={role:rec.claim,day:G.round};
+ if((!access||!access.team)&&rec.claim&&(rec.k==='claim'||rec.k==='result')){const prev=Bn.claims[spk.id];if(prev&&prev.role!==rec.claim){Bn.liar[spk.id]=1;addNode({kind:'contradiction',who:spk.id,text:nm(spk)+' changed their role claim',w:.9});}Bn.claims[spk.id]={role:rec.claim,day:G.round};
   if(!prev&&['detective','doctor','guard','oracle','mayor','judge'].includes(rec.claim)){const others=Object.keys(Bn.claims).filter(id=>id!==spk.id&&Bn.claims[id].role===rec.claim&&P(id)&&P(id).alive);if(others.length){Bn.contest[rec.claim]=[spk.id,...others];bots.forEach(b=>{const m=M(b);[spk.id,...others].forEach(id=>{if(id!==b.id&&!mate(b,id))addSus(m,id,.1);});});addNode({kind:'claimContest',who:spk.id,text:'Multiple players claimed '+rec.claim,w:.8});}}
  }
  bots.forEach(b=>{const m=M(b),tr=T(b);
