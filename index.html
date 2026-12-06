@@ -658,6 +658,7 @@ let victorySplashMatch = '', victorySplashTimer = null, victoryAudio = null, vic
 let gameBgm = null;
 let peer, isHost = false, myId, myName, hostConn, G = null, V = null, code = '', sess = 0, busy = false;
 let lastHandover = true, hostGen = 0, snapStr = null, claimTimer = null, lostAt = 0, snapTimer = null, lastSucc = [], lastMe = null, lastChanges = 0, lastSpectator = false, whisperSeen = '', specDomSig = '';
+let lastHostMsg = Date.now(), lastHbSent = 0, hostLossHandled = false;
 
 const isM = r => r === 'mafia' || r === 'shapeshifter';
 const publicName = p => p.displayName || p.name;
@@ -1022,6 +1023,8 @@ function sendSnaps() {
 }
 /* client side: the host vanished. Successors wait their turn, then claim the next-generation peer id (the id itself is the lock) */
 function onHostLost() {
+  if (hostLossHandled) return;
+  hostLossHandled = true;
   armMigration();
   reconnectScreen('Host connection lost. Reconnecting…');
 }
@@ -1964,11 +1967,15 @@ function join(codeArg, nameArg, isReconnect) {
     hostConn = hc;
     hc.on('open', () => {
       connected = true;
+      hostLossHandled = false;
+      lastHostMsg = Date.now();
       hc.send({t:'join', name:n, token:getToken(), profileId:activeProfile()?.id||null, frame:activeProfile()?.frame||'bronze', pfp:safePfp(activeProfile()?.pfp)});
       saveSession(c, n);
     });
     hc.on('data', d => {
       if (s !== sess) return;
+      lastHostMsg = Date.now();
+      if (d.t === 'hb') return;
       if (d.t === 'v') {
         clearTimeout(timeout); clearTimeout(claimTimer); try { sessionStorage.removeItem('mafia-displaced'); } catch(e) {} rcTries = 0; clearTimeout(rcTimer);
         V = d.v; hostGen = d.v.gen || 0; lastSucc = d.v.succ || []; lastHandover = d.v.opts ? d.v.opts.handover !== false : true; lastMe = d.v.you.id; lastChanges = d.v.hostChanges || 0; lastSpectator = !!d.v.spectator;
@@ -2759,8 +2766,26 @@ function updTimer() {
   e.textContent = '⏱ ' + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
   e.className = 'tm' + (s <= 10 ? ' low' : '');
 }
+function wdGrace() { lastHostMsg = Date.now(); }
+document.addEventListener('visibilitychange', () => { if (!document.hidden) wdGrace(); });
+window.addEventListener('pageshow', wdGrace);
+window.addEventListener('focus', wdGrace);
+window.addEventListener('online', wdGrace);
+document.addEventListener('resume', wdGrace);
+
 setInterval(() => {
   updTimer();
+  const tickNow = Date.now();
+  if (isHost && G && tickNow - lastHbSent >= 2000) {
+    lastHbSent = tickNow;
+    G.players.forEach(p => { if (p.conn) try { p.conn.send({t:'hb'}); } catch(e) {} });
+    (G.spectators || []).forEach(sp => { if (sp.conn) try { sp.conn.send({t:'hb'}); } catch(e) {} });
+  }
+  if (!isHost && V && hostConn && tickNow - lastHostMsg > 8000) {
+    const dead = hostConn; lastHostMsg = tickNow;
+    try { dead.close(); } catch(e) {}
+    onHostLost();
+  }
   if (isHost && G) {
     const now = Date.now();
     G.players.filter(p => p.dcAt && now - p.dcAt > GRACE_MS && p !== G.players[0])
