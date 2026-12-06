@@ -666,6 +666,7 @@ const publicName = p => p.displayName || p.name;
 function esc(s) { return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 
 function cleanup() {
+  hostLossHandled = false;
   sess++; busy = false;
   try { if (peer) peer.destroy(); } catch(e) {}
   peer = null; hostConn = null; G = null; isHost = false;
@@ -1968,7 +1969,6 @@ function join(codeArg, nameArg, isReconnect) {
     hostConn = hc;
     hc.on('open', () => {
       connected = true;
-      hostLossHandled = false;
       lastHostMsg = Date.now();
       hc.send({t:'join', name:n, token:getToken(), profileId:activeProfile()?.id||null, frame:activeProfile()?.frame||'bronze', pfp:safePfp(activeProfile()?.pfp)});
       saveSession(c, n);
@@ -1978,6 +1978,7 @@ function join(codeArg, nameArg, isReconnect) {
       lastHostMsg = Date.now();
       if (d.t === 'hb') return;
       if (d.t === 'v') {
+        hostLossHandled = false;
         clearTimeout(timeout); clearTimeout(claimTimer); try { sessionStorage.removeItem('mafia-displaced'); } catch(e) {} rcTries = 0; clearTimeout(rcTimer);
         V = d.v; hostGen = d.v.gen || 0; lastSucc = d.v.succ || []; lastHandover = d.v.opts ? d.v.opts.handover !== false : true; lastMe = d.v.you.id; lastChanges = d.v.hostChanges || 0; lastSpectator = !!d.v.spectator;
         render();
