@@ -921,6 +921,11 @@ function create(retryName) {
 }
 
 function hostMsg(c, d) {
+  if (d.t === 'who') {
+    try { c.send({ t:'iam', gen: G.hostGen || 0,
+      host: !!(isHost && peer && !peer.destroyed && peer.id === hostIdFor(code, G.hostGen || 0)) }); } catch(e) {}
+    return;
+  }
   if (d.t === 'join') {
     const token = String(d.token || '').slice(0, 64);
     const ex = token && G.players.find(p => p.token === token && !p.gone);
@@ -1042,6 +1047,60 @@ function armMigration() {
     if (k >= 0 && k < 2 && snapStr) claimHost(gen + 1);
   }, delay);
 }
+function probeHosts(pr, roomCode, fromGen, capMs) {
+  return new Promise(resolve => {
+    const ids = {}, settled = new Set(), found = [], conns = [];
+    let done = false, cap = null;
+    const total = MAX_HOST_CHANGES - fromGen + 1;
+    const finish = () => {
+      if (done) return; done = true; clearTimeout(cap);
+      try { pr.off('error', onErr); } catch(e) {}
+      conns.forEach(t => { try { t.close(); } catch(e) {} });
+      resolve(found.slice().sort((a, b) => a - b));
+    };
+    const settle = g => { settled.add(g); if (settled.size >= total) finish(); };
+    const onErr = e => {
+      if (!e || e.type !== 'peer-unavailable') return;
+      const msg = String(e.message || '');
+      for (let g = fromGen; g <= MAX_HOST_CHANGES; g++) if (msg.endsWith(ids[g])) settle(g);
+    };
+    try { pr.on('error', onErr); } catch(e) {}
+    cap = setTimeout(finish, capMs);
+    for (let g = fromGen; g <= MAX_HOST_CHANGES; g++) {
+      ids[g] = hostIdFor(roomCode, g);
+      let t; try { t = pr.connect(ids[g], { reliable: true }); } catch(e) { settle(g); continue; }
+      conns.push(t);
+      t.on('open', () => { try { t.send({ t:'who' }); } catch(e) {} });
+      t.on('data', d => {
+        if (done || !d || d.t !== 'iam') return;
+        if (d.host && d.gen === g && !found.includes(g)) found.push(g);
+        settle(g);
+      });
+      t.on('close', () => { if (!done) settle(g); });
+    }
+  });
+}
+let superseding = false;
+function checkSuperseded() {
+  if (superseding || !isHost || !G || !peer || peer.destroyed || code === 'LOCAL') return;
+  const mine = G.hostGen || 0; if (mine >= MAX_HOST_CHANGES) return;
+  superseding = true; const s = sess;
+  probeHosts(peer, code, mine + 1, 6000).then(f => {
+    superseding = false;
+    if (s !== sess || !isHost) return;
+    if (f.length) stepDown(f[f.length - 1]);
+  });
+}
+function stepDown(newGen) {
+  clearTimeout(snapTimer); snapTimer = null;
+  try { localStorage.setItem(SESSION_KEY, JSON.stringify({ code, name: myName, gen: newGen })); } catch(e) {}
+  hostGen = newGen; rcTries = 0; rcStart = Date.now();
+  reconnectScreen('A new host took over. Rejoining…');
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkSuperseded(); });
+window.addEventListener('pageshow', checkSuperseded);
+window.addEventListener('online', checkSuperseded);
+
 function claimHost(gen) {
   const se = loadSession(); if (!se || !snapStr) return;
   let snap; try { snap = JSON.parse(snapStr); } catch(e) { return; }
@@ -1400,6 +1459,7 @@ function buildRecap(w) {
 }
 
 function onDisconnect(p) {
+  setTimeout(checkSuperseded, 12000);
   if (p.gone || !G.players.includes(p) || !p.conn) return;
   p.conn = null;
   p.dcAt = Date.now();
@@ -1961,7 +2021,7 @@ function join(codeArg, nameArg, isReconnect) {
   }, 20000);
 
   const baseGen = isReconnect ? hostGen : 0;
-  let probe = baseGen, connected = false;
+  let probe = baseGen, connected = false, discovering = false;
   const dial = () => {   // try host generation `probe`; later generations exist only after a host hand-over
     hostGen = probe;
     const myProbe = probe;
@@ -1995,7 +2055,14 @@ function join(codeArg, nameArg, isReconnect) {
   };
   peer.on('open', id => {
     if (s !== sess) return; myId = id;
-    dial();
+    if (isReconnect) return dial();
+    discovering = true;
+    probeHosts(peer, c, 0, 8000).then(f => {
+      if (s !== sess) return;
+      discovering = false;
+      probe = f.length ? f[f.length - 1] : 0;
+      dial();
+    });
   });
 
   peer.on('disconnected', () => {
@@ -2004,6 +2071,7 @@ function join(codeArg, nameArg, isReconnect) {
 
   peer.on('error', e => {
     if (s !== sess) return;
+    if (discovering) return;
     if (e.type === 'peer-unavailable' && !connected && probe < MAX_HOST_CHANGES) { probe++; return dial(); }   // maybe the host changed
     clearTimeout(timeout); hostGen = baseGen;
     const m = e.type === 'peer-unavailable' ? 'Room not found. Check the code.' : 'Network error: ' + e.type;
