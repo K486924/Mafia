@@ -657,8 +657,9 @@ let soundPhase = '', soundLog = 0, soundChatN = 0, soundGhostN = 0, soundMafN = 
 let victorySplashMatch = '', victorySplashTimer = null, victoryAudio = null, victoryFadeFrame = null;
 let gameBgm = null;
 let peer, isHost = false, myId, myName, hostConn, G = null, V = null, code = '', sess = 0, busy = false;
+let lastHostMsg = Date.now(), lastHbSent = 0;
 let lastHandover = true, hostGen = 0, snapStr = null, claimTimer = null, lostAt = 0, snapTimer = null, lastSucc = [], lastMe = null, lastChanges = 0, lastSpectator = false, whisperSeen = '', specDomSig = '';
-let lastHostMsg = Date.now(), lastHbSent = 0, hostLossHandled = false;
+let hostLossHandled = false;
 
 const isM = r => r === 'mafia' || r === 'shapeshifter';
 const publicName = p => p.displayName || p.name;
