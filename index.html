@@ -358,7 +358,7 @@ const app = $('app');
 */
 const SFX = (() => {
   let enabled = true, ready = false, starting = false;
-  let poly = null, lead = null, membrane = null, metal = null, noise = null;
+  let poly = null, lead = null, membrane = null, metal = null;
   let master = null, lowpass = null;
   let fallbackCtx = null, fallbackMaster = null;
 
@@ -412,11 +412,6 @@ const SFX = (() => {
         envelope:{attack:0.001,decay:0.12,release:0.035},
         volume:-29
       }).connect(lowpass);
-      noise = new Tone.NoiseSynth({
-        noise:{type:'pink'},
-        envelope:{attack:0.002,decay:0.07,sustain:0,release:0.02},
-        volume:-31
-      }).connect(lowpass);
       ready = true;
       return true;
     } catch(e) {
@@ -435,7 +430,7 @@ const SFX = (() => {
   }
   function metalHit(duration='16n',velocity=0.12,delay=0) {
     if (!enabled || !ready || !metal) return;
-    try { metal.triggerAttackRelease(duration,Tone.now()+delay,velocity); } catch(e) {}
+    try { metal.triggerAttackRelease('C5',duration,Tone.now()+delay,velocity); } catch(e) {}
   }
   function note(notes,duration='16n',velocity=0.18,delay=0) {
     if (!enabled || !ready || !poly) return;
@@ -1682,7 +1677,8 @@ function kick(id) {
 }
 
 function send(d) {
-  if (d.t === 'vote') SFX.vote();
+  if (d.t === 'ghostVote') SFX.ghostVote();
+  else if (d.t === 'vote') SFX.vote();
   else if (d.t === 'nominate') SFX.nominate();
   else if (d.t === 'judge' || d.t === 'rebel') SFX.special();
   else if (d.t === 'act' || d.t === 'oracle' || d.t === 'shapeshift' || d.t === 'oraclePass') SFX.yourTurn();
