@@ -3374,23 +3374,24 @@ function voice(b, t) {
 function normalizeBotSelfReference(b, text) {
   const own = nm(b);
   if (!own || !text) return text;
-  const esc = own.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const re = new RegExp('\\b' + esc + '\\b', 'gi');
-  return text.replace(re, (match, offset, whole) => {
-    const before = whole.slice(0, offset), after = whole.slice(offset + match.length);
-    const left = before.match(/(?:^|\\s)(is|was|has|does|did|can|will|would|should|might|must)\\s*$/i);
+  const esc = own.replace(/[-/\\^$*+?.()|[\]{}]/g, '\\$&');
+  // Use alphanumeric boundaries so bot-name suffixes such as ᵇ are handled too.
+  const re = new RegExp('(^|[^A-Za-z0-9])(' + esc + ')(?=$|[^A-Za-z0-9])', 'gi');
+  return text.replace(re, (match, lead, name, offset, whole) => {
+    const before = whole.slice(0, offset + lead.length), after = whole.slice(offset + match.length);
+    if (/[,!?]\s*$/.test(before) && /^\s*[,!?]/.test(after)) return lead;
+    const left = before.match(/(?:^|\s)(is|was|has|does|did|can|will|would|should|might|must)\s*$/i);
     if (left) {
       const verb = left[1].toLowerCase();
       const fix = ({is:'am',was:'was',has:'have',does:'do',did:'did',can:'can',will:'will',would:'would',should:'should',might:'might',must:'must'})[verb] || verb;
-      return fix === verb ? 'I' : 'I ' + fix;
+      return lead + (fix === verb ? 'I' : 'I ' + fix);
     }
-    if (/^\\s*['’]s\\b/.test(after)) return 'my';
-    if (/(?:\\bto|\\bfor|\\bwith|\\babout|\\bat|\\bfrom|\\bof)\\s*$/i.test(before)) return 'me';
-    if (/^\\s*(?:is|was|has|does|did|can|will|would|should|might|must)\\b/i.test(after)) return 'I';
-    // A name used as a direct address is not self-reference.
-    if (/[,!?]\\s*$/.test(before) && /^\\s*[,!?]/.test(after)) return '';
-    return 'I';
-  }).replace(/\\s{2,}/g, ' ').replace(/\\s+([,.!?])/g, '$1');
+    if (/^\s*['’]s\b/.test(after)) return lead + 'my';
+    if (/(?:\bto|\bfor|\bwith|\babout|\bat|\bfrom|\bof|\bvote for|\bblame|\baccuse|\btarget|\btrust|\bbelieve|\bsuspect|\bwatch|\bfollow|\bsave|\bprotect|\bcheck|\binvestigate|\blook at|\blisten to)\s*$/i.test(before)) return lead + 'me';
+    if (/\bhas been\s*$/i.test(before)) return lead + "I've been";
+    if (/^\s*(?:is|was|has|does|did|can|will|would|should|might|must)\b/i.test(after)) return lead + 'I';
+    return lead + 'I';
+  }).replace(/\s{2,}/g, ' ').replace(/\s+([,.!?])/g, '$1');
 }
 function finalize(b, cands) {
   const m = M(b), norm = x => x.toLowerCase().replace(/[^a-z0-9]/g, '');
