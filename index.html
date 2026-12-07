@@ -756,10 +756,16 @@ function showRoleAssignment(role) {
   '@media(max-height:600px){.role-card-overlay .role-card-stage{height:64vh;width:calc(64vh * .68)}.role-card-overlay .role-card-content{padding:24px 20px;gap:10px}.role-card-overlay .role-card-icon{font-size:38px}.role-card-overlay .role-card-front p{font-size:12px;max-height:32%}}';
   el.appendChild(style);document.body.appendChild(el);
   const card=el.querySelector('#roleCard');let ready=false,revealed=false,finished=false,autoTimer=null;
+  let startX=0,startY=0,lastX=0,lastY=0,startAt=0,dragging=false,moved=false,suppressClick=false;
   const dissolve=()=>{if(finished||!el.isConnected)return;finished=true;clearTimeout(autoTimer);finishRoleAssignment(seq);};
-  const reveal=()=>{if(!ready||finished)return;if(!revealed){revealed=true;el.classList.add('role-revealed');el.querySelector('#roleCardHint').textContent='TAP TO CONTINUE';if(hapticsEnabled)vibrate(40);autoTimer=setTimeout(dissolve,6000);}else dissolve();};
+  const reveal=()=>{if(!ready||finished||moved)return;if(!revealed){revealed=true;el.classList.add('role-revealed');el.querySelector('#roleCardHint').textContent='FLICK TO DISMISS';if(hapticsEnabled)vibrate(40);autoTimer=setTimeout(dissolve,3000);}else dissolve();};
+  card.style.touchAction='none';
+  card.addEventListener('pointerdown',e=>{if(finished)return;dragging=true;moved=false;suppressClick=false;startX=lastX=e.clientX;startY=lastY=e.clientY;startAt=performance.now();card.style.transition='none';try{card.setPointerCapture(e.pointerId);}catch(_){} });
+  card.addEventListener('pointermove',e=>{if(!dragging||finished)return;lastX=e.clientX-startX;lastY=e.clientY-startY;if(Math.hypot(lastX,lastY)>8)moved=true;const tilt=lastX*.08;card.style.transform=`translate(${lastX}px,${lastY}px) rotate(${tilt}deg)`;});
+  const endDrag=e=>{if(!dragging)return;dragging=false;if(finished)return;const dx=lastX,dy=lastY,dt=Math.max(performance.now()-startAt,1),speed=Math.hypot(dx/dt,dy/dt);const flick=Math.hypot(dx,dy)>110||(Math.hypot(dx,dy)>28&&speed>.65);if(flick){suppressClick=true;clearTimeout(autoTimer);const angle=Math.atan2(dy,dx),distance=Math.max(window.innerWidth,window.innerHeight)*1.5,fx=Math.cos(angle)*distance,fy=Math.sin(angle)*distance;card.style.transition='transform .35s ease-out,opacity .35s ease-out';card.style.transform=`translate(${fx}px,${fy}px) rotate(${dx*.15}deg)`;card.style.opacity='0';finished=true;setTimeout(()=>finishRoleAssignment(seq),350);}else{card.style.transition='transform .4s cubic-bezier(.22,1.4,.36,1)';card.style.transform='translate(0,0) rotate(0deg)';if(moved)suppressClick=true;}lastX=lastY=0;};
+  card.addEventListener('pointerup',endDrag);card.addEventListener('pointercancel',()=>{if(!dragging)return;dragging=false;card.style.transition='transform .25s ease-out';card.style.transform='translate(0,0) rotate(0deg)';});
+  card.addEventListener('click',e=>{if(suppressClick){suppressClick=false;e.preventDefault();return;}reveal();});
   card.style.opacity='1';ready=true;
-  card.addEventListener('click',reveal);
 }
 function say(text, cls) { Q.push({ text, cls }); if (!qBusy) pump(qGen); }
 
