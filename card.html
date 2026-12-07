@@ -158,10 +158,15 @@ function burst(){
  impact.classList.remove("go");void impact.offsetWidth;impact.classList.add("go");
  const targets=targetPoints(),count=110;
  for(let i=0;i<count;i++){
-  const a=Math.random()*Math.PI*2,rad=10+Math.random()*Math.min(w,h)*.32;
-  const start={x:cx+Math.cos(a)*rad*.35,y:cy+Math.sin(a)*rad*.35};
-  const t=targets[i%targets.length];
-  particles.push({x:start.x,y:start.y,sx:start.x,sy:start.y,tx:t.x,ty:t.y,delay:Math.random()*.42,duration:1.45+Math.random()*.8,size:1+Math.random()*2.1,alpha:.45+Math.random()*.5,phase:Math.random()*6.28,seed:Math.random()});
+  const a=Math.random()*Math.PI*2,spread=65+Math.random()*190;
+  const sx=cx+(Math.random()-.5)*24,sy=cy+(Math.random()-.5)*24;
+  const tx=targets[i%targets.length].x,ty=targets[i%targets.length].y;
+  const side=(Math.random()-.5)*150;
+  const p1x=sx+Math.cos(a)*spread,p1y=sy+Math.sin(a)*spread;
+  const dx=tx-p1x,dy=ty-p1y,len=Math.max(1,Math.hypot(dx,dy));
+  const p2x=tx-dx/len*(35+Math.random()*75)-dy/len*side;
+  const p2y=ty-dy/len*(35+Math.random()*75)+dx/len*side;
+  particles.push({sx,sy,p1x,p1y,p2x,p2y,tx,ty,delay:Math.random()*.28,duration:1.35+Math.random()*.8,size:1.15+Math.random()*2.1,alpha:.55+Math.random()*.4,phase:Math.random()*6.28});
  }
  const start=performance.now();
  function frame(now){
@@ -169,14 +174,19 @@ function burst(){
   ctx.clearRect(0,0,w,h);let alive=false;
   const elapsed=(now-start)/1000;
   for(const p of particles){
-   const t=Math.max(0,Math.min(1,(elapsed-p.delay)/p.duration));
-   if(t<1)alive=true;
-   const ease=t*t*(3-2*t),drift=Math.sin(t*5+p.phase)*(1-t)*24;
-   const x=p.sx+(p.tx-p.sx)*ease+drift,y=p.sy+(p.ty-p.sy)*ease+Math.cos(t*4+p.phase)*(1-t)*18;
-   const alpha=p.alpha*(t<.82?1:Math.max(0,(1-t)/.18));
-   ctx.beginPath();ctx.fillStyle="rgba("+r.rgb+","+alpha+")";ctx.shadowBlur=12;ctx.shadowColor=r.color;ctx.arc(x,y,p.size*(1-.35*t),0,Math.PI*2);ctx.fill();
+   const raw=Math.max(0,Math.min(1,(elapsed-p.delay)/p.duration));
+   if(raw<1)alive=true;
+   // A broad outward sweep, followed by a curved, increasingly direct pull into the UI.
+   const t=1-Math.pow(1-raw,1.65),u=1-t;
+   const x=u*u*u*p.sx+3*u*u*t*p.p1x+3*u*t*t*p.p2x+t*t*t*p.tx;
+   const y=u*u*u*p.sy+3*u*u*t*p.p1y+3*u*t*t*p.p2y+t*t*t*p.ty;
+   const sink=raw>.86?Math.max(0,(1-raw)/.14):1;
+   const alpha=p.alpha*(raw<.86?1:sink);
+   const radius=p.size*(raw>.72?Math.max(.12,(1-raw)/.28):1);
+   ctx.beginPath();ctx.fillStyle="rgba("+r.rgb+","+alpha+")";ctx.shadowBlur=14;ctx.shadowColor=r.color;ctx.arc(x,y,radius,0,Math.PI*2);ctx.fill();
+   if(raw>.82&&raw<.99){ctx.beginPath();ctx.strokeStyle="rgba("+r.rgb+","+alpha*.35+")";ctx.lineWidth=.7;ctx.moveTo(x,y);ctx.lineTo(x+(p.tx-x)*.12,y+(p.ty-y)*.12);ctx.stroke()}
   }
-  if(elapsed>.35)ui.classList.add("filling");
+  if(elapsed>.42)ui.classList.add("filling");
   if(alive)raf=requestAnimationFrame(frame);else{ctx.clearRect(0,0,w,h);particles=[]}
  }
  cancelAnimationFrame(raf);raf=requestAnimationFrame(frame);
