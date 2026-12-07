@@ -359,7 +359,7 @@ const app = $('app');
 const SFX = (() => {
   let enabled = true, ready = false, starting = false;
   let poly = null, lead = null, membrane = null, metal = null, noise = null;
-  let master = null, reverb = null, lowpass = null;
+  let master = null, lowpass = null;
   let fallbackCtx = null, fallbackMaster = null;
 
   function fallbackUnlock() {
@@ -390,12 +390,11 @@ const SFX = (() => {
     try {
       master = new Tone.Gain(0.72).toDestination();
       lowpass = new Tone.Filter({frequency:5200,type:'lowpass',rolloff:-12}).connect(master);
-      reverb = new Tone.Reverb({decay:1.15,preDelay:0.012,wet:0.13}).connect(lowpass);
       poly = new Tone.PolySynth(Tone.Synth, {
         oscillator:{type:'sine'},
         envelope:{attack:0.008,decay:0.12,sustain:0.12,release:0.22},
         volume:-12
-      }).connect(reverb);
+      }).connect(lowpass);
       lead = new Tone.Synth({
         oscillator:{type:'triangle'},
         envelope:{attack:0.003,decay:0.08,sustain:0.02,release:0.12},
@@ -412,7 +411,7 @@ const SFX = (() => {
         resonance:2600,octaves:1.1,
         envelope:{attack:0.001,decay:0.12,release:0.035},
         volume:-29
-      }).connect(reverb);
+      }).connect(lowpass);
       noise = new Tone.NoiseSynth({
         noise:{type:'pink'},
         envelope:{attack:0.002,decay:0.07,sustain:0,release:0.02},
@@ -433,6 +432,10 @@ const SFX = (() => {
       if (initTone()) Tone.start().then(()=>{starting=false;}).catch(()=>{starting=false;});
       else starting = false;
     } catch(e) { starting=false; }
+  }
+  function metalHit(duration='16n',velocity=0.12,delay=0) {
+    if (!enabled || !ready || !metal) return;
+    try { metal.triggerAttackRelease(duration,Tone.now()+delay,velocity); } catch(e) {}
   }
   function note(notes,duration='16n',velocity=0.18,delay=0) {
     if (!enabled || !ready || !poly) return;
@@ -478,7 +481,7 @@ const SFX = (() => {
     toggle(on){play('toggle',()=>single(lead,on?'G5':'D4','32n',.18));},
     select(){play('select',()=>single(lead,'C5','32n',.16));},
     error(){play('error',()=>{single(lead,'C3','16n',.19);single(membrane,'C2','16n',.1);});},
-    ping(){play('ping',()=>{single(metal,'16n',undefined,.12);note('A5','16n',.14,.045);});},
+    ping(){play('ping',()=>{metalHit('16n',.12);note('A5','16n',.14,.045);});},
     night(){play('night',()=>note(['D3','A3','E4'],'2n',.12));},
     day(){play('day',()=>{note(['C4','E4'],'8n',.14);note(['G4','C5'],'8n',.13,.12);});},
     kill(){play('kill',()=>{single(membrane,'C1','8n',.28);single(lead,'C3','8n',.17,.025);});},
@@ -487,13 +490,15 @@ const SFX = (() => {
     win(){play('win',()=>{note(['C4','E4','G4'],'4n',.17);note(['E4','G4','C5'],'4n',.15,.19);});},
     lose(){play('lose',()=>{note(['A3','E3'],'4n',.15);note('D3','2n',.13,.18);});},
     vote(){play('select',()=>single(membrane,'G2','32n',.13));},
-    nominate(){play('confirm',()=>{single(lead,'D5','16n',.16);single(metal,'16n',undefined,.09,.08);});},
-    roleReveal(){play('night',()=>{note(['D4','A4','D5'],'2n',.13);single(metal,'16n',undefined,.1,.1);});},
+    nominate(){play('confirm',()=>{single(lead,'D5','16n',.16);metalHit('16n',.09,.08);});},
+    roleReveal(){play('night',()=>{note(['D4','A4','D5'],'2n',.13);metalHit('16n',.1,.1);});},
     reconnect(){this.ping();},
     elimination(){this.kill();},
     protection(){this.save();},
     chat(){this.ping();},
-    special(){this.yourTurn();}
+    special(){this.yourTurn();},
+    ghost(){play('ping',()=>{single(lead,'G5','32n',.13);metalHit('32n',.07,.04);});},
+    mafia(){play('ping',()=>{single(lead,'D4','16n',.14);single(membrane,'C2','16n',.09,.035);});}
   };
 })();const FRAME_JOIN_AUDIO = { mentalist: './audio/MFA.mp3', fool: './audio/JFA.mp3' };
 const playedFrameJoinEvents = new Set();
@@ -864,7 +869,7 @@ function showRoleAssignment(role) {
   const card=el.querySelector('#roleCard');let ready=false,revealed=false,finished=false,autoTimer=null;
   let startX=0,startY=0,lastX=0,lastY=0,startAt=0,dragging=false,moved=false,suppressClick=false;
   const dissolve=()=>{if(finished||!el.isConnected)return;finished=true;clearTimeout(autoTimer);finishRoleAssignment(seq);};
-  const reveal=()=>{if(!ready||finished||moved)return;if(!revealed){revealed=true;el.classList.add('role-revealed');el.querySelector('#roleCardHint').textContent='FLICK TO DISMISS';if(hapticsEnabled)vibrate(40);autoTimer=setTimeout(dissolve,3000);}else dissolve();};
+  const reveal=()=>{if(!ready||finished||moved)return;if(!revealed){revealed=true;SFX.roleReveal();el.classList.add('role-revealed');el.querySelector('#roleCardHint').textContent='FLICK TO DISMISS';if(hapticsEnabled)vibrate(40);autoTimer=setTimeout(dissolve,3000);}else dissolve();};
   card.style.touchAction='none';
   card.addEventListener('pointerdown',e=>{if(finished)return;dragging=true;moved=false;suppressClick=false;startX=e.clientX;startY=e.clientY;lastX=lastY=0;startAt=performance.now();card.style.transition='none';try{card.setPointerCapture(e.pointerId);}catch(_){} });
   card.addEventListener('pointermove',e=>{if(!dragging||finished)return;lastX=e.clientX-startX;lastY=e.clientY-startY;if(Math.hypot(lastX,lastY)>8)moved=true;const tilt=lastX*.08;card.style.transform=`translate(${lastX}px,${lastY}px) rotate(${tilt}deg)`;});
@@ -1628,7 +1633,8 @@ function kick(id) {
 }
 
 function send(d) {
-  if (d.t === 'vote' || d.t === 'judge' || d.t === 'rebel') SFX.click();
+  if (d.t === 'vote') SFX.vote();
+  else if (d.t === 'judge' || d.t === 'rebel') SFX.special();
   else if (d.t === 'act' || d.t === 'oracle' || d.t === 'shapeshift' || d.t === 'oraclePass') SFX.yourTurn();
   if (isHost) act(G.players[0], d); else if (hostConn) { try { hostConn.send(d); } catch(e) {} } }
 
@@ -2582,18 +2588,18 @@ function driveSounds(v) {
     newLogs.forEach(l => {
       if (/found dead|was voted out|mafia attacked/.test(l)) { if (!playedKill) { SFX.kill(); playedKill = true; } }
       else if (/victim was protected/.test(l)) { if (!playedSave) { SFX.save(); playedSave = true; } }
-      else if (/reconnected/.test(l)) SFX.ping();
+      else if (/reconnected/.test(l)) SFX.reconnect();
     });
   }
   soundLog = absoluteEnd;
   const cn = v.chatN || 0;
-  if (soundInit && v.chat.length && cn !== soundChatN) SFX.ping();
+  if (soundInit && v.chat.length && cn !== soundChatN) SFX.chat();
   soundChatN = cn;
   const gn = v.ghostN || 0;
-  if (soundInit && v.ghost.length && gn !== soundGhostN) SFX.ping();
+  if (soundInit && v.ghost.length && gn !== soundGhostN) SFX.ghost();
   soundGhostN = gn;
   const mn = v.mafN || 0;
-  if (soundInit && v.maf.length && mn !== soundMafN) SFX.ping();
+  if (soundInit && v.maf.length && mn !== soundMafN) SFX.mafia();
   soundMafN = mn;
   let promptKey = '';
   if (v.phase === 'judge' || v.phase === 'rebel' || v.phase === 'shapeshift') promptKey = v.phase + ':' + ((v.tie || []).join(','));
