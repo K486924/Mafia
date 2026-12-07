@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<meta name="theme-color" content="#111111">
+<title>Mafia LAN Lab</title>
+<style>
+:root{color-scheme:dark;--bg:#111;--card:#202020;--line:#39332d;--txt:#eae5da;--mut:#a6a198;--gold:#b49a68;--red:#762b32}
+*{box-sizing:border-box}body{margin:0;padding:18px;background:linear-gradient(#191919,#111);color:var(--txt);font:15px system-ui,sans-serif;min-height:100vh}.app{max-width:560px;margin:auto}h1{text-align:center;color:var(--gold);font:normal 28px Georgia,serif;letter-spacing:4px;margin:18px 0 4px}.sub{text-align:center;color:var(--mut);margin:0 0 20px}.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin:12px 0}h2{font:normal 20px Georgia,serif;margin:0 0 8px}p{line-height:1.5}.muted{color:var(--mut);font-size:13px}button,textarea{font:inherit;width:100%;border-radius:8px}button{border:1px solid transparent;background:var(--red);color:var(--txt);padding:13px;margin:6px 0;font-weight:650}button.secondary{background:transparent;border-color:var(--line)}button:disabled{opacity:.45}textarea{min-height:116px;resize:vertical;background:#151515;color:var(--txt);border:1px solid var(--line);padding:11px;font-size:12px;overflow-wrap:anywhere}.row{display:flex;gap:8px}.row button{width:50%}.status{padding:10px;border:1px solid var(--line);border-radius:8px;background:#171717;color:var(--mut);font-size:13px;overflow-wrap:anywhere}.status.ok{border-color:#397b55;color:#9ee0b3}.status.bad{border-color:#8b4141;color:#e9aaaa}.hidden{display:none!important}input{width:100%;background:#151515;color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:12px;font:inherit}.chat{min-height:110px;max-height:200px;overflow:auto;background:#151515;padding:10px;border-radius:8px;font-size:13px}.chat div{padding:4px 0;border-bottom:1px solid #292929}.foot{text-align:center;color:var(--mut);font-size:11px;margin:20px 0}
+</style>
+</head>
+<body>
+<main class="app">
+<h1>MAFIA</h1><p class="sub">Local network connection lab</p>
+<div class="card">
+<h2>Before you begin</h2>
+<p class="muted">Connect both devices to the same Wi-Fi or phone hotspot. Turn mobile data off if you want to verify a fully offline connection. This test uses WebRTC with no STUN or TURN servers and exchanges connection details manually.</p>
+<div id="status" class="status">Not connected. Choose a role below.</div>
+</div>
+<div class="card">
+<h2>1. Create the connection</h2>
+<p class="muted">On the first device, tap Create offer. On the second device, paste that offer and create an answer. Then transfer the answer back to the first device.</p>
+<button id="createOffer">Create offer (first device)</button>
+<textarea id="offerOut" readonly placeholder="Your offer will appear here"></textarea>
+<div class="row"><button id="copyOffer" class="secondary">Copy offer</button><button id="useOffer" class="secondary">Use pasted offer</button></div>
+<textarea id="offerIn" placeholder="On the second device, paste the offer here"></textarea>
+<button id="createAnswer">Create answer (second device)</button>
+<textarea id="answerOut" readonly placeholder="Your answer will appear here"></textarea>
+<div class="row"><button id="copyAnswer" class="secondary">Copy answer</button><button id="useAnswer" class="secondary">Apply pasted answer</button></div>
+<textarea id="answerIn" placeholder="On the first device, paste the answer here"></textarea>
+</div>
+<div id="chatCard" class="card hidden">
+<h2>2. Local data-channel test</h2>
+<p class="muted">When the channel opens, messages travel directly between devices. No game data is sent to an online service.</p>
+<div id="chat" class="chat"></div>
+<input id="message" maxlength="240" placeholder="Type a test message">
+<button id="send">Send test message</button>
+<button id="close" class="secondary">Close connection</button>
+</div>
+<div class="card">
+<h2>What this prototype proves</h2>
+<p class="muted">It tests whether two installed/browser PWAs can establish a direct local WebRTC data channel over your Wi-Fi or hotspot. It is not yet connected to Mafia's match engine. Manual offer/answer exchange is intentional for this first test: automatic device discovery and QR pairing come later.</p>
+</div>
+<p class="foot">Mafia LAN Lab · Experimental · No internet signalling</p>
+</main>
+<script>
+(()=> {
+'use strict';
+const $=id=>document.getElementById(id);
+let pc=null,dc=null,role='';
+const status=(msg,kind='')=>{$('status').textContent=msg;$('status').className='status'+(kind?' '+kind:'');};
+const log=(msg)=>{const d=document.createElement('div');d.textContent=msg;$('chat').appendChild(d);$('chat').scrollTop=$('chat').scrollHeight;};
+const waitIce=peer=>new Promise((resolve,reject)=>{
+ if(peer.iceGatheringState==='complete')return resolve();
+ const timer=setTimeout(()=>reject(new Error('ICE gathering timed out. Try again on the same Wi-Fi/hotspot.')),18000);
+ const done=()=>{if(peer.iceGatheringState==='complete'){clearTimeout(timer);peer.removeEventListener('icegatheringstatechange',done);resolve();}};
+ peer.addEventListener('icegatheringstatechange',done);
+});
+const makePeer=()=>{
+ if(pc)try{pc.close()}catch(e){}
+ pc=new RTCPeerConnection({iceServers:[]});
+ pc.addEventListener('connectionstatechange',()=>{status('Connection: '+pc.connectionState,pc.connectionState==='connected'?'ok':pc.connectionState==='failed'?'bad':'');});
+ pc.addEventListener('iceconnectionstatechange',()=>{if(pc.iceConnectionState==='failed')status('Local ICE connection failed. Your hotspot/router may block device-to-device traffic.','bad');});
+ pc.addEventListener('datachannel',e=>{dc=e.channel;wireChannel();});
+ return pc;
+};
+const wireChannel=()=>{
+ if(!dc)return;
+ dc.onopen=()=>{$('chatCard').classList.remove('hidden');status('Direct LAN connection established. Internet is not being used.','ok');log('Connected directly to the other device.');};
+ dc.onclose=()=>status('Data channel closed.');
+ dc.onerror=()=>status('Data channel error.','bad');
+ dc.onmessage=e=>log('Other device: '+String(e.data).slice(0,500));
+};
+const encode=d=>JSON.stringify({type:d.type,sdp:d.sdp});
+const decode=s=>{const d=JSON.parse(s);if(!d||!['offer','answer'].includes(d.type)||typeof d.sdp!=='string')throw new Error('That connection code is invalid.');return d;};
+const copy=async id=>{const v=$(id).value;if(!v)return status('Nothing to copy yet.','bad');try{await navigator.clipboard.writeText(v);status('Copied. Transfer it to the other device.','ok');}catch(e){$(id).focus();$(id).select();status('Select the text and copy it manually.');}};
+$('createOffer').onclick=async()=>{
+ try{role='offer';status('Creating local offer…');const p=makePeer();dc=p.createDataChannel('mafia-lan',{ordered:true});wireChannel();const offer=await p.createOffer();await p.setLocalDescription(offer);await waitIce(p);$('offerOut').value=encode(p.localDescription);status('Offer ready. Copy it to the second device.','ok');}
+ catch(e){status(e.message||String(e),'bad');}
+};
+$('createAnswer').onclick=async()=>{
+ try{role='answer';const offer=decode($('offerIn').value.trim());if(offer.type!=='offer')throw new Error('Paste an offer, not an answer.');status('Reading offer and creating answer…');const p=makePeer();await p.setRemoteDescription(offer);const answer=await p.createAnswer();await p.setLocalDescription(answer);await waitIce(p);$('answerOut').value=encode(p.localDescription);status('Answer ready. Copy it back to the first device.','ok');}
+ catch(e){status(e.message||String(e),'bad');}
+};
+$('useAnswer').onclick=async()=>{
+ try{if(!pc||role!=='offer')throw new Error('Create the offer on this device first.');const answer=decode($('answerIn').value.trim());if(answer.type!=='answer')throw new Error('Paste an answer here.');await pc.setRemoteDescription(answer);status('Answer applied. Waiting for the direct connection…');}
+ catch(e){status(e.message||String(e),'bad');}
+};
+$('useOffer').onclick=()=>{$('offerIn').focus();status('Paste the offer into the box, then tap Create answer.');};
+$('copyOffer').onclick=()=>copy('offerOut');
+$('copyAnswer').onclick=()=>copy('answerOut');
+$('send').onclick=()=>{const v=$('message').value.trim();if(!v)return;if(!dc||dc.readyState!=='open')return status('The local data channel is not open.','bad');dc.send(v);log('You: '+v);$('message').value='';};
+$('message').addEventListener('keydown',e=>{if(e.key==='Enter')$('send').click();});
+$('close').onclick=()=>{if(pc)pc.close();pc=null;dc=null;$('chatCard').classList.add('hidden');status('Connection closed.');};
+if(!window.RTCPeerConnection)status('This browser does not support WebRTC data channels.','bad');
+if(!window.isSecureContext)status('This page needs a secure context (HTTPS) for WebRTC APIs. Open it through the installed Mafia PWA or GitHub Pages.','bad');
+})();
+</script>
+</body>
+</html>
