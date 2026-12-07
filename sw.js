@@ -1,10 +1,11 @@
 /* Mafia offline app-shell cache. Bump CACHE_NAME when changing the cache strategy. */
 'use strict';
 
-const CACHE_NAME = 'mafia-shell-v7';
+const CACHE_NAME = 'mafia-shell-v8';
 const CORE_ASSETS = [
   './',
   './index.html',
+  './lan-lab.html',
   './manifest.json',
   './icon-192.png',
   './icon-512.png'
