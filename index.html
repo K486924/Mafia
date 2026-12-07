@@ -549,6 +549,8 @@ const playedFrameJoinEvents = new Set();
 const pendingFrameJoinSounds = new Map();
 function attemptFrameJoinSound(frame, eventId) {
   if (!FRAME_JOIN_AUDIO[frame] || !eventId || !SFX.isEnabled() || playedFrameJoinEvents.has(eventId)) return;
+  // Mark as in-flight so duplicate network deliveries cannot double-play it.
+  pendingFrameJoinSounds.set(eventId, {frame, eventId});
   let audio;
   try {
     audio = new Audio(FRAME_JOIN_AUDIO[frame]);
