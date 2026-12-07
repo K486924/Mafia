@@ -1,7 +1,7 @@
 /* Mafia offline app-shell cache. Bump CACHE_NAME when changing the cache strategy. */
 'use strict';
 
-const CACHE_NAME = 'mafia-shell-v6';
+const CACHE_NAME = 'mafia-shell-v7';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -31,7 +31,8 @@ const GAME_ASSETS = [
   './voiclines/tir1.mp3',
   './voiclines/jr1.mp3',
   './voiclines/granny1.mp3',
-  'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js'
+  'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js',
+  'https://cdn.jsdelivr.net/npm/tone@15.1.22/build/Tone.js'
 ];
 
 
@@ -97,8 +98,9 @@ self.addEventListener('fetch', event => {
 
   const url = new URL(request.url);
 
-  // Cache the pinned PeerJS browser bundle (opaque CDN responses are supported by Cache API).
-  if (url.href === 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js') {
+  // Cache pinned third-party browser bundles (opaque CDN responses are supported by Cache API).
+  if (url.href === 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js' ||
+      url.href === 'https://cdn.jsdelivr.net/npm/tone@15.1.22/build/Tone.js') {
     event.respondWith(
       fetch(request)
         .then(response => {
@@ -111,7 +113,7 @@ self.addEventListener('fetch', event => {
         .catch(async () => {
           const cached = await caches.match(request);
           if (cached) return cached;
-          return new Response('PeerJS could not be loaded. Connect to the internet once, then reload Mafia.', {
+          return new Response('Required browser library is not cached yet. Connect once and reload Mafia.', {
             status: 503,
             headers: { 'Content-Type': 'text/plain; charset=utf-8' }
           });
