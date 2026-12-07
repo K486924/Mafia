@@ -462,7 +462,32 @@ const SFX = (() => {
       save:()=>{f(392,.22,'sine',.018);f(494,.22,'sine',.018,null,.025);f(587,.22,'sine',.018,null,.05);},
       yourTurn:()=>{f(587,.1,'sine',.018,659);f(784,.14,'sine',.016,880,.09);},
       win:()=>{[392,494,587,784].forEach((n,i)=>f(n,.42,'sine',.022,null,i*.045));},
-      lose:()=>{f(294,.34,'sine',.022,196);f(196,.38,'sine',.016,130,.09);}
+      lose:()=>{f(294,.34,'sine',.022,196);f(196,.38,'sine',.016,130,.09);},
+      discussion:()=>{f(392,.1,'sine',.012);f(587,.1,'sine',.01,null,.1);},
+      nominationRound:()=>{f(146,.1,'sine',.016);f(440,.12,'sine',.012,null,.08);},
+      defense:()=>{f(146,.24,'sine',.015,110);f(349,.1,'triangle',.01,null,.14);},
+      finalVote:()=>{f(98,.1,'sine',.02,82);f(294,.12,'sine',.012,null,.09);},
+      tie:()=>{f(294,.1,'triangle',.014,262);f(262,.1,'triangle',.014,220,.12);},
+      retrial:()=>{f(220,.1,'sine',.015);f(440,.14,'sine',.012,null,.08);},
+      skip:()=>f(440,.12,'sine',.012,330),
+      noNomination:()=>f(294,.16,'sine',.012,220),
+      quietNight:()=>f(110,.4,'sine',.014,82),
+      grannyTrap:()=>{f(110,.2,'triangle',.02,55);f(82,.16,'sine',.012,48,.08);},
+      mafiaCaught:()=>{f(523,.12,'sine',.016);f(784,.18,'sine',.014,null,.1);},
+      innocentReveal:()=>{f(330,.14,'sine',.014,262);f(196,.2,'sine',.012,146,.12);},
+      jesterReveal:()=>{f(587,.1,'triangle',.014);f(740,.1,'triangle',.014,null,.1);f(880,.15,'triangle',.012,null,.2);},
+      shapeshiftReveal:()=>{f(587,.1,'sine',.014,440);f(294,.18,'sine',.012,146,.12);},
+      rebelEscape:()=>{f(392,.12,'sine',.014);f(587,.16,'sine',.012,null,.1);},
+      oracleResult:()=>{f(587,.1,'sine',.012);f(880,.14,'sine',.01,null,.1);},
+      detectiveResult:()=>{f(440,.08,'triangle',.012);f(659,.12,'triangle',.01,null,.08);},
+      ghostVote:()=>{f(523,.1,'sine',.01,392);f(392,.12,'sine',.01,null,.1);},
+      whisper:()=>f(659,.07,'sine',.008),
+      lobbyJoin:()=>{f(523,.08,'sine',.01);f(784,.1,'sine',.01,null,.08);},
+      matchStart:()=>{f(146,.18,'sine',.014);f(294,.22,'sine',.012,null,.12);},
+      playerDisconnect:()=>{f(330,.1,'triangle',.012,247);f(196,.14,'triangle',.01,null,.1);},
+      playerKicked:()=>{f(146,.12,'triangle',.016,82);},
+      roomEnd:()=>f(146,.35,'sine',.012,82),
+      ghost:()=>{f(659,.08,'sine',.01);f(523,.1,'sine',.008,null,.08);}
     })[method]?.();
   }
   function play(method,fn) {
@@ -2594,14 +2619,14 @@ function renderChatMessages(v) {
 
 /* SOUND DRIVER: called from render(), plays on state transitions */
 function driveSounds(v) {
-  if (v.phase !== soundPhase) {
+  const phaseChanged = v.phase !== soundPhase;
+  if (phaseChanged) {
     if (v.phase === 'night') SFX.night();
     else if (v.phase === 'discussion') SFX.discussion();
     else if (v.phase === 'nomination') SFX.nominationRound();
     else if (v.phase === 'defense') SFX.defense();
     else if (v.phase === 'day') SFX.finalVote();
     else if (v.phase === 'retrial') SFX.retrial();
-    else if (v.phase === 'judge' || v.phase === 'rebel' || v.phase === 'shapeshift') SFX.special();
     else if (v.phase === 'over') { /* Faction-specific victory audio is handled by showVictorySplash(). */ }
     soundPhase = v.phase;
   }
@@ -2650,7 +2675,7 @@ function driveSounds(v) {
   let promptKey = '';
   if (v.phase === 'judge' || v.phase === 'rebel' || v.phase === 'shapeshift') promptKey = v.phase + ':' + ((v.tie || []).join(','));
   else if (v.need) promptKey = v.phase + ':' + v.need;
-  if (promptKey && promptKey !== soundPromptKey) SFX.yourTurn();
+  if (!phaseChanged && promptKey && promptKey !== soundPromptKey) SFX.yourTurn();
   soundPromptKey = promptKey;
   soundInit = true;
 }
