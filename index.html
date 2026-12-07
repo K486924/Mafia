@@ -3389,7 +3389,12 @@ function normalizeBotSelfReference(b, text) {
     if (/^\s*['’]s\b/.test(after)) return lead + 'my';
     if (/(?:\bto|\bfor|\bwith|\babout|\bat|\bfrom|\bof|\bvote for|\bblame|\baccuse|\btarget|\btrust|\bbelieve|\bsuspect|\bwatch|\bfollow|\bsave|\bprotect|\bcheck|\binvestigate|\blook at|\blisten to)\s*$/i.test(before)) return lead + 'me';
     if (/\bhas been\s*$/i.test(before)) return lead + "I've been";
-    if (/^\s*(?:is|was|has|does|did|can|will|would|should|might|must)\b/i.test(after)) return lead + 'I';
+    const nextVerb = after.match(/^\s*(is|was|has|does|did|can|will|would|should|might|must)\b/i);
+    if (nextVerb) {
+      const verb = nextVerb[1].toLowerCase();
+      const fix = ({is:'am',was:'was',has:'have',does:'do',did:'did',can:'can',will:'will',would:'would',should:'should',might:'might',must:'must'})[verb] || verb;
+      return lead + 'I ' + fix;
+    }
     return lead + 'I';
   }).replace(/\s{2,}/g, ' ').replace(/\s+([,.!?])/g, '$1');
 }
