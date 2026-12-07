@@ -479,7 +479,8 @@ const SFX = (() => {
       whisper:()=>f(659,.07,'sine',.008),
       lobbyJoin:()=>{f(523,.08,'sine',.01);f(784,.1,'sine',.01,null,.08);},
       matchStart:()=>{f(146,.18,'sine',.014);f(294,.22,'sine',.012,null,.12);},
-      playerDisconnect:()=>{f(330,.1,'triangle',.012,247);f(196,.14,'triangle',.01,null,.1);},
+      playerDisconnect:()=>{f(740,.035,'sine',.006,null,0);f(610,.04,'sine',.005,null,.095);},
+      playerDisconnectLocal:()=>{f(330,.055,'triangle',.012,260,0);f(220,.07,'triangle',.01,175,.105);},
       playerKicked:()=>{f(146,.12,'triangle',.016,82);},
       roomEnd:()=>f(146,.35,'sine',.012,82),
       ghost:()=>{f(659,.08,'sine',.01);f(523,.1,'sine',.008,null,.08);}
@@ -540,7 +541,8 @@ const SFX = (() => {
     whisper(){play('ping',()=>{single(lead,'E5','16n',.08);});},
     lobbyJoin(){play('click',()=>{single(lead,'C5','16n',.1);single(lead,'G5','16n',.08,.07);});},
     matchStart(){play('confirm',()=>{note(['D3','A3','D4'],'4n',.12);});},
-    playerDisconnect(){play('error',()=>{single(lead,'E4','16n',.12);single(lead,'B3','8n',.09,.09);});},
+    playerDisconnect(){play('click',()=>{single(lead,'D6','64n',.075);single(lead,'A5','64n',.06,.095);});},
+    playerDisconnectLocal(){play('error',()=>{single(lead,'E4','32n',.12);single(lead,'B3','32n',.1,.105);});},
     playerKicked(){play('error',()=>{single(membrane,'D2','16n',.15);single(lead,'D3','8n',.11,.07);});},
     roomEnd(){play('lose',()=>{note(['D3','A3'],'2n',.1);});}
   };
@@ -2368,6 +2370,18 @@ const INVITE_URL = 'https://k486924.github.io/Mafia/';
 let hapticsEnabled=true;try{hapticsEnabled=localStorage.getItem('mafia-haptics')!=='off';}catch(e){}
 function toggleHaptics(){hapticsEnabled=!hapticsEnabled;try{localStorage.setItem('mafia-haptics',hapticsEnabled?'on':'off');}catch(e){}const b=$('hapticsToggle');if(b)b.textContent='📳 Haptics: '+(hapticsEnabled?'On':'Off');}
 function vibrate(pattern){if(!hapticsEnabled||!navigator.vibrate)return;try{navigator.vibrate(pattern);}catch(e){}}
+// A device can only haptically report its own loss of network. Other players
+// receive the quiet disconnect cue from the host's replicated player state.
+let localOfflineNoticeAt = 0;
+window.addEventListener('offline', () => {
+  if (!V || V.spectator || !V.you || !V.you.id) return;
+  const now = Date.now();
+  if (now - localOfflineNoticeAt < 5000) return;
+  localOfflineNoticeAt = now;
+  vibrate([65, 55, 65]);
+  SFX.playerDisconnectLocal();
+});
+window.addEventListener('online', () => { localOfflineNoticeAt = 0; });
 function drawRoomQr(roomCode){const box=$('roomQr');if(!box||!roomCode)return;box.innerHTML='';const invite=INVITE_URL+'?room='+encodeURIComponent(roomCode);if(typeof QRCode==='undefined'){box.innerHTML='<small class="muted">QR generator unavailable. Use Copy invite.</small>';return;}try{new QRCode(box,{text:invite,width:168,height:168,colorDark:'#111111',colorLight:'#ffffff',correctLevel:QRCode.CorrectLevel.M});}catch(e){box.textContent='QR unavailable';}}
 function copyInvite(btn) {
   const text = INVITE_URL + ' — code ' + (V ? V.code : '');
@@ -2738,7 +2752,6 @@ function driveSounds(v) {
       else if (/Skip received the most votes|Nobody was executed/.test(l)) SFX.skip();
       else if (/No one was nominated/.test(l)) SFX.noNomination();
       else if (/reconnected/.test(l)) SFX.reconnect();
-      else if (/disconnected, waiting/.test(l)) SFX.playerDisconnect();
       else if (/was kicked by the host/.test(l)) SFX.playerKicked();
       else if (/The game begins/.test(l)) SFX.matchStart();
       else if (/quiet night|held back on the first night/i.test(l)) SFX.quietNight();
