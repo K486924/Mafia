@@ -3100,9 +3100,12 @@ const STOP = new Set(['the', 'and', 'but', 'you', 'she', 'her', 'him', 'his', 'w
 const STRONG = /\b(100|guarantee|guaranteed|swear|definitely|certain|sure|promise|bet|absolutely|obviously|literally|no doubt)\b/;
 const WEAK = /\b(maybe|think|kinda|kind of|lowkey|idk|probably|perhaps|possibly|might|guess|seems|feels)\b/;
 const KW = [
-  [/^(safe|saf|saaf|clean|cleared|innocent|trust|trusted|legit|green|vouch|confirmed|town)$/, 1],
-  [/^(sus|sussy|suspicious|suspect|mafia|maf|mafioso|scum|wolf|liar|lying|lied|fake|shady|sketchy|cap|guilty|killer)$/, -1],
-  [/^(vote|voting|lynch|hang|execute|eliminate|push|kill)$/, -1, 'push']
+  // Positive reads, defence and evidence language (including common inflections).
+  [/^(safe|saf|saaf|clean|cleared|clear|innocent|trust|trusted|trustworthy|reliable|legit|green|vouch|vouched|defend|defended|defending|back|backed|backing|protect|protected|saved|healed|confirmed|verified|proven|town|believable|solid)$/, 1],
+  // Suspicion, deception and behavioural tells.
+  [/^(sus|sussy|suspicious|suspect|suspicion|mafia|maf|mafioso|scum|wolf|liar|lying|lied|lie|lies|fake|faker|fakeclaim|shady|sketchy|dodgy|fishy|cap|guilty|killer|traitor|impostor|imposter|bluff|bluffing|framed|weird|off|quiet|evasive|deflecting|contradicting|inconsistent|untrustworthy)$/, -1],
+  // Pressure / elimination language.
+  [/^(vote|voted|votes|voting|lynch|lynched|hang|hanged|execute|executed|eliminate|eliminated|push|pushed|pushing|kill|killed|remove|removed|boot|booted|eject|ejected|target|targeted)$/, -1, 'push']
 ];
 const ROLEMAP = { detective: 'detective', detect: 'detective', det: 'detective', doctor: 'doctor', doc: 'doctor', guard: 'guard', oracle: 'oracle', granny: 'granny', gran: 'granny', civilian: 'civilian', civ: 'civilian', villager: 'civilian', jester: 'jester', mayor: 'mayor', judge: 'judge', rebel: 'rebel', mafia: 'mafia', shapeshifter: 'shapeshifter' };
 const ROLEWORDS = Object.keys(ROLEMAP).join('|');
@@ -3158,7 +3161,7 @@ function parse(spk, text) {
   });
   const st = stances.sort((a, b) => b.str - a.str)[0];
   if (st) { rec.t = st.t; rec.pol = st.pol; rec.str = st.str; }
-  if (/\b(?:im|i am|i m) not (?:the |a )?(?:mafia|maf|scum)\b|\bnot me\b|\bwhy me\b|\bi swear\b|\bits not me\b/.test(low)) rec.self = true;
+  if (/\b(?:im|i am|i m|i was|im just|i am just) (?:not |no |the |a |an )?(?:mafia|maf|scum|town|civilian|innocent|clean|safe|doctor|detective|guard|oracle|jester|granny|mayor|judge|rebel|shapeshifter)\b|\bnot me\b|\bwhy me\b|\bdont vote me\b|\bstop (?:accusing|blaming|pushing) me\b|\bi swear\b|\bits not me\b|\bi didnt do (?:it|anything)\b/.test(low)) rec.self = true;
   // role claim
   let m1 = low.match(new RegExp('\\b(?:im|i am|i m|i was)\\s+(?:the |a |an |actually |really |just |your |real |true )*(' + ROLEWORDS + ')\\b')) || low.match(new RegExp('\\bclaim(?:ing|ed)?\\s+(?:the |as |to be )*(' + ROLEWORDS + ')\\b'));
   if (m1) rec.claim = ROLEMAP[m1[1]];
@@ -3368,14 +3371,35 @@ function voice(b, t) {
   if (tr.emoji && Math.random() < tr.emoji) s += pick([' 😭', ' 👀', ' 😅', ' 🤔']);
   return s.trim().slice(0, 120);
 }
+function normalizeBotSelfReference(b, text) {
+  const own = nm(b);
+  if (!own || !text) return text;
+  const esc = own.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const re = new RegExp('\\b' + esc + '\\b', 'gi');
+  return text.replace(re, (match, offset, whole) => {
+    const before = whole.slice(0, offset), after = whole.slice(offset + match.length);
+    const left = before.match(/(?:^|\\s)(is|was|has|does|did|can|will|would|should|might|must)\\s*$/i);
+    if (left) {
+      const verb = left[1].toLowerCase();
+      const fix = ({is:'am',was:'was',has:'have',does:'do',did:'did',can:'can',will:'will',would:'would',should:'should',might:'might',must:'must'})[verb] || verb;
+      return fix === verb ? 'I' : 'I ' + fix;
+    }
+    if (/^\\s*['’]s\\b/.test(after)) return 'my';
+    if (/(?:\\bto|\\bfor|\\bwith|\\babout|\\bat|\\bfrom|\\bof)\\s*$/i.test(before)) return 'me';
+    if (/^\\s*(?:is|was|has|does|did|can|will|would|should|might|must)\\b/i.test(after)) return 'I';
+    // A name used as a direct address is not self-reference.
+    if (/[,!?]\\s*$/.test(before) && /^\\s*[,!?]/.test(after)) return '';
+    return 'I';
+  }).replace(/\\s{2,}/g, ' ').replace(/\\s+([,.!?])/g, '$1');
+}
 function finalize(b, cands) {
-  const m = M(b), own = nm(b), re = new RegExp('\\b' + own.replace(/[.*+?^${}()|[\]\\]/g, '\\</body>') + '\\b');
-  const norm = x => x.toLowerCase().replace(/[^a-z0-9]/g, '');
-  let list = cands.filter(c => !re.test(c));           // a bot never names itself
-  if (!list.length) list = cands.map(c => c.replace(re, 'I'));
+  const m = M(b), norm = x => x.toLowerCase().replace(/[^a-z0-9]/g, '');
+  // Never discard a whole sentence merely because the bot accidentally named itself:
+  // convert self-reference to first person, then run the personality voice.
+  const list = cands.map(c => normalizeBotSelfReference(b, String(c || ''))).filter(Boolean);
   const fresh = list.filter(c => !m.lines.includes(norm(voice(b, c)).slice(0, 40)));
   const base = pick(fresh.length ? fresh : list); if (!base) return null;
-  const text = voice(b, base);
+  const text = normalizeBotSelfReference(b, voice(b, base));
   m.lines.push(norm(text).slice(0, 40)); if (m.lines.length > 10) m.lines.shift();
   return text;
 }
