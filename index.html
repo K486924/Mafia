@@ -808,7 +808,7 @@ async function applyCompletedMatch(v){const p=activeProfile();if(!p||!v.matchId|
 let endAt = 0, lpT = null;
 const CHAT_STICK_BOTTOM = false;   // false: never auto-scroll, show a ↓ button. true: follow new messages when already at the bottom
 let chatExpanded = true, chatUnread = 0, chatSeenSig = '', chatSeenN = 0, chatSeenInit = false, chatDomSig = '', lastBotHtml = '', lastTopHtml = '', chatRestore = null, ghostExpanded = true, ghostUnread = 0, ghostSeenN = 0, ghostSeenInit = false, ghostDomSig = '', ghostRestore = null, mafExpanded = true, mafUnread = 0, mafSeenN = 0, mafSeenInit = false, mafDomSig = '', mafRestore = null;
-let soundPhase = '', soundLog = 0, soundChatN = 0, soundGhostN = 0, soundMafN = 0, soundPromptKey = '', soundInfoKey = '', soundWhisperKey = '', soundInit = false;
+let soundPhase = '', soundLog = 0, soundChatN = 0, soundGhostN = 0, soundMafN = 0, soundPromptKey = '', soundInfoKey = '', soundWhisperKey = '', soundPlayerCount = 0, soundDcKey = '', soundInit = false;
 let victorySplashMatch = '', victorySplashTimer = null, victoryAudio = null, victoryFadeFrame = null;
 let gameBgm = null;
 let peer, isHost = false, myId, myName, hostConn, G = null, V = null, code = '', sess = 0, busy = false;
@@ -1658,6 +1658,7 @@ function leave(p, reason) {
 
 function leaveRoom() {
   if (!confirm('Leave the room?')) return;
+  SFX.roomEnd();
   clearSession();
   sess++; clearTimeout(claimTimer);   // blocks stale close/data handlers
   if (isHost) { G.players.forEach(p => { if(p.conn) try{p.conn.send({t:'end'})}catch(e){} }); isHost = false; setTimeout(()=>home('You ended the room.'), 200); }
@@ -2668,6 +2669,12 @@ function driveSounds(v) {
   const whisperKey = v.whisper || '';
   if (soundInit && whisperKey && whisperKey !== soundWhisperKey) SFX.whisper();
   soundWhisperKey = whisperKey;
+  const playerCount = (v.players || []).length;
+  if (soundInit && v.phase === 'lobby' && soundPhase === 'lobby' && playerCount > soundPlayerCount) SFX.lobbyJoin();
+  soundPlayerCount = playerCount;
+  const dcKey = (v.players || []).filter(p => p.dc).map(p => p.id).sort().join('|');
+  if (soundInit && dcKey !== soundDcKey && dcKey) SFX.playerDisconnect();
+  soundDcKey = dcKey;
   let promptKey = '';
   if (v.phase === 'judge' || v.phase === 'rebel' || v.phase === 'shapeshift') promptKey = v.phase + ':' + ((v.tie || []).join(','));
   else if (v.need) promptKey = v.phase + ':' + v.need;
