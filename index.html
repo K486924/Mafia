@@ -1634,6 +1634,7 @@ function kick(id) {
 
 function send(d) {
   if (d.t === 'vote') SFX.vote();
+  else if (d.t === 'nominate') SFX.nominate();
   else if (d.t === 'judge' || d.t === 'rebel') SFX.special();
   else if (d.t === 'act' || d.t === 'oracle' || d.t === 'shapeshift' || d.t === 'oraclePass') SFX.yourTurn();
   if (isHost) act(G.players[0], d); else if (hostConn) { try { hostConn.send(d); } catch(e) {} } }
@@ -2586,8 +2587,8 @@ function driveSounds(v) {
     const newLogs = v.log.slice(Math.max(0, soundLog - v.logBase));
     let playedKill = false, playedSave = false;
     newLogs.forEach(l => {
-      if (/found dead|was voted out|mafia attacked/.test(l)) { if (!playedKill) { SFX.kill(); playedKill = true; } }
-      else if (/victim was protected/.test(l)) { if (!playedSave) { SFX.save(); playedSave = true; } }
+      if (/found dead|was voted out|mafia attacked/.test(l)) { if (!playedKill) { SFX.elimination(); playedKill = true; } }
+      else if (/victim was protected/.test(l)) { if (!playedSave) { SFX.protection(); playedSave = true; } }
       else if (/reconnected/.test(l)) SFX.reconnect();
     });
   }
