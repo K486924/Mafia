@@ -69,6 +69,31 @@ h1{font-size:clamp(25px,5vw,42px);font-weight:550;letter-spacing:-.045em;margin:
 .impact{position:fixed;inset:0;z-index:4;pointer-events:none;opacity:0;background:radial-gradient(circle at 50% 48%,rgba(var(--role-rgb),.7),rgba(var(--role-rgb),.24) 36%,transparent 76%);transform:scale(.18);mix-blend-mode:screen}
 .impact.go{animation:bloom 1.15s cubic-bezier(.16,.72,.2,1) forwards}
 @keyframes bloom{0%{opacity:0;transform:scale(.18)}25%{opacity:.8}100%{opacity:0;transform:scale(2.1)}}
+
+.mock-top{display:flex;align-items:center;justify-content:space-between;padding-bottom:15px;border-bottom:1px solid #272e37}
+.mock-top strong{display:block;font-size:15px;font-weight:550;margin-top:4px}
+.mock-kicker{font-size:9px;letter-spacing:.15em;color:#7f8996}
+.mock-role-row{display:flex;align-items:center;gap:12px;padding:16px 0;border-bottom:1px solid #272e37}
+.mock-role-icon{width:48px;height:48px;flex:none;display:grid;place-items:center;border:1px solid rgba(var(--role-rgb),.3);border-radius:12px;color:var(--role);font-size:23px}
+.mock-role-copy{min-width:0;flex:1}
+.mock-role-copy strong{display:block;font-size:14px;margin:3px 0}
+.mock-role-copy small{display:block;font-size:10px;color:#929ba7;line-height:1.35}
+.mock-role-state{font-size:8px;letter-spacing:.12em;color:var(--role);border:1px solid rgba(var(--role-rgb),.3);padding:5px 7px;border-radius:5px}
+.mock-section-label{font-size:9px;letter-spacing:.15em;color:#7f8996;margin:17px 0 2px}
+.mock-ability{position:relative;overflow:hidden;margin-top:17px;padding:14px;border:1px solid rgba(var(--role-rgb),.25);border-radius:11px;background:#171c22;isolation:isolate}
+.mock-ability:before,.mock-role-icon:before,.mock-action:before{content:"";position:absolute;z-index:-1;inset:0;opacity:0;background:linear-gradient(115deg,rgba(var(--role-rgb),.28),rgba(var(--role-rgb),.07));transition:opacity .3s}
+.mock-ability.filling:before,.mock-role-icon.filling:before,.mock-action.filling:before{opacity:1}
+.mock-ability-head{display:flex;justify-content:space-between;align-items:center}
+.mock-ability-mark{font-size:17px;color:var(--role)}
+.mock-ability>strong{display:block;font-size:14px;margin-top:8px}
+.mock-ability p{font-size:10px;color:#9ba4af;line-height:1.4;margin:5px 0 0}
+.mock-action{position:relative;isolation:isolate;overflow:hidden;width:100%;display:flex;align-items:center;gap:10px;margin-top:10px;padding:13px 14px;border:1px solid rgba(var(--role-rgb),.35);border-radius:9px;background:#1a2027;color:var(--role);text-align:left;font-size:11px;font-weight:600;cursor:default}
+.mock-action>span:nth-child(2){flex:1}
+.action-arrow{font-size:18px}
+.role-target{position:relative;isolation:isolate}
+.role-target.filling{border-color:rgba(var(--role-rgb),.75)!important}
+.chat-live{float:right;color:#7e8995;font-size:8px;letter-spacing:.1em}
+
 @media(max-width:700px){.demo{grid-template-columns:1fr}.card-stage{min-height:330px}.right .panel{min-height:340px}.app{padding:20px 15px 30px}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
 </style>
@@ -109,17 +134,25 @@ h1{font-size:clamp(25px,5vw,42px);font-weight:550;letter-spacing:-.045em;margin:
     </div>
     <div class="right">
       <div class="panel">
-        <div class="panel-head">02 / The interface receives it</div>
-        <div class="player-head"><strong>Town square</strong><span class="online">● 8 players online</span></div>
+        <div class="panel-head">02 / The actual game UI mockup</div>
+        <div class="mock-top"><div><div class="mock-kicker">NIGHT 03 · TOWN SQUARE</div><strong>Match interface</strong></div><span class="online">● 8 PLAYERS</span></div>
+        <div class="mock-role-row">
+          <div class="mock-role-icon role-target" id="roleBadge"><span id="roleGlyph">✦</span></div>
+          <div class="mock-role-copy"><div class="mock-kicker">YOUR ROLE</div><strong id="roleLabel">Civilian</strong><small id="roleDescription">Find the danger. Protect the town.</small></div>
+          <span class="mock-role-state">ACTIVE</span>
+        </div>
+        <div class="mock-section-label">PLAYERS</div>
         <div class="player"><div class="avatar">A</div><div class="player-name">Alex</div><div class="player-state">Ready</div></div>
         <div class="player"><div class="avatar">M</div><div class="player-name">Morgan</div><div class="player-state">Ready</div></div>
         <div class="player"><div class="avatar">S</div><div class="player-name">Sam</div><div class="player-state">Typing…</div></div>
-        <div class="role-ui" id="roleUI">
-          <div class="role-line"><span class="role-dot"></span><span class="role-label" id="roleLabel">Civilian identity</span></div>
-          <p class="role-description" id="roleDescription">Your role identity and its matching accents receive the colour. Neutral UI remains unchanged.</p>
+        <div class="mock-ability role-target" id="roleAbility">
+          <div class="mock-ability-head"><span class="mock-kicker">ROLE ABILITY</span><span class="mock-ability-mark">✧</span></div>
+          <strong id="abilityName">Town instinct</strong>
+          <p id="abilityDescription">Observe the discussion and decide who you trust.</p>
           <div class="role-meter"><span></span></div>
         </div>
-        <div class="neutral-box"><div class="neutral-title">Public chat</div><div class="neutral-copy">The neutral interface does not get recoloured. Only role-specific accents receive the liquid fill.</div></div>
+        <button class="mock-action role-target" id="roleAction"><span id="actionGlyph">✦</span><span id="actionName">Your role action</span><span class="action-arrow">›</span></button>
+        <div class="neutral-box"><div class="neutral-title">PUBLIC CHAT <span class="chat-live">● LIVE</span></div><div class="neutral-copy">Alex: We should hear everyone out first.</div></div>
       </div>
     </div>
   </section>
@@ -127,11 +160,11 @@ h1{font-size:clamp(25px,5vw,42px);font-weight:550;letter-spacing:-.045em;margin:
 <script>
 (()=>{
 const roles={
- Civilian:{color:"#57bd82",rgb:"87,189,130",desc:"You are part of the town. Find the danger and help the others."},
- Doctor:{color:"#55c9e8",rgb:"85,201,232",desc:"Protect one player each night. Your role accents carry the colour."},
- Detective:{color:"#8995a8",rgb:"137,149,168",desc:"Investigate players and follow the evidence."},
- Mafia:{color:"#df515b",rgb:"223,81,91",desc:"Work with the mafia and stay hidden from the town."},
- Shapeshifter:{color:"#b52e4c",rgb:"181,46,76",desc:"Your identity is not what the town thinks it is."}
+ Civilian:{color:"#57bd82",rgb:"87,189,130",desc:"Find the danger. Protect the town.",ability:"Town instinct",detail:"Observe the discussion and decide who you trust.",action:"Cast your vote",glyph:"✦"},
+ Doctor:{color:"#55c9e8",rgb:"85,201,232",desc:"Protect the town.",ability:"Night protection",detail:"Choose one player to protect from danger.",action:"Protect a player",glyph:"✚"},
+ Detective:{color:"#8995a8",rgb:"137,149,168",desc:"Investigate the truth.",ability:"Investigative eye",detail:"Inspect a player and look for clues.",action:"Investigate a player",glyph:"⌕"},
+ Mafia:{color:"#df515b",rgb:"223,81,91",desc:"Stay hidden. Choose your target.",ability:"Mafia decision",detail:"Coordinate with your team in the shadows.",action:"Choose a target",glyph:"◆"},
+ Shapeshifter:{color:"#b52e4c",rgb:"181,46,76",desc:"Your identity is not what it seems.",ability:"Unstable identity",detail:"Keep your true identity concealed.",action:"Use your ability",glyph:"◈"}
 };
 const root=document.documentElement,canvas=document.getElementById("fx"),ctx=canvas.getContext("2d");
 const card=document.getElementById("roleCard"),impact=document.getElementById("impact"),ui=document.getElementById("roleUI");
@@ -141,16 +174,17 @@ function resize(){dpr=Math.min(devicePixelRatio||1,2);w=innerWidth;h=innerHeight
 addEventListener("resize",resize);resize();
 function setRole(name){
  current=name;const r=roles[name];root.style.setProperty("--role",r.color);root.style.setProperty("--role-rgb",r.rgb);
- document.getElementById("cardRole").textContent=name;document.getElementById("roleLabel").textContent=name+" identity";document.getElementById("roleDescription").textContent=r.desc;
+ document.getElementById("cardRole").textContent=name;document.getElementById("roleLabel").textContent=name;document.getElementById("roleDescription").textContent=r.desc;document.getElementById("abilityName").textContent=r.ability;document.getElementById("abilityDescription").textContent=r.detail;document.getElementById("actionName").textContent=r.action;document.getElementById("actionGlyph").textContent=r.glyph;document.getElementById("roleGlyph").textContent=r.glyph;
  document.querySelectorAll(".role-choice").forEach(b=>b.classList.toggle("active",b.dataset.role===name));
  reset();
 }
-function reset(){sequence++;card.classList.remove("revealed");ui.classList.remove("filling");document.getElementById("reveal").textContent="Reveal role";particles=[];ctx.clearRect(0,0,w,h)}
+function reset(){sequence++;card.classList.remove("revealed");document.querySelectorAll(".role-target").forEach(el=>el.classList.remove("filling"));document.getElementById("reveal").textContent="Reveal role";particles=[];ctx.clearRect(0,0,w,h)}
 function targetPoints(){
- const box=ui.getBoundingClientRect(),pts=[];
- const add=(x,y,n)=>{for(let i=0;i<n;i++)pts.push({x:x+(Math.random()-.5)*18,y:y+(Math.random()-.5)*14})};
- add(box.left+box.width*.14,box.top+24,24);add(box.left+box.width*.34,box.top+24,18);
- add(box.left+box.width*.5,box.bottom-3,42);
+ const selectors=["#roleBadge","#roleAbility","#roleAction"],pts=[];
+ selectors.forEach((sel,index)=>{
+  const el=document.querySelector(sel),box=el.getBoundingClientRect(),n=index===1?44:28;
+  for(let i=0;i<n;i++)pts.push({x:box.left+Math.random()*box.width,y:box.top+Math.random()*box.height});
+ });
  return pts;
 }
 function burst(){
@@ -186,7 +220,7 @@ function burst(){
    ctx.beginPath();ctx.fillStyle="rgba("+r.rgb+","+alpha+")";ctx.shadowBlur=14;ctx.shadowColor=r.color;ctx.arc(x,y,radius,0,Math.PI*2);ctx.fill();
    if(raw>.82&&raw<.99){ctx.beginPath();ctx.strokeStyle="rgba("+r.rgb+","+alpha*.35+")";ctx.lineWidth=.7;ctx.moveTo(x,y);ctx.lineTo(x+(p.tx-x)*.12,y+(p.ty-y)*.12);ctx.stroke()}
   }
-  if(elapsed>.42)ui.classList.add("filling");
+  if(elapsed>.42)document.querySelectorAll(".role-target").forEach(el=>el.classList.add("filling"));
   if(alive)raf=requestAnimationFrame(frame);else{ctx.clearRect(0,0,w,h);particles=[]}
  }
  cancelAnimationFrame(raf);raf=requestAnimationFrame(frame);
