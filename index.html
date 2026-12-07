@@ -546,20 +546,48 @@ const SFX = (() => {
   };
 })();const FRAME_JOIN_AUDIO = { mentalist: './audio/MFA.mp3', fool: './audio/JFA.mp3', loner: './audio/loner.mp3' };
 const playedFrameJoinEvents = new Set();
-function playFrameJoinSound(frame, eventId) {
+const pendingFrameJoinSounds = new Map();
+function attemptFrameJoinSound(frame, eventId) {
   if (!FRAME_JOIN_AUDIO[frame] || !eventId || !SFX.isEnabled() || playedFrameJoinEvents.has(eventId)) return;
-  playedFrameJoinEvents.add(eventId);
-  if (playedFrameJoinEvents.size > 100) playedFrameJoinEvents.delete(playedFrameJoinEvents.values().next().value);
+  let audio;
   try {
-    const audio = new Audio(FRAME_JOIN_AUDIO[frame]);
+    audio = new Audio(FRAME_JOIN_AUDIO[frame]);
     audio.preload = 'auto';
     audio.volume = 0.85;
     const playback = audio.play();
-    if (playback && typeof playback.catch === 'function') playback.catch(() => {});
-  } catch (e) {}
+    if (playback && typeof playback.then === 'function') {
+      playback.then(() => {
+        pendingFrameJoinSounds.delete(eventId);
+        playedFrameJoinEvents.add(eventId);
+        if (playedFrameJoinEvents.size > 100) playedFrameJoinEvents.delete(playedFrameJoinEvents.values().next().value);
+      }).catch(() => {
+        pendingFrameJoinSounds.set(eventId, {frame, eventId});
+      });
+    } else {
+      pendingFrameJoinSounds.delete(eventId);
+      playedFrameJoinEvents.add(eventId);
+    }
+  } catch (e) {
+    pendingFrameJoinSounds.set(eventId, {frame, eventId});
+  }
+}
+function playFrameJoinSound(frame, eventId) {
+  if (!FRAME_JOIN_AUDIO[frame] || !eventId || !SFX.isEnabled() || playedFrameJoinEvents.has(eventId) || pendingFrameJoinSounds.has(eventId)) return;
+  attemptFrameJoinSound(frame, eventId);
+}
+function retryPendingFrameJoinSounds() {
+  if (!SFX.isEnabled() || !pendingFrameJoinSounds.size) return;
+  const pending = Array.from(pendingFrameJoinSounds.values());
+  pendingFrameJoinSounds.clear();
+  pending.forEach(item => attemptFrameJoinSound(item.frame, item.eventId));
 }
 try { if (localStorage.getItem('mafia-muted') === '1') SFX.setEnabled(false); } catch(e) {}
-['click', 'touchstart', 'keydown'].forEach(ev => document.addEventListener(ev, SFX.unlock, { once: true, passive: true }));
+// Capture the first gesture before inline Create/Join/Play handlers run, so
+// their frame audio is inside the browser's user-activation window.
+['click', 'touchstart', 'keydown'].forEach(ev => {
+  document.addEventListener(ev, SFX.unlock, { once: true, passive: true, capture: true });
+  document.addEventListener(ev, retryPendingFrameJoinSounds, { passive: true, capture: true });
+});
 
 const ROLES = {
   mafia: ['Mafia', 'Kill one player each night.', '🔪'],
@@ -1028,6 +1056,9 @@ function playOffline() {
   myId = 'offline_' + Math.random().toString(36).slice(2, 10);
   const id = myId;
   G = { phase:'lobby', round:0, opts:{...DEFAULT_OPTS}, players:[{id, name:myName, alive:true, conn:null, profileId:activeProfile()?.id||null, frame:activeProfile()?.frame||'bronze', pfp:safePfp(activeProfile()?.pfp), joinN:0}], spectators:[], joinSeq:1, hostGen:0, hostChanges:0, hostToken:getToken(), timeline:[], ghostVotes:{}, recap:null, acts:{}, votes:{}, nominations:{}, candidates:[], voteHistory:[], ghostPredictions:{}, log:[], info:{}, chat:[], chatN:0, ghost:[], ghostN:0, maf:[], mafN:0 };
+  // Offline play is also a lobby join: play the equipped special-frame audio
+  // directly from the Play button gesture, once for this offline session.
+  playFrameJoinSound(G.players[0].frame, 'offline-start:' + id);
   act(G.players[0], {t:'testQuick', n:7});
 }
 
