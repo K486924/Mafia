@@ -351,44 +351,57 @@ const app = $('app');
    SOUND ENGINE: Web Audio synthesizer, no files needed
    ============================================================ */
 const SFX = (() => {
-  let ctx = null, enabled = true;
+  let ctx = null, enabled = true, master = null;
   function unlock() {
     try {
-      if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
+      if (!ctx) {
+        ctx = new (window.AudioContext || window.webkitAudioContext)();
+        master = ctx.createGain();
+        master.gain.value = 0.72;
+        master.connect(ctx.destination);
+      }
       if (ctx.state === 'suspended') ctx.resume();
     } catch (e) { enabled = false; }
   }
-  function tone(freq, dur, type = 'sine', vol = 0.1, slideTo = null) {
-    if (!enabled || !ctx) return;
+  function tone(freq, dur, type = 'sine', vol = 0.1, slideTo = null, delay = 0) {
+    if (!enabled || !ctx || !master) return;
     try {
-      const t = ctx.currentTime;
-      const o = ctx.createOscillator(), g = ctx.createGain();
+      const t = ctx.currentTime + delay;
+      const o = ctx.createOscillator(), g = ctx.createGain(), f = ctx.createBiquadFilter();
       o.type = type;
-      o.frequency.setValueAtTime(freq, t);
-      if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
+      o.frequency.setValueAtTime(Math.max(1,freq), t);
+      if (slideTo) o.frequency.exponentialRampToValueAtTime(Math.max(1,slideTo), t + dur);
+      f.type = 'lowpass'; f.frequency.setValueAtTime(type === 'sine' ? 4200 : 1900, t);
       g.gain.setValueAtTime(0.0001, t);
-      g.gain.exponentialRampToValueAtTime(vol, t + 0.01);
+      g.gain.exponentialRampToValueAtTime(Math.max(0.0002,vol), t + Math.min(0.018,dur*.25));
       g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-      o.connect(g).connect(ctx.destination);
-      o.start(t); o.stop(t + dur);
+      o.connect(f).connect(g).connect(master);
+      o.start(t); o.stop(t + dur + 0.015);
     } catch (e) {}
   }
-  const chord = (fs, dur, type, vol) => fs.forEach(f => tone(f, dur, type, vol));
+  const chord = (fs, dur, type='sine', vol=0.06, spacing=0.012) =>
+    fs.forEach((f,i)=>tone(f,dur,type,vol,null,i*spacing));
   return {
     unlock,
-    setEnabled(v) { enabled = v; },
+    setEnabled(v) { enabled = !!v; },
     isEnabled: () => enabled,
-    click()  { tone(880, 0.04, 'square', 0.05); },
-    ping()   { chord([880, 1320], 0.14, 'sine', 0.07); },
-    night()  { chord([110, 165], 0.55, 'sine', 0.10); },
-    day()    { chord([440, 660], 0.30, 'triangle', 0.08); },
-    kill()   { tone(200, 0.45, 'sawtooth', 0.12, 60); },
-    save()   { chord([523, 659, 784], 0.30, 'sine', 0.09); },
-    yourTurn(){ chord([988, 1319], 0.18, 'sine', 0.09); },
-    win()    { chord([523, 659, 784, 1047], 0.6, 'sine', 0.10); },
-    lose()   { chord([220, 174, 146], 0.55, 'sawtooth', 0.10); }
+    // UI: quiet, tactile sounds; never a loud arcade beep.
+    click()   { tone(520,0.035,'triangle',0.026,310); },
+    back()    { tone(330,0.075,'sine',0.035,220); },
+    confirm() { tone(520,0.075,'sine',0.035,660); tone(780,0.09,'sine',0.024,null,0.045); },
+    toggle(on){ tone(on?660:390,0.045,'triangle',0.028,on?820:290); },
+    select()  { tone(440,0.055,'sine',0.026,520); },
+    error()   { tone(190,0.10,'triangle',0.035,125); },
+    ping()    { tone(740,0.16,'sine',0.032,980); tone(1110,0.12,'sine',0.018,null,0.035); },
+    night()   { tone(146,0.62,'sine',0.052,92); tone(220,0.52,'sine',0.025,146,0.035); },
+    day()     { tone(392,0.32,'sine',0.032,440); tone(587,0.38,'sine',0.026,659,0.045); },
+    kill()    { tone(175,0.32,'triangle',0.055,54); tone(82,0.24,'sine',0.035,48,0.035); },
+    save()    { chord([392,494,587],0.28,'sine',0.035,0.025); },
+    yourTurn(){ tone(587,0.13,'sine',0.035,659); tone(784,0.18,'sine',0.032,880,0.10); },
+    win()     { chord([392,494,587,784],0.52,'sine',0.045,0.055); },
+    lose()    { tone(294,0.42,'sine',0.045,196); tone(196,0.48,'sine',0.032,130,0.10); }
   };
-})();
+})();;
 const FRAME_JOIN_AUDIO = { mentalist: './audio/MFA.mp3', fool: './audio/JFA.mp3' };
 const playedFrameJoinEvents = new Set();
 function playFrameJoinSound(frame, eventId) {
@@ -2903,11 +2916,16 @@ function lpStart(e) {
 }
 function lpEnd() { clearTimeout(lpT); }
 document.addEventListener('click', e => {
-  const btn = e.target.closest('button');
-  if (!btn) return;
-  const oc = btn.getAttribute('onclick') || '';
-  if (btn.closest('.grid') || /oraGo|oraclePass|'judge'|'rebel'|chatSend|ghostSend|mafSend/.test(oc)) return;   // these already sound via send() / the chat ping
-  SFX.click();
+  const target = e.target.closest('button, [role="button"], summary, .pc[data-id], .achievement-row, .frame-choice');
+  if (!target || target.disabled || target.getAttribute('aria-disabled') === 'true') return;
+  const oc = target.getAttribute('onclick') || '';
+  // Actions with their own contextual sound must not double-play.
+  if (/oraGo|oraclePass|'judge'|'rebel'|chatSend|ghostSend|mafSend/.test(oc)) return;
+  if (/cancel|close|back|home\(/i.test(oc) || target.classList.contains('gray') && /cancel|close|back/i.test(target.textContent)) SFX.back();
+  else if (/toggle|mute|sound|testOpt|profileTab|equipFrame/.test(oc) || target.matches('[role="switch"]')) SFX.toggle();
+  else if (/start|create|join|save|confirm|continue|submit|quick|vote|send\(/i.test(oc)) SFX.confirm();
+  else if (target.matches('select, summary, .pc[data-id], .achievement-row, .frame-choice')) SFX.select();
+  else SFX.click();
 }, { passive: true });
 ['touchstart', 'mousedown'].forEach(ev => app.addEventListener(ev, lpStart, { passive: true }));
 ['touchend', 'touchmove', 'touchcancel', 'mouseup', 'mouseleave'].forEach(ev => app.addEventListener(ev, lpEnd, { passive: true }));
