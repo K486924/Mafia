@@ -1448,7 +1448,15 @@ function runBots() {
   const actors = G.players.filter(b => (b.bot || (G.autoHost && b === G.players[0])) && !b.gone);
   for (const b of actors) {
     if (!G || G.phase === 'lobby' || G.phase === 'over') return;
-    if (Math.random() > P) continue;   // each bot acts a little while after the phase starts
+    // Critical role decisions must never depend on the random bot-speed roll.
+    // These phases have their own deadlines and should be answered on the next
+    // 500ms host tick, even when bot speed is set to Slow.
+    const urgentDecision =
+      (G.phase === 'shapeshift' && b.id === G.ssId) ||
+      (G.phase === 'judge' && b.id === G.judgeId) ||
+      (G.phase === 'rebel' && b.id === G.rebelId) ||
+      (G.phase === 'retrial' && b.alive && !(b.id in G.votes) && !isSilenced(b.id));
+    if (!urgentDecision && Math.random() > P) continue;
     const others = G.players.filter(x => x.alive && x !== b);
     const foes = isM(b.role) ? (others.filter(x => !isM(x.role)).length ? others.filter(x => !isM(x.role)) : others) : others;   // Mafia bots never turn on their own team
     const dayish = ['discussion','nomination','defense','day','retrial'].includes(G.phase);
