@@ -1924,7 +1924,7 @@ function act(p, d) {
     if (isM(p.role) && isM(t.role)) return;
     if (p.role === 'detective' && t === p) return;
     G.acts[p.id] = t.id;
-    if (p.role === 'detective') { G.info[p.id] = publicName(t) + ' is ' + (isM(t.role) ? 'MAFIA 🔪' : 'NOT Mafia ✅'); tl({k:'inv', round:G.round, who:publicName(p), target:publicName(t), mafia:isM(t.role)}); if(G.matchFacts[p.id]){G.matchFacts[p.id].detectiveResults=G.matchFacts[p.id].detectiveResults||[];G.matchFacts[p.id].detectiveResults.push(isM(t.role));if(isM(t.role))G.matchFacts[p.id].detectiveFinds++;} }
+    if (p.role === 'detective') { G.info[p.id] = t.role==='chef' ? publicName(t)+' is THE CHEF 🍽️' : publicName(t) + ' is ' + (isM(t.role) ? 'MAFIA 🔪' : 'NOT Mafia ✅'); if(t.role==='chef')G.chefMarkedId=t.id; tl({k:'inv', round:G.round, who:publicName(p), target:publicName(t), mafia:isM(t.role)}); if(G.matchFacts[p.id]){G.matchFacts[p.id].detectiveResults=G.matchFacts[p.id].detectiveResults||[];G.matchFacts[p.id].detectiveResults.push(isM(t.role));if(isM(t.role))G.matchFacts[p.id].detectiveFinds++;} }
     if (nightDone()) resolveNight(); else push();
     return;
   }
@@ -1941,7 +1941,7 @@ function act(p, d) {
   }
   if (d.t === 'nominate' && G.phase === 'nomination' && p.alive && !(p.id in G.nominations)) {
     const target = d.target;
-    if (target !== 'skip' && !G.players.some(x => x.id === target && x.alive && x.id !== p.id)) return;
+    if (target !== 'skip' && (!G.players.some(x => x.id === target && x.alive && x.id !== p.id) || target===G.chefMarkedId)) return;
     G.nominations[p.id] = target;
     if(target!=='skip'){const nf=G.matchFacts[target];if(nf)nf.nominations++;}
     if (!waitingNominators().length) resolveNominations(); else push();
@@ -1950,7 +1950,7 @@ function act(p, d) {
   if (d.t === 'vote' && (G.phase === 'day' || G.phase === 'retrial') && p.alive && !isSilenced(p.id) && !(p.id in G.votes)) {
     let v = d.target;
     if (G.phase === 'retrial' && !(G.tieIds || []).includes(v)) return;   // retrial: only the two candidates, no skip
-    if (v !== 'skip') { const t = G.players.find(x => x.id === d.target && x.alive && x !== p); if (!t) return; if (G.phase === 'day' && G.candidates && G.candidates.length && !G.candidates.includes(v)) return; }
+    if (v !== 'skip') { const t = G.players.find(x => x.id === d.target && x.alive && x !== p); if (!t || v===G.chefMarkedId) return; if (G.phase === 'day' && G.candidates && G.candidates.length && !G.candidates.includes(v)) return; }
     G.votes[p.id] = v;
     if(v!=='skip'){const vf=G.matchFacts[v];if(vf&&!vf.votersAgainstIds.includes(p.id))vf.votersAgainstIds.push(p.id);}
     if (!waitingVoters().length) { if (G.phase === 'retrial') resolveRetrial(); else resolveVote(); } else push();
@@ -1971,7 +1971,7 @@ function start() {
   for (let i = roles.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [roles[i], roles[j]] = [roles[j], roles[i]]; }
   if (G.testMode && G.testRole) { const tj = roles.indexOf(G.testRole); if (tj > 0) [roles[0], roles[tj]] = [roles[tj], roles[0]]; }   // test mode: host gets the chosen role if it is in this lineup
   G.players.forEach((p, i) => { p.role = roles[i]; p.alive = true; p.displayName = p.name; p.canShift = p.role === 'shapeshifter'; p.judgeUsed = p.rebelUsed = p.oracleUsed = false; p.vampProgress = null; p.vampHidden = false; p.vampOriginalRole = null; p.vampRevealRound = 0; p.hitmanTown = false; p.injured = false; });
-  G.chefSide = {}; G.poisoned = {}; G.chefExposures = []; G.chefPoisonedRound = null; G.chefSwitchedRound = null; G.gamePool = 0; G.vampInfections = []; G.vampCarrierId = null; G.hitmanBids = {Civilians:{},Mafia:{}}; G.hitmanEmployer = null; G.hitmanPayouts = {}; G.vampLordId = null;
+  G.chefMarkedId = null; G.chefSide = {}; G.poisoned = {}; G.chefExposures = []; G.chefPoisonedRound = null; G.chefSwitchedRound = null; G.gamePool = 0; G.vampInfections = []; G.vampCarrierId = null; G.hitmanBids = {Civilians:{},Mafia:{}}; G.hitmanEmployer = null; G.hitmanPayouts = {}; G.vampLordId = null;
   G.ssId = G.judgeId = G.rebelId = G.tieIds = null; G.silenced = {};
   G.round = 0; G.winner = null; G.shifterReveal = null; G.botMind = {}; G.matchId = 'm_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,7); G.matchFacts = {}; G.players.forEach(p=>G.matchFacts[p.id]={role:p.role,kills:0,doctorSaves:0,selfSaves:0,guardSaves:0,detectiveFinds:0,protectedTargets:[],attacked:false,mafiaDeaths:0,nominations:0,votersAgainstIds:[],shifterSwap:false,shifterExposed:false,judgeMafiaElim:false,rebelSurvived:false,grannyKill:false,doctorOtherSave:false,noblesse:false,protectedUnique:0,votedInnocentElimination:false}); G.voteHistory = []; G.ghostPredictions = {}; G.nominations = {}; G.candidates = []; G.timeline = []; G.recap = null; G.ghostVotes = {}; G.markedId = null; G.whisper = null; G.log = ['The game begins.'].concat(ruleLog()); G.chat = []; G.ghost = []; G.maf = []; G.factHist = []; G.factAt = null;
   if (G.players.some(p => p.role === 'hitman')) { G.phase = 'auction'; G.deadline = Date.now() + 10000; G.log.push('🎯 Town and Mafia have 10 seconds to bid for the Hitman.'); push(); } else startNight();
@@ -2160,6 +2160,7 @@ function tally(only) {   // weighted: Mayor's vote for a player counts 2; silenc
 
 function resolveVote() {
   G.deadline = null;
+  const markedChef=G.players.find(p=>p.id===G.chefMarkedId&&p.alive); if(markedChef){markedChef.alive=false;G.log.push('🍽️ '+publicName(markedChef)+' was identified as the Chef and removed at the vote.');G.chefMarkedId=null;}
   const s = tally();
   G.voteHistory = G.voteHistory || [];
   tl(voteSnap('Final vote'));
@@ -2274,7 +2275,7 @@ const prompted = p => (G.phase === 'shapeshift' && p.id === G.ssId) || (G.phase 
 const hid = p => ['shapeshift', 'judge', 'rebel'].includes(G.phase) && !prompted(p);   // everyone else just sees 'counting votes'
 function view(p) {
   return {
-    hitmanBids: p.role==='hitman' ? (G.hitmanBids||{}) : {}, chefSide:G.chefSide&&G.chefSide[p.id]||null, chefPoisonedRound:G.chefPoisonedRound||null, chefSwitchedRound:G.chefSwitchedRound||null, deadPlayers:p.role==='scapegoat'?G.players.filter(x=>!x.alive).map(x=>({id:x.id,name:publicName(x),role:x.role})):[],
+    hitmanBids: p.role==='hitman' ? (G.hitmanBids||{}) : {}, chefMarkedId:G.chefMarkedId||null, chefSide:G.chefSide&&G.chefSide[p.id]||null, chefPoisonedRound:G.chefPoisonedRound||null, chefSwitchedRound:G.chefSwitchedRound||null, deadPlayers:p.role==='scapegoat'?G.players.filter(x=>!x.alive).map(x=>({id:x.id,name:publicName(x),role:x.role})):[],
     gen: G.hostGen || 0, hostChanges: G.hostChanges || 0, targetedRound: G.attackSignal&&G.attackSignal.targetId===p.id?G.attackSignal.round:null, succ: G.opts.handover === false ? [] : succession().map(x => x.id), specN: (G.spectators || []).filter(x => x.conn || x.bot).length, ghostVote: (!p.alive && p.role) ? ((G.ghostVotes || {})[p.id] || null) : null, ghostTally: (!p.alive && p.role) ? ghostTally() : {}, recap: G.phase === 'over' ? (G.recap || null) : null, test: !!G.testMode, testRole: G.testRole || '', testOpts: { speed: G.botSpeed || 'normal', paused: !!G.botsPaused, god: !!(G.testMode && G.godView && p === G.players[0]), auto: !!G.autoHost }, whisper: (G.whisper && G.whisper.to === p.id && p.alive) ? G.whisper.text : '',
     executionReveal: G.execReveal ? {...G.execReveal, revealRole: G.opts.revealDead !== false || G.execReveal.outcome === 'granny'} : null, phase: hid(p) ? 'day' : G.phase, code, round: G.round, host: p.id === myId, opts: {...G.opts}, left: !G.deadline ? null : hid(p) ? 0 : Math.max(0, G.deadline - Date.now()), counting: hid(p), tie: G.phase === 'retrial' ? G.tieIds : G.phase === 'judge' && p.id === G.judgeId ? G.tieIds : null, silenced: isSilenced(p.id), players: G.players.map(x => ({ id: x.id, name: publicName(x), alive: x.alive, marked: !!(G.markedId && G.markedId === x.id && x.alive), dc: !!x.dcAt, vt: (G.opts.voteDots !== false && (G.phase === 'day' || G.phase === 'retrial') && x.alive && !isSilenced(x.id)) ? (x.id in G.votes) : null, role: (G.phase==='over'||(!x.alive&&(G.opts.revealDead!==false||(!p.alive&&p.role)))||(G.testMode&&G.godView&&p===G.players[0])) ? x.role : (isM(p.role)&&isM(x.role)) ? 'mafia' : null, frame: FRAME_SET.some(f=>f.id===x.frame)?x.frame:'bronze', pfp:safePfp(x.pfp) })),
     you: { id: p.id, role: p.vampHidden?(p.vampOriginalRole||'civilian'):p.role, alive: p.alive, hitmanTown:!!p.hitmanTown }, log: G.log.slice(-5), logBase: Math.max(0, G.log.length - 5), chat: G.chat, chatN: G.chatN || 0, maf: ((G.phase === 'night' && p.alive && isM(p.role)) || (!p.alive && p.role && G.phase !== 'lobby' && G.opts.ghostMafia !== false)) ? (G.maf || []) : [], mafN: ((G.phase === 'night' && p.alive && isM(p.role)) || (!p.alive && p.role && G.phase !== 'lobby' && G.opts.ghostMafia !== false)) ? (G.mafN || 0) : 0, ghost: (p.alive || G.opts.ghostChat === false) ? [] : (G.ghost || []), ghostN: (p.alive || G.opts.ghostChat === false) ? 0 : (G.ghostN || 0), info: G.info[p.id] || (p.role==='hitman'&&p.hitmanTown?(G.info[(G.players.find(x=>x.alive&&x.role==='detective')||{}).id]||''):''), winner: G.winner, matchId:G.matchId||null, matchFacts:G.phase==='over'?(G.matchFacts&&G.matchFacts[p.id]?{...G.matchFacts[p.id],role:p.role}:null):null, shapeshifterReveal:G.phase==='over'&&G.winner==='Mafia'&&G.shifterReveal?{...G.shifterReveal}:null, candidates: (G.candidates || []).map(id => ({id, name:publicName(G.players.find(x => x.id === id) || {name:'Unknown'})})), voteHistory: G.phase === 'over' ? (G.voteHistory || []) : [], ghostPrediction: !p.alive ? (G.ghostPredictions || {})[p.id] || null : null, predictionCorrect: G.phase === 'over' && !p.alive && (G.ghostPredictions || {})[p.id] ? (G.ghostPredictions || {})[p.id] === G.winner : null,
@@ -2922,7 +2923,7 @@ let oraSel = [];
 function oraPick(id) { oraSel = oraSel.includes(id) ? oraSel.filter(x => x !== id) : oraSel.length < 2 ? [...oraSel, id] : [oraSel[1], id]; render(); }
 function oraGo() { if (oraSel.length === 2) { send({t:'oracle', a: oraSel[0], b: oraSel[1]}); oraSel = []; } }
 function btns(v, t) {
-  const ok = p => (t==='scapegoat' ? !p.alive && p.role && p.role!=='civilian' : p.alive) && (t === 'vote' ? p.id !== v.you.id && (!v.tie || v.tie.includes(p.id)) && (v.tie || !v.candidates || !v.candidates.length || v.candidates.some(c=>c.id===p.id)) : t === 'nominate' ? p.id !== v.you.id : t === 'shapeshift' ? (p.id !== v.you.id && p.role === 'mafia') : t === 'chefPoison' ? (p.id !== v.you.id) : t === 'vampire' ? (p.id !== v.you.id && !['vampire','vampirelord'].includes(p.role)) : (v.you.role === 'doctor' && v.opts.doctorSelf !== false) || (p.id !== v.you.id && !(isM(v.you.role) && p.role === 'mafia')));
+  const ok = p => (t==='scapegoat' ? !p.alive && p.role && p.role!=='civilian' : p.alive) && (t === 'vote' ? p.id !== v.you.id && p.id!==v.chefMarkedId && (!v.tie || v.tie.includes(p.id)) && (v.tie || !v.candidates || !v.candidates.length || v.candidates.some(c=>c.id===p.id)) : t === 'nominate' ? p.id !== v.you.id && p.id!==v.chefMarkedId : t === 'shapeshift' ? (p.id !== v.you.id && p.role === 'mafia') : t === 'chefPoison' ? (p.id !== v.you.id) : t === 'vampire' ? (p.id !== v.you.id && !['vampire','vampirelord'].includes(p.role)) : (v.you.role === 'doctor' && v.opts.doctorSelf !== false) || (p.id !== v.you.id && !(isM(v.you.role) && p.role === 'mafia')));
   return '<div class="grid">' + v.players.filter(ok).map((p, i) => `<button style="animation-delay:${i * 60}ms" data-t="${t}" data-id="${esc(p.id)}" onclick="send({t:this.dataset.t,target:this.dataset.id})">${av(p.name,p.frame,p.pfp,p.id)}${esc(p.name)}</button>`).join('') + (t==='vote'&&!v.tie?`<button class="skip" onclick="send({t:'vote',target:'skip'})">⏭️ Skip vote</button>`:'') + '</div>';
 }
 
