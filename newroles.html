@@ -952,7 +952,7 @@ const ROLE_INSTRUCTIONS = {
   scapegoat: 'You are the Scapegoat. At night, you may sacrifice yourself to bring back one eliminated special-role player, provided that role can legally return. If the resurrection succeeds, you transform into the Vampire Lord and begin a new faction.',
   hitman: 'You are the Hitman. At the beginning of the match, Town and Mafia bid for your service. After the auction, you decide which side to work for. Your employer determines the information and duties you receive.'
 };
-const ROLE_ACCENTS={civilian:'#54D477',mafia:'#E05252',shapeshifter:'#E34B86',doctor:'#42CDE0',detective:'#64748B',granny:'#F4A38C',guard:'#3B82F6',judge:'#A9744F',mayor:'#8B5CF6',rebel:'#FF7A1A',oracle:'#B6E03A',jester:'#FFD93D',chef:'#D6A85F',scapegoat:'#7137A8',hitman:'#8294A8'};
+const ROLE_ACCENTS={civilian:'#54D477',mafia:'#E05252',shapeshifter:'#E34B86',doctor:'#42CDE0',detective:'#64748B',granny:'#F4A38C',guard:'#3B82F6',judge:'#A9744F',mayor:'#8B5CF6',rebel:'#FF7A1A',oracle:'#B6E03A',jester:'#FFD93D',chef:'#D6A85F',scapegoat:'#7137A8',hitman:'#8294A8',vampirelord:'#8F243F',vampire:'#B73B63'};
 function roleCardSvg(role,back=false){
  const c=back?'#F5F1E8':ROLE_ACCENTS[role],id='rolecard-'+(back?'back':'front')+'-'+role;
  const emblems={
@@ -1896,7 +1896,7 @@ function act(p, d) {
   if (d.t === 'chefAlign' && G.phase === 'night' && p.alive && p.role === 'chef' && G.round === 1 && !(p.id in G.chefSide)) { if(!['Civilians','Mafia'].includes(d.side))return; G.chefSide[p.id]=d.side; if(G.matchFacts&&G.matchFacts[p.id])G.matchFacts[p.id].chefSide=d.side; G.acts[p.id]=null; if(nightDone())resolveNight();else push(); return; }
   if (d.t === 'chefSwitch' && G.phase === 'discussion' && p.alive && p.role==='chef' && ['Civilians','Mafia'].includes(d.side) && G.chefSide[p.id]!==d.side) { G.chefSide[p.id]=d.side; G.chefSwitchedRound=G.round; if(G.matchFacts&&G.matchFacts[p.id])G.matchFacts[p.id].chefSide=d.side; G.log.push('🍽️ The Chef changed allegiance and cannot poison today.'); push(); return; }
   if (d.t === 'chefPoison' && G.phase === 'discussion' && p.alive && p.role === 'chef' && G.chefSide[p.id] && G.chefPoisonedRound!==G.round) { const t=G.players.find(x=>x.id===d.target&&x.alive&&x.id!==p.id); if(d.target!=='skip'&&!t)return; if(t&&G.poisoned[t.id])return; if(t)G.poisoned[t.id]={chefId:p.id,sickRound:G.round+2,deathRound:G.round+3}; G.chefPoisonedRound=G.round; G.log.push(t?'🍽️ A meal has been poisoned.':'🍽️ The Chef served a harmless meal.'); push(); return; }
-  if (d.t === 'scapegoat' && G.phase === 'night' && needsAct(p) && p.role === 'scapegoat' && !(p.id in G.acts)) { const t=G.players.find(x=>x.id===d.target&&!x.alive&&!x.gone&&x.role&& x.role!=='civilian'); if(!t||G.players.some(x=>x.alive&&x.role===t.role))return; G.acts[p.id]=t.id; if(nightDone())resolveNight();else push(); return; }
+  if (d.t === 'scapegoat' && G.phase === 'night' && needsAct(p) && p.role === 'scapegoat' && !(p.id in G.acts)) { if(d.target==='skip'){G.acts[p.id]=null;if(nightDone())resolveNight();else push();return;} const t=G.players.find(x=>x.id===d.target&&!x.alive&&!x.gone&&x.role&& x.role!=='civilian'); if(!t||G.players.some(x=>x.alive&&x.role===t.role))return; G.acts[p.id]=t.id; if(nightDone())resolveNight();else push(); return; }
   if (d.t === 'vampire' && G.phase === 'night' && needsAct(p) && p.role === 'vampirelord' && !(p.id in G.acts)) { const t=G.players.find(x=>x.id===d.target&&x.alive&&!isVamp(x.role)&&x.id!==p.id); if(!t)return; G.acts[p.id]=t.id; if(nightDone())resolveNight();else push(); return; }
   if (d.t === 'hitmanBid' && G.phase === 'auction' && p.alive && p.role!=='hitman') { const side=isM(p.role)?'Mafia':'Civilians'; G.hitmanBids[side][p.id]=Math.max(0,Math.min(100000,Math.floor(+d.amount||0))); push(); return; }
   if (d.t === 'hitmanHire' && G.phase === 'auction' && p.alive && p.role==='hitman' && ['Mafia','Civilians'].includes(d.side)) { G.hitmanEmployer=d.side; resolveHitmanAuction(); return; }
@@ -2408,7 +2408,7 @@ function rcLeave() { clearTimeout(rcTimer); clearTimeout(claimTimer); clearSessi
 function reconnect() { noResume = false; rcTries = 0; rcStart = Date.now(); rcRetry(); }
 
 /* --- RENDER UI --- */
-const winText = w => ({ Civilians:'The Civilians win!', Mafia:'The Mafia win!', Jester:'The Jester wins!' }[w] || (w + ' wins!'));
+const winText = w => ({ Civilians:'The Civilians win!', Mafia:'The Mafia win!', Jester:'The Jester wins!', Vampires:'The Vampires win!' }[w] || (w + ' wins!'));
 const INVITE_URL = 'https://k486924.github.io/Mafia/';
 let hapticsEnabled=true;try{hapticsEnabled=localStorage.getItem('mafia-haptics')!=='off';}catch(e){}
 function toggleHaptics(){hapticsEnabled=!hapticsEnabled;try{localStorage.setItem('mafia-haptics',hapticsEnabled?'on':'off');}catch(e){}const b=$('hapticsToggle');if(b)b.textContent='📳 Haptics: '+(hapticsEnabled?'On':'Off');}
