@@ -208,3 +208,66 @@ For example, if the first player voted out is Mafia, the Double becomes Mafia-al
 ### Balance notes
 
 The Double has no active power and gains no copied ability. Its strength comes entirely from which faction is eliminated first, making its eventual allegiance uncertain until the first daytime vote-out.
+
+---
+
+## 5. Pickpocket
+
+**Faction:** Town  
+**Role type:** Ability theft / role-block  
+**Ability uses:** Nightly, subject to a successful steal  
+**Status:** Concept only — not implemented
+
+### Core concept
+
+The Pickpocket steals another player's night action and carries it out in their place. The victim's action fails, while the Pickpocket unknowingly performs the stolen ability. The Pickpocket discovers the victim's role only after the night action has resolved.
+
+This combines a thief-style ability with a role-block: one player's action is denied and redirected rather than simply cancelled.
+
+### Night ability — Pickpocket
+
+Each night, the Pickpocket selects one living player other than itself.
+
+If the selected player has an active, stealable night ability and submits a valid action:
+
+1. The victim's submitted action is intercepted and does not resolve under the victim's control.
+2. The Pickpocket performs that stolen action instead, using the victim's already-submitted target and choices.
+3. The Pickpocket is told the stolen player's role name only after the night's actions have resolved.
+4. The victim receives a private notification that their ability was interfered with or stolen, but is not told who stole it.
+5. The victim's role, faction, and win condition remain unchanged.
+
+The Pickpocket does not choose the stolen ability's target independently. Reusing the victim's submitted choice avoids revealing the stolen role before the action is performed and keeps the action flow compatible with a hidden-role night phase.
+
+### What can be stolen
+
+- Only active night abilities that produce a resolvable action can be stolen.
+- Passive traits, faction membership, information already received, and daytime abilities cannot be copied.
+- The Pickpocket does not gain the victim's role or permanent access to their ability.
+- The stolen action resolves once; it does not also resolve for the original owner.
+
+### Failure conditions and limits
+
+- **Victim has no active night action:** Nothing is stolen. The Pickpocket receives no copied action.
+- **Victim submits no action or an invalid action:** There is no valid action to steal.
+- **Victim is blocked or eliminated before the theft resolves:** The steal fails according to the normal night-action order.
+- **Victim's action is already unavailable that night:** The Pickpocket cannot manufacture or reuse an action.
+- **Pickpocket is blocked or eliminated before acting:** The theft does not resolve.
+- The Pickpocket cannot target itself.
+- The Pickpocket does not steal a second action from the same target in the same night.
+
+### Information and presentation
+
+- The victim should receive a clear private notice after resolution, such as: **"Your action was stolen. It had no effect."**
+- The Pickpocket should see the stolen role name only after the action is complete, not while selecting a target or before the stolen action resolves.
+- Do not reveal the Pickpocket to the victim or publicly announce the theft.
+- Do not expose the victim's role to the Pickpocket before the night resolution.
+
+### Important design constraint
+
+The Pickpocket can only use an ability when the victim's submitted action contains enough information to execute it. If an ability requires a separate choice that the victim did not submit, it is not compatible with this theft system and should not be stolen. The implementation must also define action priority carefully so the stolen action cannot resolve twice or bypass normal protections and blocks.
+
+### Balance notes and open decisions
+
+The Pickpocket can disrupt one player's night action while potentially gaining a useful action, but its result is unpredictable because it does not know the target's role in advance. It should use the existing resolution rules for the stolen ability rather than gaining stronger versions of those abilities.
+
+**Still to decide:** Should the Pickpocket be able to steal from Mafia teammates, and should it receive the exact role name after resolution even when the victim had no stealable action?
