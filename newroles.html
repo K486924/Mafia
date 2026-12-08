@@ -2149,7 +2149,9 @@ function tally(only) {   // weighted: Mayor's vote for a player counts 2; silenc
     if (!vp || !vp.alive || isSilenced(voter)) return;
     if (target !== 'skip' && !G.players.some(p => p.id === target && p.alive)) return;
     if (only && !only.includes(target)) return;
-    cnt[target] = (cnt[target] || 0) + (vp.role === 'mayor' && target !== 'skip' ? 2 : 1);
+    const weight = vp.role === 'mayor' && target !== 'skip' ? 2 : 1;
+    const noMafiaAlive = !G.players.some(x=>x.alive&&isM(x.role));
+    cnt[target] = (cnt[target] || 0) + (noMafiaAlive && !isVamp(vp.role) ? 2 : weight);
   });
   return Object.entries(cnt).sort((a, b) => b[1] - a[1]);
 }
@@ -2281,7 +2283,7 @@ function view(p) {
   };
 }
 
-function resolveHitmanAuction(){ if(G.phase!=='auction')return; const top=s=>Object.entries((G.hitmanBids||{})[s]||{}).sort((a,b)=>b[1]-a[1])[0]||null; const town=top('Civilians'), mafia=top('Mafia'); let side=G.hitmanEmployer||(town&&mafia?(town[1]>=mafia[1]?'Civilians':'Mafia'):mafia?'Mafia':'Civilians'); const bid=side==='Mafia'?mafia:town, hit=G.players.find(p=>p.role==='hitman'); if(bid){G.hitmanPayouts[bid[0]]=(G.hitmanPayouts[bid[0]]||0)-bid[1];G.gamePool=(G.gamePool||0)+(bid[1]-Math.floor(bid[1]/2));if(hit)G.hitmanPayouts[hit.id]=(G.hitmanPayouts[hit.id]||0)+Math.floor(bid[1]/2);} Object.entries(G.hitmanPayouts||{}).forEach(([id,delta])=>{if(G.matchFacts&&G.matchFacts[id])G.matchFacts[id].coinDelta=delta;}); if(hit&&side==='Mafia')hit.role='mafia'; if(hit&&side==='Civilians')hit.hitmanTown=true; G.hitmanEmployer=side;G.log.push('🎯 The Hitman accepted the '+side+' contract.');G.phase='lobby';startNight(); }
+function resolveHitmanAuction(){ if(G.phase!=='auction')return; const top=s=>Object.entries((G.hitmanBids||{})[s]||{}).sort((a,b)=>b[1]-a[1])[0]||null; const town=top('Civilians'), mafia=top('Mafia'); let side=G.hitmanEmployer||(town&&mafia?(town[1]>=mafia[1]?'Civilians':'Mafia'):mafia?'Mafia':'Civilians'); const bid=!town?mafia:!mafia?town:(town[1]>=mafia[1]?town:mafia), hit=G.players.find(p=>p.role==='hitman'); if(bid){G.hitmanPayouts[bid[0]]=(G.hitmanPayouts[bid[0]]||0)-bid[1];G.gamePool=(G.gamePool||0)+(bid[1]-Math.floor(bid[1]/2));if(hit)G.hitmanPayouts[hit.id]=(G.hitmanPayouts[hit.id]||0)+Math.floor(bid[1]/2);} Object.entries(G.hitmanPayouts||{}).forEach(([id,delta])=>{if(G.matchFacts&&G.matchFacts[id])G.matchFacts[id].coinDelta=delta;}); if(hit&&side==='Mafia'){hit.role='mafia';if(G.matchFacts&&G.matchFacts[hit.id]){G.matchFacts[hit.id].originalRole='hitman';G.matchFacts[hit.id].role='mafia';}} if(hit&&side==='Civilians')hit.hitmanTown=true; G.hitmanEmployer=side;G.log.push('🎯 The Hitman accepted the '+side+' contract.');G.phase='lobby';startNight(); }
 function push(immediateSnap=false) {
   G.players.forEach(p => { if (p.bot) return; const v = view(p); if (p.conn) { try { p.conn.send({t:'v',v}); } catch(e) {} } else if (p === G.players[0]) { V = v; render(); } });
   (G.spectators || []).forEach(sp => { if (sp.conn) { try { sp.conn.send({t:'v', v: viewSpec(sp)}); } catch(e) {} } });
