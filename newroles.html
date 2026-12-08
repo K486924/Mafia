@@ -1414,7 +1414,9 @@ function botMaySpeak(b, chance) {
 const BOT_STYLES = ['aggressive','analytical','follower','independent','defensive','quiet','manipulative'];
 function botMind(b) {
   G.botMind = G.botMind || {};
-  return G.botMind[b.id] || (G.botMind[b.id] = {scores:{}, lastStance:{}, trust:{}, claims:{}, seen:0});
+  const m = G.botMind[b.id] || (G.botMind[b.id] = {scores:{}, lastStance:{}, trust:{}, claims:{}, seen:0});
+  m.anger = m.anger || {};
+  return m;
 }
 function botScore(b, id) {
   const m = botMind(b), p = G.players.find(x => x.id === id);
@@ -1464,6 +1466,8 @@ function botObserveChat(speaker, message) {
       m.claims[stanceKey] = {stance, text:raw.slice(0,120), at:Date.now()};
       if (accuses) {
         m.scores[t.id] = Math.max(-25, Math.min(60, (m.scores[t.id] || 0) + (b.botStyle === 'analytical' ? 5 : 3)));
+        // Repeated public accusations make the person being targeted visibly angrier.
+        if (t.id === b.id) m.anger[speaker.id] = Math.min(6, (m.anger[speaker.id] || 0) + 1);
         // Mafia bots remember who publicly puts pressure on their teammates.
         if (isM(b.role) && isM(t.role)) m.scores[speaker.id] = Math.min(60, (m.scores[speaker.id] || 0) + 4);
       }
@@ -1482,6 +1486,12 @@ function botReplyLine(b, event) {
   const who = speaker ? publicName(speaker) : 'them';
   const name = target ? publicName(target) : '';
   const pick = a => a[Math.floor(Math.random()*a.length)];
+  const anger = botMind(b).anger[event.speakerId] || 0;
+  if (event.stance === 'accuse' && event.targetIds.includes(b.id)) {
+    if (anger >= 4) return pick(['Are you seriously still accusing me? Get some actual evidence.','You keep throwing my name around like that proves something. It DOESN’T.','Enough. Make a real case or stop targeting me.','You have said this three times. Are you trying to cover for yourself?']);
+    if (anger >= 2) return pick(['Again with me? You got anything besides my name?','You keep coming at me. Explain what I actually did.','Stop repeating the same accusation and bring proof.','You are getting real comfortable blaming me for nothing.']);
+    if (anger >= 1) return pick(['Why are you pointing at me? Explain that.','Hold on, why am I suddenly your target?','That accusation is weak. Say what you actually saw.']);
+  }
   if (event.stance === 'accuse' && name) {
     if (b.botStyle === 'follower') return pick(['Yeah, '+name+' is sus.','I was getting weird vibes from '+name+' too.','I can see why '+who+' said that.']);
     if (b.botStyle === 'independent' || b.botStyle === 'defensive') return pick(['Wait, why '+name+' though?','Not voting '+name+' just because.','Could be, but what did '+name+' actually do?']);
@@ -1591,9 +1601,12 @@ function runBots() {
   // message, with a short maximum chain so bots feel social without flooding chat.
   const event = (G.botTalkEvents || []).find(e => !e.used && e.depth < 2 && Date.now() - e.at < 45000);
   if (event && ['discussion','defense','day','nomination','retrial'].includes(G.phase)) {
-    const pool = G.players.filter(x => x.bot && x.alive && x.id !== event.speakerId && !x.gone && Date.now() - (x.botChatAt || 0) > 30000);
+    const pool = G.players.filter(x => (x.bot || (G.autoHost && x === G.players[0])) && x.alive && x.id !== event.speakerId && !x.gone && Date.now() - (x.botChatAt || 0) > 12000);
     if (pool.length) {
-      const responder = pool.sort((a,b) => (botScore(b,event.speakerId)-botScore(a,event.speakerId)))[0];
+      const responder = pool.sort((a,b) =>
+        (Number(event.targetIds.includes(b.id))-Number(event.targetIds.includes(a.id))) ||
+        (botScore(b,event.speakerId)-botScore(a,event.speakerId)
+      ))[0];
       if (botMaySpeak(responder, 1)) {
         event.used = true;
         G.botReplyDepth = event.depth + 1;
