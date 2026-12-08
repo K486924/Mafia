@@ -662,6 +662,8 @@ ROLES.oracle = ['Oracle', 'Once per game at night: learn whether two players are
 ROLES.chef = ['Chef', 'Choose a faction to support. Each day, decide whether to poison one player’s meal.', '🍽️'];
 ROLES.scapegoat = ['Scapegoat', 'At night, sacrifice yourself to revive an eliminated special-role player. If they return, you become the Vampire Lord.', '🐐'];
 ROLES.hitman = ['Hitman', 'Town and Mafia bid for your service at match start. Choose which side to work for.', '🎯'];
+ROLES.vampirelord = ['Vampire Lord', 'Lead the Vampire faction. Convert one target by selecting them on two consecutive nights. Your death destroys the Vampire faction.', '🩸'];
+ROLES.vampire = ['Vampire', 'A member of the independent Vampire faction. The first Vampire spreads the infection every two days.', '🦇'];
 const ACTIVE_ROLES = ['mafia', 'shapeshifter', 'doctor', 'guard', 'detective', 'oracle', 'scapegoat', 'vampirelord', 'hitman'];
 const isVamp = r => r === 'vampirelord' || r === 'vampire';
 const OPTIONAL_ROLES = ['doctor', 'detective', 'granny', 'jester', 'shapeshifter', 'guard', 'judge', 'mayor', 'rebel', 'oracle', 'chef', 'scapegoat', 'hitman'];
@@ -926,7 +928,7 @@ let Q = [], qBusy = false, qGen = 0, seenLog = -1, lastKey = '', roleShown = fal
 let roleCardTimer = null, roleCardSeq = 0, roleCardPending = false;
 
 /* ROLE THEME: local only, derived from this player's own v.you.role; never sent over the network */
-const ROLE_THEME = { civilian:'civilian', judge:'judge', mayor:'mayor', guard:'guard', rebel:'rebel', oracle:'oracle', granny:'granny', jester:'jester', doctor:'doctor', detective:'detective', mafia:'mafia', shapeshifter:'shapeshifter', chef:'chef', scapegoat:'scapegoat', hitman:'hitman' };
+const ROLE_THEME = { vampirelord:'vampirelord', vampire:'vampire', civilian:'civilian', judge:'judge', mayor:'mayor', guard:'guard', rebel:'rebel', oracle:'oracle', granny:'granny', jester:'jester', doctor:'doctor', detective:'detective', mafia:'mafia', shapeshifter:'shapeshifter', chef:'chef', scapegoat:'scapegoat', hitman:'hitman' };
 const roleTheme = r => ROLE_THEME[r] || 'default';
 function activateRoleTheme(role) { document.body.dataset.role = roleTheme(role); }
 function resetRoleTheme() { document.body.dataset.role = 'default'; }
@@ -2248,7 +2250,7 @@ function win() {
   const a = G.players.filter(p => p.alive), m = a.filter(p => isM(p.role)).length, v = a.filter(p=>isVamp(p.role)).length;
   if(G.vampLordId && !G.players.some(p=>p.alive&&p.id===G.vampLordId)){G.players.filter(p=>p.alive&&p.role==='vampire').forEach(p=>p.alive=false);}
   const aliveNow=G.players.filter(p=>p.alive), vampNow=aliveNow.filter(p=>isVamp(p.role)).length, mafiaNow=aliveNow.filter(p=>isM(p.role)).length;
-  const w = (vampNow && vampNow === aliveNow.length) ? 'Vampires' : (mafiaNow===0 && vampNow===0 ? 'Civilians' : (mafiaNow >= aliveNow.length-mafiaNow-vampNow ? 'Mafia' : null));
+  const w = (vampNow && vampNow === aliveNow.length) ? 'Vampires' : (mafiaNow===0 && vampNow===0 ? 'Civilians' : (mafiaNow >= aliveNow.length-mafiaNow ? 'Mafia' : null));
   if (w) { G.phase = 'over'; G.winner = w; G.deadline = null; finalizeMatchFacts(w); push(); return true; }
   return false;
 }
