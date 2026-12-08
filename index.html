@@ -2966,7 +2966,7 @@ function render() {
     }
   }
   if(v.phase==='over'&&v.test&&!v.spectator){const hp=activeProfile();if(hp&&hp.hunches&&hp.hunches[v.matchId]){delete hp.hunches[v.matchId];saveProfiles();}}
-  if(v.phase==='over'&&!v.spectator){if(v.test)applyOfflineMatchAchievements(v);else applyCompletedMatch(v);if(v.shapeshifterReveal&&revealShownFor!==v.matchId){revealShownFor=v.matchId;showShapeshifterReveal(v.shapeshifterReveal);}}
+  if(v.phase==='over'&&!v.spectator){if(v.test&&v.code==='LOCAL')applyOfflineMatchAchievements(v);else if(!v.test)applyCompletedMatch(v);if(v.shapeshifterReveal&&revealShownFor!==v.matchId){revealShownFor=v.matchId;showShapeshifterReveal(v.shapeshifterReveal);}}
 
   /* story (typed text) */
   if (v.phase === 'lobby') { if (seenLog >= 0 || lastKey || roleShown) { resetStory(); $('story').innerHTML = ''; } }
