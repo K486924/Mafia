@@ -2104,7 +2104,7 @@ function resolveNight() {
 }
 
 function startDiscussion() {
-  const injured=G.players.find(p=>p.alive&&p.injured); if(injured){injured.alive=false;G.log.push('🎯 '+publicName(injured)+' died from the injuries sustained protecting their target.');}
+  const injured=G.players.find(p=>p.alive&&p.injured); if(injured){injured.alive=false;G.log.push('🎯 '+publicName(injured)+' died from the injuries sustained protecting their target.');if(win())return;}
   G.phase = 'discussion'; G.deadline = Date.now() + DISCUSS_MS;
   G.nominations = {}; G.votes = {}; G.candidates = [];
   G.log.push('☀️ Morning discussion begins. Share suspicions and question each other.');
