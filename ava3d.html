@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#111111">
+<title>AVA3D — Mafia PFP Studio</title>
+<style>
+:root{color-scheme:dark;--bg:#101010;--panel:#191919;--line:#39332d;--text:#eae5da;--muted:#a6a198;--gold:#b49a68;--red:#762b32}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px system-ui,-apple-system,Segoe UI,sans-serif;min-height:100vh}
+header{height:62px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 18px}
+.brand{font:22px Georgia,serif;letter-spacing:4px;color:var(--gold)}.tag{font:italic 13px Georgia,serif;color:var(--muted)}
+main{max-width:1000px;margin:auto;padding:18px;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(280px,.75fr);gap:18px}
+.stage-wrap{min-width:0}.stage{position:relative;width:100%;aspect-ratio:1;background:radial-gradient(ellipse at 50% 40%,#33302d,#171717 65%,#101010);border:1px solid var(--line);border-radius:14px;overflow:hidden;touch-action:none}
+canvas{display:block;width:100%;height:100%}.hint{position:absolute;bottom:12px;left:0;right:0;text-align:center;color:#aaa49a;font-size:11px;pointer-events:none;letter-spacing:.5px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;align-self:start}
+h2{font:normal 19px Georgia,serif;margin:0 0 4px} .sub{color:var(--muted);font-size:12px;margin:0 0 16px}
+.group{padding:12px 0;border-top:1px solid #302d29}.group:first-of-type{border-top:0;padding-top:0}
+.label{display:flex;justify-content:space-between;align-items:center;margin-bottom:9px;color:#d5d0c6;font-size:12px;letter-spacing:.5px;text-transform:uppercase}
+.swatches{display:flex;flex-wrap:wrap;gap:8px}.swatch{width:30px;height:30px;border-radius:50%;border:2px solid #5a554d;cursor:pointer;padding:0}.swatch.active{outline:2px solid var(--gold);outline-offset:2px}
+select{width:100%;background:#111;border:1px solid var(--line);border-radius:7px;color:var(--text);padding:10px;font:inherit}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}button{border:1px solid var(--line);background:#222;color:var(--text);padding:12px 10px;border-radius:8px;font:600 12px system-ui;letter-spacing:.7px;cursor:pointer}button.primary{background:var(--red);border-color:#8a3640}button:active{transform:scale(.98)}
+.note{font-size:11px;line-height:1.5;color:var(--muted);margin:12px 0 0}
+@media(max-width:700px){main{grid-template-columns:1fr;padding:12px;gap:12px}.stage{max-height: min(88vw,480px)}.panel{padding:14px}header{height:54px}}
+</style>
+</head>
+<body>
+<header><div class="brand">AVA3D</div><div class="tag">Mafia · Profile Picture Studio</div></header>
+<main>
+<section class="stage-wrap">
+ <div class="stage" id="stage"><div class="hint">DRAG TO ROTATE · PINCH TO ZOOM</div></div>
+ <p class="note">Your avatar is built in real time. Frame the face, choose a look, then export a square PNG for your Mafia profile.</p>
+</section>
+<section class="panel">
+ <h2>Build your avatar</h2><p class="sub">A little character, made yours.</p>
+ <div class="group"><div class="label">Skin</div><div class="swatches" id="skin"></div></div>
+ <div class="group"><div class="label">Hair</div><div class="swatches" id="hair"></div></div>
+ <div class="group"><div class="label">Eyes</div><div class="swatches" id="eyes"></div></div>
+ <div class="group"><div class="label">Clothing</div><div class="swatches" id="clothes"></div></div>
+ <div class="group"><div class="label">Style</div><select id="style"><option value="swept">Swept hair</option><option value="short">Short hair</option><option value="curly">Curly hair</option><option value="hood">Hood</option><option value="bald">No hair</option></select></div>
+ <div class="group"><div class="label">Accessory</div><select id="accessory"><option value="none">None</option><option value="glasses">Round glasses</option><option value="monocle">Monocle</option><option value="earring">Earring</option></select></div>
+ <div class="group"><div class="label">Backdrop</div><div class="swatches" id="backdrop"></div></div>
+ <div class="actions"><button id="random">RANDOMIZE</button><button id="reset">RESET</button><button class="primary" id="save" style="grid-column:1/-1">EXPORT PFP · PNG</button></div>
+ <p class="note">Export is 512 × 512. No account or upload required; the image is generated on this device.</p>
+</section>
+</main>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+import { OrbitControls } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js';
+const stage=document.getElementById('stage');
+const scene=new THREE.Scene(); scene.background=new THREE.Color('#211f1d');
+const camera=new THREE.PerspectiveCamera(32,1,.1,100);camera.position.set(0,0.15,7.4);
+const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,preserveDrawingBuffer:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;stage.prepend(renderer.domElement);
+const controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.enablePan=false;controls.minDistance=5.4;controls.maxDistance=8.5;controls.target.set(0,.1,0);
+scene.add(new THREE.HemisphereLight(0xe9e0d0,0x29212a,2));
+const key=new THREE.DirectionalLight(0xffe2bd,3.1);key.position.set(-3,5,5);key.castShadow=true;scene.add(key);
+const fill=new THREE.DirectionalLight(0x8ba6d8,1.5);fill.position.set(4,1,3);scene.add(fill);
+const rim=new THREE.PointLight(0xb58b62,18,12);rim.position.set(0,2,-3);scene.add(rim);
+const root=new THREE.Group();scene.add(root);
+const mat=(color,roughness=.72,metalness=0)=>new THREE.MeshStandardMaterial({color,roughness,metalness});
+const sphere=new THREE.SphereGeometry(1,40,32);
+const capsule=(r,len)=>new THREE.CapsuleGeometry(r,len,8,16);
+function mesh(g,m,x,y,z,sx=1,sy=1,sz=1){const o=new THREE.Mesh(g,m);o.position.set(x,y,z);o.scale.set(sx,sy,sz);o.castShadow=true;o.receiveShadow=true;root.add(o);return o}
+let chosen={skin:'#b97955',hair:'#211b1b',eyes:'#47352c',clothes:'#303b4a',backdrop:'#211f1d',style:'swept',accessory:'none'};
+const palettes={skin:['#f2c9a5','#dca77e','#b97955','#89583f','#633f35','#e8bba7'],hair:['#171515','#38251d','#79513b','#c4a06b','#a8a8a8','#542b30'],eyes:['#29201d','#47352c','#477b70','#547ca5','#7b6545'],clothes:['#252525','#303b4a','#5b3035','#3e5147','#806344','#d0c7b8'],backdrop:['#211f1d','#27313b','#3a2528','#26372f','#343044','#4a3c2c']};
+const headMat=mat(chosen.skin),hairMat=mat(chosen.hair),eyeMat=mat(chosen.eyes,.3),clothMat=mat(chosen.clothes),dark=mat('#171514'),white=mat('#e9e1d5'),gold=mat('#b49a68',.3,.7);
+let parts=[];
+function clear(){for(const o of [...root.children]){root.remove(o);o.geometry?.dispose();if(o.material&&! [headMat,hairMat,eyeMat,clothMat].includes(o.material))o.material.dispose();}parts=[]}
+function build(){
+ clear();headMat.color.set(chosen.skin);hairMat.color.set(chosen.hair);eyeMat.color.set(chosen.eyes);clothMat.color.set(chosen.clothes);scene.background=new THREE.Color(chosen.backdrop);
+ // shoulders and neck
+ mesh(new THREE.SphereGeometry(1,40,24),clothMat,0,-1.05,0,1.02,.62,.48);
+ mesh(capsule(.24,.42),headMat,0,-.58,0);
+ // bust/head
+ mesh(sphere,headMat,0,.25,0,.78,1.02,.68);
+ // ears
+ mesh(sphere,headMat,-.77,.2,0,.16,.24,.15);mesh(sphere,headMat,.77,.2,0,.16,.24,.15);
+ // hair cap and style
+ if(chosen.style!=='bald'){
+   mesh(new THREE.SphereGeometry(1,40,28,0,Math.PI*2,0,Math.PI*.53),hairMat,0,.57,-.02,.81,.85,.72);
+   if(chosen.style==='swept'){mesh(sphere,hairMat,-.28,.94,.35,.55,.2,.38);mesh(sphere,hairMat,.12,.91,.39,.47,.16,.32);}
+   if(chosen.style==='short'){mesh(sphere,hairMat,0,.78,.03,.8,.38,.69);}
+   if(chosen.style==='curly'){for(let i=0;i<11;i++){let a=(i/11)*Math.PI*2;mesh(sphere,hairMat,Math.cos(a)*.57,.83+Math.sin(a)*.13,Math.sin(a)*.48,.23,.25,.23)}}
+   if(chosen.style==='hood'){mesh(new THREE.SphereGeometry(1,40,28,0,Math.PI*2,0,Math.PI*.78),clothMat,0,.45,-.12,.98,1.1,.83);}
+ }
+ // face features
+ for(const x of [-.29,.29]){
+  mesh(sphere,white,x,.28,.585,.14,.095,.055);
+  mesh(sphere,eyeMat,x,.28,.636,.065,.073,.035);
+  mesh(sphere,dark,x,.28,.662,.025,.035,.018);
+  mesh(new THREE.SphereGeometry(.12,20,16),hairMat,x,.45,.58,.9,.28,.3);
+ }
+ // nose and mouth
+ mesh(new THREE.SphereGeometry(.11,20,16),headMat,0,.04,.66,.72,1.2,.65);
+ const mouthMat=mat('#633b36');mesh(new THREE.BoxGeometry(.22,.025,.025),mouthMat,0,-.19,.625);
+ // collar
+ mesh(new THREE.ConeGeometry(.22,.34,4),white,-.18,-.83,.42,.7,1,.4).rotation.z=.35;
+ mesh(new THREE.ConeGeometry(.22,.34,4),white,.18,-.83,.42,.7,1,.4).rotation.z=-.35;
+ // optional accessories
+ if(chosen.accessory==='glasses'||chosen.accessory==='monocle'){
+  const ringMat=mat('#242321',.25,.7);
+  const ring=(x)=>{const r=new THREE.Mesh(new THREE.TorusGeometry(.18,.025,8,36),ringMat);r.position.set(x,.28,.69);root.add(r);parts.push(r)};
+  ring(chosen.accessory==='monocle'?-.29:-.29);if(chosen.accessory==='glasses')ring(.29);
+  if(chosen.accessory==='glasses')mesh(new THREE.BoxGeometry(.22,.025,.025),ringMat,0,.29,.69);
+ }
+ if(chosen.accessory==='earring'){const e=new THREE.Mesh(new THREE.TorusGeometry(.075,.018,8,24),gold);e.position.set(.8,.03,.05);root.add(e);parts.push(e)}
+ // small jacket buttons
+ for(let y=-1.05;y> -1.42;y-=.17)mesh(sphere,gold,0,y,.47,.035,.035,.025);
+}
+function swatches(id,key){const el=document.getElementById(id);el.innerHTML='';palettes[key].forEach(c=>{const b=document.createElement('button');b.className='swatch'+(chosen[key]===c?' active':'');b.style.background=c;b.setAttribute('aria-label',c);b.onclick=()=>{chosen[key]=c;swatches(id,key);build()};el.append(b)})}
+['skin','hair','eyes','clothes','backdrop'].forEach(k=>swatches(k,k));
+document.getElementById('style').onchange=e=>{chosen.style=e.target.value;build()};
+document.getElementById('accessory').onchange=e=>{chosen.accessory=e.target.value;build()};
+function randomize(){for(const k of Object.keys(palettes))chosen[k]=palettes[k][Math.floor(Math.random()*palettes[k].length)];chosen.style=['swept','short','curly','hood','bald'][Math.floor(Math.random()*5)];chosen.accessory=['none','glasses','monocle','earring'][Math.floor(Math.random()*4)];sync()}
+function sync(){['skin','hair','eyes','clothes','backdrop'].forEach(k=>swatches(k,k));document.getElementById('style').value=chosen.style;document.getElementById('accessory').value=chosen.accessory;build()}
+document.getElementById('random').onclick=randomize;
+document.getElementById('reset').onclick=()=>{chosen={skin:'#b97955',hair:'#211b1b',eyes:'#47352c',clothes:'#303b4a',backdrop:'#211f1d',style:'swept',accessory:'none'};sync()};
+document.getElementById('save').onclick=()=>{
+ const old=renderer.getSize(new THREE.Vector2());const oldRatio=renderer.getPixelRatio();renderer.setPixelRatio(1);renderer.setSize(512,512,false);camera.aspect=1;camera.updateProjectionMatrix();renderer.render(scene,camera);
+ const a=document.createElement('a');a.download='ava3d-pfp.png';a.href=renderer.domElement.toDataURL('image/png');a.click();
+ const w=stage.clientWidth;renderer.setPixelRatio(oldRatio);renderer.setSize(w,w,false);camera.aspect=1;camera.updateProjectionMatrix();
+};
+function resize(){const w=stage.clientWidth;renderer.setSize(w,w,false);camera.aspect=1;camera.updateProjectionMatrix()}
+new ResizeObserver(resize).observe(stage);resize();build();
+function animate(){requestAnimationFrame(animate);controls.update();renderer.render(scene,camera)}animate();
+</script>
+</body>
+</html>
