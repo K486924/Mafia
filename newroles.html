@@ -1899,7 +1899,7 @@ function act(p, d) {
   if (d.t === 'scapegoat' && G.phase === 'night' && needsAct(p) && p.role === 'scapegoat' && !(p.id in G.acts)) { if(d.target==='skip'){G.acts[p.id]=null;if(nightDone())resolveNight();else push();return;} const t=G.players.find(x=>x.id===d.target&&!x.alive&&!x.gone&&x.role&& x.role!=='civilian'); if(!t||G.players.some(x=>x.alive&&x.role===t.role))return; G.acts[p.id]=t.id; if(nightDone())resolveNight();else push(); return; }
   if (d.t === 'vampire' && G.phase === 'night' && needsAct(p) && p.role === 'vampirelord' && !(p.id in G.acts)) { const t=G.players.find(x=>x.id===d.target&&x.alive&&!isVamp(x.role)&&x.id!==p.id); if(!t)return; G.acts[p.id]=t.id; if(nightDone())resolveNight();else push(); return; }
   if (d.t === 'hitmanBid' && G.phase === 'auction' && p.alive && p.role!=='hitman') { const side=isM(p.role)?'Mafia':'Civilians'; G.hitmanBids[side][p.id]=Math.max(0,Math.min(100000,Math.floor(+d.amount||0))); push(); return; }
-  if (d.t === 'hitmanHire' && G.phase === 'auction' && p.alive && p.role==='hitman' && ['Mafia','Civilians'].includes(d.side)) { G.hitmanEmployer=d.side; resolveHitmanAuction(); return; }
+  if (d.t === 'hitmanHire' && G.phase === 'auction' && p.alive && p.role==='hitman' && ['Mafia','Civilians'].includes(d.side)) { G.hitmanEmployer=d.side; push(); return; }
   if (d.t === 'oracle' && G.phase === 'night' && needsAct(p) && p.role === 'oracle' && !(p.id in G.acts)) {
     const a = G.players.find(x => x.id === d.a && x.alive), b = G.players.find(x => x.id === d.b && x.alive);
     if (!a || !b || a === b) return;
