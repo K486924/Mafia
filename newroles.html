@@ -29,6 +29,9 @@
   body[data-role="rebel"] { --role-accent:#FF7A1A; --role-soft:rgba(255,122,26,.13); }
   body[data-role="oracle"] { --role-accent:#B6E03A; --role-soft:rgba(182,224,58,.13); }
   body[data-role="jester"] { --role-accent:#FFD93D; --role-soft:rgba(255,217,61,.13); }
+  body[data-role="chef"] { --role-accent:#D6A85F; --role-soft:rgba(214,168,95,.14); }
+  body[data-role="scapegoat"] { --role-accent:#7137A8; --role-soft:rgba(113,55,168,.16); }
+  body[data-role="hitman"] { --role-accent:#8294A8; --role-soft:rgba(130,148,168,.15); }
   body[data-role="mafia"]        { --role-accent:#E05252; --role-soft:rgba(224,82,82,.12); }
   body[data-role="shapeshifter"] { --role-accent:#E34B86; --role-soft:rgba(227,75,134,.12); }
   body[data-role="doctor"]       { --role-accent:#42CDE0; --role-soft:rgba(66,205,224,.12); }
@@ -656,9 +659,12 @@ ROLES.judge = ['Judge', 'Once per game: when exactly two players tie for executi
 ROLES.mayor = ['Mayor', 'Your vote counts double. Your identity stays secret.', '🏛️'];
 ROLES.rebel = ['Rebel', 'Once per game: refuse your own execution. You lose your next day vote.', '✊'];
 ROLES.oracle = ['Oracle', 'Once per game at night: learn whether two players are in the same faction.', '🔮'];
+ROLES.chef = ['Chef', 'Choose a faction to support. Each day, decide whether to poison one player’s meal.', '🍽️'];
+ROLES.scapegoat = ['Scapegoat', 'At night, sacrifice yourself to revive an eliminated special-role player. If they return, you become the Vampire Lord.', '🐐'];
+ROLES.hitman = ['Hitman', 'Town and Mafia bid for your service at match start. Choose which side to work for.', '🎯'];
 const ACTIVE_ROLES = ['mafia', 'shapeshifter', 'doctor', 'guard', 'detective', 'oracle'];
-const OPTIONAL_ROLES = ['doctor', 'detective', 'granny', 'jester', 'shapeshifter', 'guard', 'judge', 'mayor', 'rebel', 'oracle'];
-const DEFAULT_OPTS = { doctor: true, detective: true, granny: true, jester: false, shapeshifter: false, guard: false, judge: false, mayor: false, rebel: false, oracle: false, time: 90, ghostMafia: true, ghostGrudge: true, ghostChat: true, ghostPredict: true, revealDead: true, voteDots: true, narrator: true, spectators: true, specChat: true, handover: true, doctorSelf: true, noNight1: false, skipNom: false };
+const OPTIONAL_ROLES = ['doctor', 'detective', 'granny', 'jester', 'shapeshifter', 'guard', 'judge', 'mayor', 'rebel', 'oracle', 'chef', 'scapegoat', 'hitman'];
+const DEFAULT_OPTS = { doctor: true, detective: true, granny: true, jester: false, shapeshifter: false, guard: false, judge: false, mayor: false, rebel: false, oracle: false, chef: false, scapegoat: false, hitman: false, time: 90, ghostMafia: true, ghostGrudge: true, ghostChat: true, ghostPredict: true, revealDead: true, voteDots: true, narrator: true, spectators: true, specChat: true, handover: true, doctorSelf: true, noNight1: false, skipNom: false };
 /* GAME RULES: house-rule toggles the host sets in the lobby. Frozen once the match starts. [key, icon, name, description] */
 const RULES = [
   ['👻 Ghosts and the dead', [
@@ -919,7 +925,7 @@ let Q = [], qBusy = false, qGen = 0, seenLog = -1, lastKey = '', roleShown = fal
 let roleCardTimer = null, roleCardSeq = 0, roleCardPending = false;
 
 /* ROLE THEME: local only, derived from this player's own v.you.role; never sent over the network */
-const ROLE_THEME = { civilian:'civilian', judge:'judge', mayor:'mayor', guard:'guard', rebel:'rebel', oracle:'oracle', granny:'granny', jester:'jester', doctor:'doctor', detective:'detective', mafia:'mafia', shapeshifter:'shapeshifter' };
+const ROLE_THEME = { civilian:'civilian', judge:'judge', mayor:'mayor', guard:'guard', rebel:'rebel', oracle:'oracle', granny:'granny', jester:'jester', doctor:'doctor', detective:'detective', mafia:'mafia', shapeshifter:'shapeshifter', chef:'chef', scapegoat:'scapegoat', hitman:'hitman' };
 const roleTheme = r => ROLE_THEME[r] || 'default';
 function activateRoleTheme(role) { document.body.dataset.role = roleTheme(role); }
 function resetRoleTheme() { document.body.dataset.role = 'default'; }
@@ -938,9 +944,12 @@ const ROLE_INSTRUCTIONS = {
   judge: 'Once per game, if exactly two players are tied for the most votes at execution, you may call a retrial. Save this power for a tie where another vote could change the outcome.',
   mayor: 'Your vote counts twice during the final daytime vote. Your identity is secret, so you do not need to announce that you are the Mayor.',
   rebel: 'Once per game, if you are about to be executed, you may refuse your own execution. In exchange, you lose your vote on the next day. Use this only when surviving is worth the trade.',
-  oracle: 'Once per game at night, choose two different living players. You will learn whether they belong to the same faction or different factions. This does not reveal their exact roles — compare the result with what you already know.'
+  oracle: 'Once per game at night, choose two different living players. You will learn whether they belong to the same faction or different factions. This does not reveal their exact roles — compare the result with what you already know.',
+  chef: 'You are the Chef. Choose whether to support Town or Mafia, and remember that changing your allegiance costs you that night’s poisoning opportunity. Each day, choose whether to poison one player’s meal. Poison takes time to become fatal, and the Doctor may be able to cure it.',
+  scapegoat: 'You are the Scapegoat. At night, you may sacrifice yourself to bring back one eliminated special-role player, provided that role can legally return. If the resurrection succeeds, you transform into the Vampire Lord and begin a new faction.',
+  hitman: 'You are the Hitman. At the beginning of the match, Town and Mafia bid for your service. After the auction, you decide which side to work for. Your employer determines the information and duties you receive.'
 };
-const ROLE_ACCENTS={civilian:'#54D477',mafia:'#E05252',shapeshifter:'#E34B86',doctor:'#42CDE0',detective:'#64748B',granny:'#F4A38C',guard:'#3B82F6',judge:'#A9744F',mayor:'#8B5CF6',rebel:'#FF7A1A',oracle:'#B6E03A',jester:'#FFD93D'};
+const ROLE_ACCENTS={civilian:'#54D477',mafia:'#E05252',shapeshifter:'#E34B86',doctor:'#42CDE0',detective:'#64748B',granny:'#F4A38C',guard:'#3B82F6',judge:'#A9744F',mayor:'#8B5CF6',rebel:'#FF7A1A',oracle:'#B6E03A',jester:'#FFD93D',chef:'#D6A85F',scapegoat:'#7137A8',hitman:'#8294A8'};
 function roleCardSvg(role,back=false){
  const c=back?'#F5F1E8':ROLE_ACCENTS[role],id='rolecard-'+(back?'back':'front')+'-'+role;
  const emblems={
@@ -952,6 +961,9 @@ function roleCardSvg(role,back=false){
  mayor:'<path d="M-40 24L-34 -20L-13 1L0 -34L14 1L35 -20L41 24Z M-40 32H40"/><circle cy="-34" r="4"/>',
  rebel:'<path d="M0 43Q-35 24 -20 -4Q-13 -18 -5 -31Q-5 -12 7 -7Q8 -27 20 -43Q18 -11 34 7Q48 34 0 43Z"/>',
  oracle:'<path d="M-44 0Q0 -36 44 0Q0 36 -44 0Z M-32 0Q0 -25 32 0Q0 25 -32 0Z"/><circle r="13"/><circle r="5" fill="'+c+'"/>',
+ chef:'<path d="M-31 7Q-42 0 -37 -15Q-32 -29 -17 -25Q-15 -47 2 -47Q21 -47 22 -25Q39 -28 41 -12Q44 2 31 8V22H-31Z M-31 31H31"/>',
+ scapegoat:'<path d="M-8 32Q-35 19 -30 -9Q-27 -29 -12 -27Q-2 -26 0 -13Q3 -31 17 -30Q34 -27 31 -5Q28 22 8 33Z M-23 -15Q-43 -32 -38 -48Q-21 -42 -15 -26M23 -17Q43 -34 38 -49Q21 -42 15 -27M-13 2L-5 7M13 2L5 7M-8 20Q0 15 8 20"/>',
+ hitman:'<circle r="39"/><circle r="25"/><circle r="10"/><path d="M0 -52V-36M0 36V52M-52 0H-36M36 0H52M-29 -29L-19 -19M29 -29L19 -19M-29 29L-19 19M29 29L19 19"/>',
  jester:'<path d="M0 -44L9 -10L44 0L9 10L0 44L-9 10L-44 0L-9 -10Z"/><circle r="8"/>',
  detective:'<path d="M-44 0Q0 -36 44 0Q0 36 -44 0Z M-32 0Q0 -25 32 0Q0 25 -32 0Z"/><circle r="13"/><circle r="5" fill="'+c+'"/>',
  doctor:'<path d="M-9 -42H9V-9H42V9H9V42H-9V9H-42V-9H-9Z"/><circle r="12"/>',
