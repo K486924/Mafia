@@ -271,3 +271,50 @@ The Pickpocket can only use an ability when the victim's submitted action contai
 The Pickpocket can disrupt one player's night action while potentially gaining a useful action, but its result is unpredictable because it does not know the target's role in advance. It should use the existing resolution rules for the stolen ability rather than gaining stronger versions of those abilities.
 
 **Still to decide:** Should the Pickpocket be able to steal from Mafia teammates, and should it receive the exact role name after resolution even when the victim had no stealable action?
+
+---
+
+## 6. Bomb Maker
+
+**Faction:** Independent (provisional; faction and win condition need confirmation)  
+**Role type:** Vote-triggered revenge / elimination cost  
+**Ability uses:** One-time, triggered on lynching  
+**Status:** Concept only — not implemented
+
+### Core concept
+
+The Bomb Maker turns its own daytime elimination into a final threat. If the Town votes it out, it can take one of its voters down with it. The Town must decide whether eliminating the Bomb Maker is worth the risk of losing another player.
+
+### Trigger — Lynched by the vote
+
+When the Bomb Maker is eliminated by the daytime vote:
+
+1. Before the elimination sequence completes, the Bomb Maker is given a private choice of one living player who voted for it.
+2. The Bomb Maker selects one eligible voter.
+3. The selected voter is eliminated alongside the Bomb Maker.
+4. The selected player's faction is then publicly revealed as either **Mafia** or **Not Mafia**.
+5. The Bomb Maker's own role is revealed through the normal elimination sequence.
+
+The Bomb Maker can choose only from players whose votes actually counted toward its elimination.
+
+### Restrictions and edge cases
+
+- The revenge effect triggers only when the Bomb Maker is eliminated by a completed daytime vote.
+- It does not trigger if the Bomb Maker is killed at night or eliminated by another non-vote effect.
+- The Bomb Maker cannot select a player who did not vote for it.
+- If no eligible living voter remains when the effect resolves, no additional player is eliminated.
+- The selected voter is eliminated once; the effect cannot chain to another player.
+- The faction check must use the game's actual faction data, not the player's displayed role name.
+
+### Information and presentation
+
+- The Bomb Maker privately sees the eligible voters and chooses one after the lynch result is determined.
+- The chosen player's death is presented as part of the same vote-out event, not as a separate new vote.
+- After the second elimination, announce only whether the selected player was **Mafia** or **Not Mafia**. Do not reveal their exact role through this effect.
+- The selected player's normal death and role-reveal rules must be reconciled with this special faction announcement so the game does not accidentally reveal more information than intended.
+
+### Balance notes and open decisions
+
+The Bomb Maker creates a real cost for voting it out, but its revenge is limited to one voter and cannot chain. The Mafia-status reveal gives the Town some information in exchange for the additional death.
+
+**Still to decide:** Is the Bomb Maker an Independent role with its own win condition, or does it belong to Town? Also decide whether the selected player's normal role reveal is suppressed so that the special **Mafia / Not Mafia** result is the only extra information provided.
