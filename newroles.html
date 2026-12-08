@@ -1594,6 +1594,7 @@ function botNewRoleAction(b) {
 }
 function runBots() {
   if (G.botsPaused || G.phase === 'lobby' || G.phase === 'over') return;
+  runGhostBots();
   const P = {slow: 0.08, normal: 0.3, fast: 0.9}[G.botSpeed || 'normal'];   // chance per 0.5s that an idle bot acts
   const pick = a => a[Math.floor(Math.random() * a.length)];
   const heat = id => Object.values(G.nominations || {}).filter(t => t === id).length;
@@ -1705,6 +1706,69 @@ function runBots() {
   }
 }
 
+function runGhostBots() {
+  if (!G || G.phase === 'lobby' || G.phase === 'over') return;
+  const ghosts = G.players.filter(p => p.bot && !p.alive && !p.gone && p.role && !isM(p.role));
+  if (!ghosts.length) return;
+  const brain = G.ghostBrain || (G.ghostBrain = {scores:{}, seen:[]});
+  brain.scores = brain.scores || {};
+  brain.seen = brain.seen || [];
+  const remember = line => {
+    const key = String(line || '');
+    if (!key || brain.seen.includes(key)) return false;
+    brain.seen.push(key); if (brain.seen.length > 160) brain.seen.shift();
+    return true;
+  };
+  // Ghosts can identify living Mafia by the names speaking in the private Mafia channel.
+  const mafiaIds = new Set(G.players.filter(p => p.alive && isM(p.role)).map(p => p.id));
+  (G.maf || []).forEach(line => {
+    const who = String(line).split(':')[0].trim();
+    const p = G.players.find(x => x.alive && publicName(x) === who);
+    if (p) mafiaIds.add(p.id);
+  });
+  const scoreTalk = line => {
+    const raw = String(line || ''), clean = raw.toLowerCase();
+    const accuses = /\\b(sus|sussy|suspicious|mafia|lying|liar|vote|voting|accuse|shady|sketchy|not trust|doesnt add up|doesn't add up|not buying)\\b/.test(clean);
+    const defends = /\\b(trust|innocent|safe|defend|not mafia|isnt mafia|isn't mafia|not sus|leave .+ alone)\\b/.test(clean);
+    if (!accuses && !defends) return;
+    G.players.filter(p => p.alive && !mafiaIds.has(p.id)).forEach(p => {
+      const n = publicName(p).toLowerCase().replace(/[^a-z0-9 ]+/g,' ').trim();
+      if (!n || !(' ' + clean.replace(/[^a-z0-9 ]+/g,' ').replace(/\\s+/g,' ').trim() + ' ').includes(' ' + n + ' ')) return;
+      brain.scores[p.id] = Math.max(-12, Math.min(30, (brain.scores[p.id] || 0) + (accuses ? 4 : -2)));
+    });
+  };
+  (G.chat || []).forEach(line => { if (remember('P:'+line)) scoreTalk(line); });
+  (G.ghost || []).forEach(line => { if (remember('G:'+line)) scoreTalk(line); });
+  // Private Mafia chat is hard evidence, not a suspicion: never grudge a living speaker.
+  const eligible = G.players.filter(p => p.alive && !mafiaIds.has(p.id));
+  if (!eligible.length) return;
+  const ranked = eligible.map(p => ({p, score:brain.scores[p.id] || 0})).sort((a,b) => b.score-a.score);
+  const leader = ranked[0].p;
+  const phaseCanGrudge = ['discussion','nomination','defense','day','retrial'].includes(G.phase);
+  if (phaseCanGrudge && G.opts.ghostGrudge !== false) {
+    ghosts.forEach(b => {
+      // Each ghost independently supports the strongest shared suspicion, while
+      // listening to the same public and ghost-chat evidence.
+      const current = (G.ghostVotes || {})[b.id];
+      if (current !== leader.id && (ranked[0].score > 0 || !current)) act(b, {t:'ghostVote', target:leader.id});
+    });
+  }
+  if (G.opts.ghostChat !== false && (G.ghost || []).length) {
+    const latest = G.ghost[G.ghost.length-1];
+    if (latest && !brain.lastReply && !latest.includes(publicName(ghosts[0])+':')) {
+      const mentioned = ranked.find(x => latest.toLowerCase().includes(publicName(x.p).toLowerCase()));
+      const speaker = String(latest).split(':')[0];
+      const b = ghosts.find(x => publicName(x) !== speaker && Date.now() - (x.botChatAt || 0) > 30000);
+      if (b && botMaySpeak(b, 0.35)) {
+        const line = mentioned
+          ? ['I agree, '+publicName(mentioned.p)+' keeps coming up. Let us compare what we saw.','That is worth considering. I have been watching '+publicName(mentioned.p)+' too.','Everyone should weigh in before we settle on '+publicName(mentioned.p)+'.'][Math.floor(Math.random()*3)]
+          : ['What are the rest of you seeing? We should agree on one name.','I am listening. Who looks most suspicious from what we have seen?','Let us compare notes before the next grudge is locked in.'][Math.floor(Math.random()*3)];
+        brain.lastReply = latest;
+        act(b, {t:'ghost', text:line});
+      }
+    }
+  }
+}
 /* --- GHOST GRUDGE --- */
 function ghostTally() {
   const cnt = {};
