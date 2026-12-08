@@ -318,3 +318,79 @@ The Bomb Maker can choose only from players whose votes actually counted toward 
 The Bomb Maker creates a real cost for voting it out, but its revenge is limited to one voter and cannot chain. The Mafia-status reveal gives the Town some information in exchange for the additional death.
 
 **Still to decide:** Is the Bomb Maker an Independent role with its own win condition, or does it belong to Town? Also decide whether the selected player's normal role reveal is suppressed so that the special **Mafia / Not Mafia** result is the only extra information provided.
+
+
+---
+
+## 7. Chef
+
+**Faction:** Independent (Neutral)  
+**Role type:** Delayed poison / survival  
+**Ability uses:** Four poison vials per match; may poison up to two players per night  
+**Status:** Concept only — not implemented
+
+### Core concept
+
+The Chef serves a meal to the whole town every night, but secretly poisons selected diners. The Chef also eats the meal and is immune to their own poison. Poisoned players receive a private warning and have a limited number of days to identify the threat before the poison takes effect.
+
+The Chef is not trying to win through immediate kills. Its goal is to stay alive while the town gradually becomes less certain about who is healthy, who is poisoned, and who can be trusted.
+
+### Night ability — Serve and poison
+
+Every night, the Chef serves the town its meal. This is atmospheric framing; it does not itself apply an effect to every player.
+
+- The Chef secretly selects up to two living players to poison.
+- The Chef has **four poison vials for the entire match**. Each poisoned target consumes one vial.
+- The Chef may choose to use fewer than two vials, or none, on a given night.
+- The Chef also eats the meal and is immune to its poison.
+- The Chef may poison players from any faction, including Mafia and Town.
+- The Chef cannot poison itself or spend more vials than remain.
+
+### Poison effect — Delayed sickness
+
+When a player is poisoned:
+
+1. They privately receive the message: **"You feel sick."**
+2. No other player receives a notification or visible status indicator.
+3. The poisoned player dies at the **second dawn after being poisoned**, unless cured or the Chef is eliminated first.
+4. The poison does not immediately prevent the player from speaking, voting, or using otherwise available abilities.
+5. Other players receive no public indication that anyone has been poisoned or how many poisoned players are still alive.
+
+The exact dawn counter must be consistent: a player poisoned during Night N receives the warning after that night and is due to die at the second dawn following the poisoning night. The implementation should display the warning and resolve the delayed death in a predictable order, without accidentally shortening the two-day investigation window.
+
+### Counterplay
+
+- **Doctor's save:** A successful Doctor save on a sick player cures the poison and prevents its delayed death. The cure should be explicit in the player's private feedback.
+- **Public claim:** A sick player may tell the town that they are poisoned. The claim is not automatically verified, so the town must decide whether to believe it. Mafia may see the claimant as a potential target, whether they believe the claim or suspect a bluff.
+- **Chef eliminated:** If the Chef is lynched or killed, every living poisoned player is cured at the next dawn. The Chef's death therefore ends all active poison effects.
+- **No automatic confirmation:** The game should not publicly announce that a claim is true, reveal the number of poisoned players, or identify the Chef through a status message.
+
+### Win condition
+
+The Chef wins if it is alive when **only two players remain**.
+
+This is a survival-based Independent win condition. The game must define how this check interacts with simultaneous dawn deaths and faction victory checks: resolve all deaths and cures for that dawn first, then evaluate whether exactly two living players remain and whether the Chef is one of them. The Chef should not win merely because the match reaches two players if the Chef has already been eliminated.
+
+### Timing and edge cases to settle
+
+- **Poisoned player dies before the timer:** If a poisoned player is eliminated by a vote or another kill before the poison timer expires, they die normally; their poison has no further effect.
+- **Doctor acts on the due dawn:** Define action priority so a valid Doctor save on the due night can cure the player before the poison death resolves.
+- **Chef dies during the night:** All living poisoned players must be cured at the next dawn, before delayed poison deaths are processed.
+- **Chef is voted out during the day:** The cure should take effect before the next dawn's poison resolution.
+- **Multiple poisonings:** A player should not accumulate multiple independent poison timers. Decide whether an already-sick player is an invalid target or whether a further vial is simply wasted; the safer default is that already-sick players cannot be selected.
+- **Chef's own immunity:** The Chef cannot be poisoned by its own meal, but this should not imply immunity to ordinary Mafia attacks, votes, or other roles' effects.
+- **Endgame order:** Resolve protection, cures, and scheduled poison deaths before checking the Chef's two-player win condition and other faction wins.
+
+### Balance notes
+
+The Chef has a limited supply of four vials, can poison no more than two players in a night, and must survive until the game reaches two living players. The delayed effect gives targets time to investigate, claim, or seek a Doctor's help, while the secrecy prevents the town from knowing the scale of the threat.
+
+Possible tuning options:
+
+- **If too strong:** Reduce the supply to three vials, or limit the Chef to poisoning one player per night.
+- **If too weak:** Extend the delay to three days, giving the Chef more time to remain hidden. This also gives poisoned players a longer investigation window, so it should be playtested rather than assumed to be a direct buff.
+
+### Implementation cautions
+
+The poison needs a persistent per-player status and a reliable dawn countdown. The game must not depend on chat text to determine whether someone is sick. The Doctor's cure, Chef's elimination-wide cure, ordinary death, and the delayed poison resolution need a single explicit priority order to prevent a player from being killed after already being cured.
+
