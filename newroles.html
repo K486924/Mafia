@@ -1755,7 +1755,7 @@ function runGhostBots() {
   }
   if (G.opts.ghostChat !== false && (G.ghost || []).length) {
     const latest = G.ghost[G.ghost.length-1];
-    if (latest && !brain.lastReply && !latest.includes(publicName(ghosts[0])+':')) {
+    if (latest && latest !== brain.lastReply) {
       const mentioned = ranked.find(x => latest.toLowerCase().includes(publicName(x.p).toLowerCase()));
       const speaker = String(latest).split(':')[0];
       const b = ghosts.find(x => publicName(x) !== speaker && Date.now() - (x.botChatAt || 0) > 30000);
