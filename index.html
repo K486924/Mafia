@@ -1530,7 +1530,7 @@ function runBots() {
   if (event && ['discussion','defense','day','nomination','retrial'].includes(G.phase)) {
     const pool = G.players.filter(x => (x.bot || (G.autoHost && x === G.players[0])) && x.alive && x.id !== event.speakerId && !x.gone && Date.now() - (x.botChatAt || 0) > 12000).sort((a,b) => Number(event.targetIds.includes(b.id))-Number(event.targetIds.includes(a.id)));
     if (pool.length) {
-      const responder = pool.sort((a,b) => (botScore(b,event.speakerId)-botScore(a,event.speakerId)))[0];
+      const responder = pool.sort((a,b) => (Number(event.targetIds.includes(b.id))-Number(event.targetIds.includes(a.id))) || (botScore(b,event.speakerId)-botScore(a,event.speakerId)))[0];
       if (botMaySpeak(responder, 1)) {
         event.used = true;
         G.botReplyDepth = event.depth + 1;
