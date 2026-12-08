@@ -1526,6 +1526,62 @@ function botChatLine(b, others) {
     : ['I noticed the suspicion around ' + n + '.','Can ' + n + ' explain that vote?','I am keeping ' + n + ' in mind, but I could be wrong.'];
   return choices[Math.floor(Math.random()*choices.length)];
 }
+function botNewRoleAction(b) {
+  if (!b || !b.gone === false || !b.alive || (!b.bot && !(G.autoHost && b === G.players[0]))) return false;
+  const mind = botMind(b), alive = G.players.filter(x => x.alive && x.id !== b.id);
+  const ranked = pool => pool.map(p => ({p, score:botScore(b,p.id)})).sort((a,c)=>c.score-a.score);
+  if (G.phase === 'auction') {
+    if (b.role === 'hitman') {
+      if (!G.hitmanEmployer) {
+        const mafia = G.players.filter(x=>x.alive&&isM(x.role)).length;
+        const vampires = G.players.filter(x=>x.alive&&isVamp(x.role)).length;
+        const town = G.players.filter(x=>x.alive&&!isM(x.role)&&!isVamp(x.role)).length;
+        act(b,{t:'hitmanHire',side:mafia > town + vampires ? 'Mafia' : 'Civilians'});
+      }
+    } else {
+      const side = isM(b.role) ? 'Mafia' : 'Civilians';
+      const bids = G.hitmanBids && G.hitmanBids[side] || {};
+      if (!(b.id in bids)) {
+        const opposing = G.players.filter(x=>x.alive&&(isM(x.role)!==isM(b.role))).length;
+        const own = G.players.filter(x=>x.alive&&(isM(x.role)===isM(b.role))).length;
+        act(b,{t:'hitmanBid',amount:Math.max(5,Math.min(24,own < opposing ? 18 : 9))});
+      }
+    }
+    return true;
+  }
+  if (G.phase === 'night' && b.role === 'chef' && G.round === 1 && !(G.chefSide||{})[b.id]) {
+    const pressure = alive.reduce((n,p)=>n+Math.max(0,botScore(b,p.id)),0);
+    const side = pressure >= 12 ? 'Mafia' : 'Civilians';
+    act(b,{t:'chefAlign',side}); mind.chefSide = side; return true;
+  }
+  if (G.phase === 'discussion' && b.role === 'chef' && G.chefSide && G.chefSide[b.id] && G.chefPoisonedRound !== G.round) {
+    const candidates = alive.filter(p=>!(G.poisoned||{})[p.id]);
+    const choice = ranked(candidates)[0];
+    if (choice && choice.score >= 5 && Math.random() < 0.82) act(b,{t:'chefPoison',target:choice.p.id});
+    else act(b,{t:'chefPoison',target:'skip'});
+    return true;
+  }
+  if (G.phase === 'night' && b.role === 'scapegoat' && needsAct(b) && !(b.id in G.acts)) {
+    const eligible = G.players.filter(p=>!p.alive&&!p.gone&&p.role&&p.role!=='civilian'&&!G.players.some(x=>x.alive&&x.role===p.role));
+    const priority = {doctor:10,detective:9,mafia:8,guard:7,oracle:6,shapeshifter:5,hitman:4,granny:3,mayor:3,judge:3,rebel:2,jester:1};
+    eligible.sort((a,c)=>(priority[c.role]||0)-(priority[a.role]||0));
+    const choice = eligible[0]; act(b,{t:'scapegoat',target:choice?choice.id:'skip'});
+    mind.scapegoatLastChoice = choice ? choice.id : null; return true;
+  }
+  if (G.phase === 'night' && b.role === 'vampirelord' && needsAct(b) && !(b.id in G.acts)) {
+    const previous = b.vampProgress && G.players.find(p=>p.id===b.vampProgress.id&&p.alive&&!isVamp(p.role));
+    const choice = previous || ranked(alive.filter(p=>!isVamp(p.role)))[0]?.p;
+    if (choice) act(b,{t:'vampire',target:choice.id});
+    return true;
+  }
+  if (G.phase === 'night' && b.role === 'hitman' && b.hitmanTown && needsAct(b) && !(b.id in G.acts)) {
+    const candidates = alive.filter(p=>!isM(p.role)&&!isVamp(p.role));
+    const choice = candidates.slice().sort((a,c)=>botScore(b,a.id)-botScore(b,c.id))[0];
+    if (choice) act(b,{t:'act',target:choice.id});
+    return true;
+  }
+  return false;
+}
 function runBots() {
   if (G.botsPaused || G.phase === 'lobby' || G.phase === 'over') return;
   const P = {slow: 0.08, normal: 0.3, fast: 0.9}[G.botSpeed || 'normal'];   // chance per 0.5s that an idle bot acts
@@ -1553,6 +1609,7 @@ function runBots() {
   const actors = G.players.filter(b => (b.bot || (G.autoHost && b === G.players[0])) && !b.gone);
   for (const b of actors) {
     if (!G || G.phase === 'lobby' || G.phase === 'over') return;
+    if (botNewRoleAction(b)) continue;
     // Critical role decisions must never depend on the random bot-speed roll.
     // These phases have their own deadlines and should be answered on the next
     // 500ms host tick, even when bot speed is set to Slow.
@@ -1563,7 +1620,8 @@ function runBots() {
       (G.phase === 'retrial' && b.alive && !(b.id in G.votes) && !isSilenced(b.id));
     if (!urgentDecision && Math.random() > P) continue;
     const others = G.players.filter(x => x.alive && x !== b);
-    const foes = isM(b.role) ? (others.filter(x => !isM(x.role)).length ? others.filter(x => !isM(x.role)) : others) : others;   // Mafia bots never turn on their own team
+    const teamFilter = isVamp(b.role) ? others.filter(x=>!isVamp(x.role)) : isM(b.role) ? (others.filter(x=>!isM(x.role)).length ? others.filter(x=>!isM(x.role)) : others) : others;
+    const foes = teamFilter;   // Mafia bots never turn on their own team
     const dayish = ['discussion','nomination','defense','day','retrial'].includes(G.phase);
     if (!b.alive) {   // dead bots behave like ghosts
       if (dayish && others.length) {
@@ -1611,7 +1669,7 @@ function runBots() {
     } else if (G.phase === 'day') {
       if (!(b.id in G.votes) && !isSilenced(b.id)) {
         let pool = G.candidates && G.candidates.length ? G.candidates.filter(id => id !== b.id) : others.map(x => x.id);
-        if (isM(b.role)) { const safe = pool.filter(id => { const q = G.players.find(x => x.id === id); return q && !isM(q.role); }); pool = safe; }   // Mafia bots skip rather than vote a teammate
+        if (isM(b.role) || isVamp(b.role)) { const safe = pool.filter(id => { const q = G.players.find(x => x.id === id); return q && (isVamp(b.role) ? !isVamp(q.role) : !isM(q.role)); }); pool = safe; }   // Mafia bots skip rather than vote a teammate
         const eligible = pool.map(id => G.players.find(x => x.id === id)).filter(Boolean);
         const choice = botBestTarget(b, eligible);
         const hot = eligible.slice().sort((x, y) => heat(y.id) - heat(x.id))[0];
@@ -1622,7 +1680,7 @@ function runBots() {
     } else if (G.phase === 'retrial') {
       if (!(b.id in G.votes) && !isSilenced(b.id)) {
         let pool = (G.tieIds || []).filter(id => id !== b.id);
-        if (isM(b.role)) { const safe = pool.filter(id => { const q = G.players.find(x => x.id === id); return q && !isM(q.role); }); if (safe.length) pool = safe; }
+        if (isM(b.role) || isVamp(b.role)) { const safe = pool.filter(id => { const q = G.players.find(x => x.id === id); return q && (isVamp(b.role) ? !isVamp(q.role) : !isM(q.role)); }); if (safe.length) pool = safe; }
         if (pool.length) { const eligible = pool.map(id => G.players.find(x => x.id === id)).filter(Boolean); const choice = botBestTarget(b, eligible); act(b, {t:'vote', target: choice ? choice.id : pick(pool)}); }
       }
     } else if (G.phase === 'judge' && b.id === G.judgeId) act(b, {t:'judge', call: Math.random() < 0.5});
