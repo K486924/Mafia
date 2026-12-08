@@ -1527,7 +1527,7 @@ function botChatLine(b, others) {
   return choices[Math.floor(Math.random()*choices.length)];
 }
 function botNewRoleAction(b) {
-  if (!b || !b.gone === false || !b.alive || (!b.bot && !(G.autoHost && b === G.players[0]))) return false;
+  if (!b || b.gone || !b.alive || (!b.bot && !(G.autoHost && b === G.players[0]))) return false;
   const mind = botMind(b), alive = G.players.filter(x => x.alive && x.id !== b.id);
   const ranked = pool => pool.map(p => ({p, score:botScore(b,p.id)})).sort((a,c)=>c.score-a.score);
   if (G.phase === 'auction') {
