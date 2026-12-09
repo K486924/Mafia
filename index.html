@@ -2016,7 +2016,6 @@ function act(p, d) {
   }
   if (d.t === 'opt' && G.phase === 'lobby' && p === G.players[0]) {
     if (d.k === 'time') { if (TIMES.includes(+d.val)) { G.opts.time = +d.val; push(); } return; }
-    if (d.k === 'chefMinRounds') { if ([2,3,4,5,6].includes(+d.val)) { G.opts.chefMinRounds=+d.val; push(); } return; }
     if (OPTIONAL_ROLES.includes(d.k) || RULE_KEYS.includes(d.k)) { G.opts[d.k] = !!d.val; push(); }
     return;
   }
