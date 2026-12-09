@@ -181,6 +181,7 @@
   .home-head { position:relative; }
   .home-head h1 { text-align:left; padding-left:0; margin-left:0; }
   .home-head .sub { text-align:left; padding-left:0; margin-left:0; }
+  .home-tagline { text-align:left; padding-left:0; margin-left:0; }
   .home-settings-btn { position:absolute; right:52px; top:18px; width:38px; height:38px; min-width:38px; padding:0; margin:0; border:1px solid var(--line); border-radius:50%; background:#242321; color:var(--gold); display:flex; align-items:center; justify-content:center; }
   .home-settings-btn svg { width:19px; height:19px; }
   .home-settings-panel { position:fixed; inset:0; z-index:95; display:flex; align-items:center; justify-content:center; padding:18px; background:rgba(0,0,0,.82); }
@@ -1088,7 +1089,7 @@ function home(msg) {
   app.innerHTML = `
     <div class="home-head"><div class="coin-balance home-coin-balance" aria-label="Black Coins balance"><span class="black-coin-dot"></span><span>${blackCoinAmount()}</span></div><button type="button" id="moreGamesBtn" class="more-games-btn hidden" aria-label="More games" title="More games" onclick="if(event.detail>1){event.preventDefault();event.stopPropagation();return;}event.preventDefault();event.stopPropagation();openGamesPicker()" ondblclick="event.preventDefault();event.stopPropagation();location.reload()">+</button><h1>MAFIA</h1><button type="button" class="home-settings-btn" aria-label="Settings" title="Settings" onclick="openHomeSettings()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></svg></button><button class="profile-trigger ${activeProfile()?.pfp?'has-pfp':''}" aria-label="Player profile" onclick="openProfile()">${esc((activeProfile()?.name||'P').charAt(0).toUpperCase())}${profilePic(activeProfile(),'profile-trigger-pfp')}${frameVisual(FRAME_SET.find(f=>f.id===activeProfile()?.frame)||FRAME_SET[0],'profile-frame-wrap')}</button></div>
     <div id="gamesPicker" class="games-picker hidden" onclick="if(event.target===this)closeGamesPicker()"><div class="games-picker-panel" role="dialog" aria-modal="true" aria-labelledby="gamesPickerTitle" onclick="event.stopPropagation()"><h2 class="games-picker-title" id="gamesPickerTitle">CHOOSE A GAME</h2><button onclick="window.location.href='https://k486924.github.io/Games/'">The Weight of Silence</button><button onclick="window.location.href='https://k486924.github.io/Pvp/'">Pixel Blade</button><button onclick="window.location.href='https://k486924.github.io/Tactical-/'">Tactical Ops</button><button class="gray" onclick="closeGamesPicker()">Cancel</button></div></div>
-    <p class="sub">Trust no one.</p>
+    <p class="sub home-tagline">Trust no one.</p>
     <div class="card">
       <input id="nm" placeholder="Your Name" maxlength="12" value="${esc(activeProfile()?.name||'')}">
       <button onclick="create()">Create Room</button>
