@@ -414,7 +414,7 @@ function announceGrudge() {   // called as the day ends, just before the night s
 
 
  const api={
-  tick:function(){sync();if(!G||!G.testMode)return false;return runBots();},
+  tick:function(){sync();if(!G||!Array.isArray(G.players)||!G.players.some(p=>p.bot))return false;return runBots();},
   observeChat:function(s,m){sync();return botObserveChat(s,m);},
   score:function(b,id){sync();return botScore(b,id);},
   chatLine:function(b,o){sync();return botChatLine(b,o);},
