@@ -3167,12 +3167,12 @@ BotEngine.installRuntime({
 #eraHotelCanvas{width:100%;height:100%;max-height:calc(100dvh - 160px);object-fit:contain;image-rendering:pixelated;touch-action:pan-y}
 #eraHotel .eh-controls{flex:none;padding:9px 10px calc(9px + env(safe-area-inset-bottom));background:#171411;border-top:1px solid #514638;display:flex;gap:7px;flex-wrap:wrap;justify-content:center}
 #eraHotel button{background:#28231d;color:#eae5da;border:1px solid #6b583e;padding:9px 11px;font-size:10px;letter-spacing:.5px}#eraHotel button.eh-active{background:#55432e;border-color:#c0a477}
-#eraHotel .eh-note{position:absolute;left:8px;top:8px;padding:5px 7px;background:#0b0a09d9;border:1px solid #514638;color:#c8b895;font:9px monospace;pointer-events:none}
+#eraHotel #ehActions button{background:#28231d;color:#eae5da;border:1px solid #6b583e;padding:8px 10px;font-size:10px;max-width:48%;white-space:normal}#eraHotel .eh-note{position:absolute;left:8px;top:8px;padding:5px 7px;background:#0b0a09d9;border:1px solid #514638;color:#c8b895;font:9px monospace;pointer-events:none}
 </style>
 <div id="eraHotel" aria-label="Era Corp hotel">
 <header><span class="eh-brand">ERA CORP. · LUXURY SUITES</span><span id="ehLocation" class="eh-location">GROUND FLOOR · LOBBY</span><button type="button" onclick="closeEraHotel()">CLOSE ×</button></header>
 <div id="eraHotelStage"><canvas id="eraHotelCanvas" width="480" height="270"></canvas><div class="eh-note" id="ehNote">TAP FLOOR TO WALK · BOTS MOVE AUTONOMOUSLY</div></div>
-<div class="eh-controls"><button id="ehLobby" onclick="eraHotelGo('lobby')">LOBBY</button><button id="ehHall" onclick="eraHotelGo('hall')">RESIDENTIAL WING</button><button id="ehMeeting" onclick="eraHotelGo('meeting')">ASSEMBLY ROOM</button><button id="ehSuite" onclick="eraHotelGo('suite')">YOUR SUITE</button></div>
+<div id="ehActions" class="eh-controls" style="display:none;flex-direction:column;align-items:stretch;max-height:30dvh;overflow:auto"><div id="ehActionTitle" class="eh-location">PRIVATE GAME CONSOLE</div><div id="ehActionChoices" style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center"></div></div><div class="eh-controls"><button id="ehLobby" onclick="eraHotelGo('lobby')">LOBBY</button><button id="ehHall" onclick="eraHotelGo('hall')">RESIDENTIAL WING</button><button id="ehMeeting" onclick="eraHotelGo('meeting')">ASSEMBLY ROOM</button><button id="ehSuite" onclick="eraHotelGo('suite')">YOUR SUITE</button></div>
 </div>
 <script id="era-hotel-layer-script">
 (()=> {
@@ -3220,9 +3220,36 @@ if(p.bot&&(a.room!==d.room||Math.hypot(a.tx-d.x,a.ty-d.y)>18)){a.room=d.room;a.t
 Object.keys(actors).forEach(id=>{if(!ps.some(p=>p.id===id))delete actors[id];});
 return visible;
 }
+let actionSignature='',oracleFirst=null;
+function localRole(){const me=myPlayer();return me&&me.role?me.role:'';}
+function actionTargets(){const me=myPlayer();return gamePlayers().filter(p=>p&&p.alive!==false&&p.id!==me?.id&&p.id);}
+function renderActionPanel(){
+const panel=document.getElementById('ehActions'),choices=document.getElementById('ehActionChoices'),title=document.getElementById('ehActionTitle');if(!panel||!choices)return;
+const me=myPlayer(),role=localRole(),phase=gamePhase();let mode='',targets=[],heading='PRIVATE GAME CONSOLE';
+if(scene==='suite'&&me&&me.alive!==false){
+if(phase==='night'&&role==='oracle'){mode='oracle';targets=actionTargets();heading='ORACLE · SELECT TWO GUESTS';}
+else if(phase==='night'&&role==='scapegoat'){mode='scapegoat';targets=gamePlayers().filter(p=>p&&p.alive===false&&p.role&&p.role!=='civilian'&&!p.gone);heading='RESURRECTION · SELECT A FALLEN SPECIAL ROLE';}
+else if(phase==='night'&&role==='vampirelord'){mode='vampire';targets=actionTargets();heading='NIGHT CONVERSION · SELECT A GUEST';}
+else if(phase==='night'&&['mafia','doctor','detective','guard','hitman','granny','mayor','rebel'].includes(role)){mode='act';targets=actionTargets();heading='NIGHT ACTION · SELECT A GUEST';}
+else if(phase==='discussion'&&role==='chef'){mode='chef';targets=actionTargets();heading='CHEF · CHOOSE A POISON TARGET';}
+}
+panel.style.display=mode?'flex':'none';if(!mode){actionSignature='';oracleFirst=null;return;}
+const sig=mode+'|'+heading+'|'+targets.map(p=>p.id).join(',')+'|'+(oracleFirst||'');if(sig===actionSignature)return;actionSignature=sig;title.textContent=heading;choices.innerHTML='';
+const add=(txt,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=txt;b.onclick=fn;choices.appendChild(b);};
+if(mode==='oracle'&&oracleFirst){const chosen=targets.find(p=>p.id===oracleFirst);add('FIRST: '+(chosen?.name||'Selected')+' · CANCEL',()=>{oracleFirst=null;actionSignature='';renderActionPanel();});}
+targets.forEach(p=>add(p.name||'Guest',()=>{
+if(mode==='oracle'){if(!oracleFirst){oracleFirst=p.id;actionSignature='';renderActionPanel();return;}if(oracleFirst===p.id)return;send({t:'oracle',a:oracleFirst,b:p.id});oracleFirst=null;}
+else if(mode==='scapegoat')send({t:'scapegoat',target:p.id});
+else if(mode==='vampire')send({t:'vampire',target:p.id});
+else if(mode==='chef')send({t:'chefPoison',target:p.id});
+else send({t:'act',target:p.id});
+}));
+if(mode==='oracle')add('PASS TONIGHT',()=>{send({t:'oraclePass'});oracleFirst=null;});
+if(mode==='chef')add('SKIP POISON',()=>send({t:'chefPoison',target:'skip'}));
+}
 function frame(t){
 if(!root.classList.contains('open'))return;
-const dt=Math.min(.05,(t-last)/1000||0);last=t;drawRoom();
+const dt=Math.min(.05,(t-last)/1000||0);last=t;drawRoom();renderActionPanel();
 const all=gamePlayers(),ps=syncActors();let shown=0;
 ps.forEach(p=>{
 const a=actors[p.id];
