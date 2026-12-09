@@ -3953,6 +3953,8 @@ function normalizeBotSelfReference(b, text) {
   return text.replace(re, (match, lead, name, offset, whole) => {
     const before = whole.slice(0, offset + lead.length), after = whole.slice(offset + match.length);
     if (/[,!?]\s*$/.test(before) && /^\s*[,!?]/.test(after)) return lead;
+    const selfSuspicion=after.match(/^\s*(is|was)\s+(not\s+)?(?:very\s+|really\s+)?(sus|sussy|suspicious|shady|sketchy|dodgy|fishy)\b/i);
+    if(selfSuspicion){const neg=!!selfSuspicion[2],past=selfSuspicion[1].toLowerCase()==='was';return lead+(neg?"I'm not suspicious":past?'People thought I was suspicious':'People are calling me suspicious')+after.slice(selfSuspicion[0].length);}
     const left = before.match(/(?:^|\s)(is|was|has|does|did|can|will|would|should|might|must)\s*$/i);
     if (left) {
       const verb = left[1].toLowerCase();
@@ -3969,7 +3971,7 @@ function normalizeBotSelfReference(b, text) {
       return lead + 'I ' + fix;
     }
     return lead + 'I';
-  }).replace(/\s{2,}/g, ' ').replace(/\s+([,.!?])/g, '$1');
+  }).replace(/\bI\s+(voted|accused|suspected|blamed|targeted|followed|watched|checked|investigated|saved|protected)\s+me\b/gi, 'I $1 myself').replace(/\s{2,}/g, ' ').replace(/\s+([,.!?])/g, '$1');
 }
 function finalize(b, cands) {
   const m = M(b), norm = x => x.toLowerCase().replace(/[^a-z0-9]/g, '');
