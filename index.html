@@ -1608,8 +1608,9 @@ function act(p, d) {
     G.testMode = true; return push();
   }
   if (d.t === 'testClear' && G.phase === 'lobby' && p === G.players[0]) { G.players = G.players.filter(x => !x.bot); G.testMode = false; G.godView = false; G.autoHost = false; G.testRole = null; return push(); }
-  if (d.t === 'testRole' && G.phase === 'lobby' && p === G.players[0] ) {   // choose the host's role before or after adding test bots
-    if (d.role && ROLES[d.role]) { G.testRole = d.role; if (OPTIONAL_ROLES.includes(d.role)) G.opts[d.role] = true; } else G.testRole = null;
+  if (d.t === 'testRole' && G.phase === 'lobby' && p === G.players[0] ) {   // only roles enabled by the host can be selected
+    if (d.role && OPTIONAL_ROLES.includes(d.role) && G.opts[d.role]) G.testRole = d.role;
+    else G.testRole = null;
     return push();
   }
   if (d.t === 'testKill' && G.testMode && p === G.players[0] && p.alive && ['night','discussion','nomination','defense','day','retrial'].includes(G.phase)) {   // become a ghost to try ghost features
@@ -1755,7 +1756,7 @@ function start() {
   OPTIONAL_ROLES.forEach(r => { if (r !== 'shapeshifter' && G.opts[r] && roles.length < n) roles.push(r); });
   while (roles.length < n) roles.push('civilian');
   for (let i = roles.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [roles[i], roles[j]] = [roles[j], roles[i]]; }
-  if (G.testMode && G.testRole) { const tj = roles.indexOf(G.testRole); if (tj > 0) [roles[0], roles[tj]] = [roles[tj], roles[0]]; }   // test mode: host gets the chosen role if it is in this lineup
+  if (G.testMode && G.testRole && OPTIONAL_ROLES.includes(G.testRole) && G.opts[G.testRole]) { const tj = roles.indexOf(G.testRole); if (tj > 0) [roles[0], roles[tj]] = [roles[tj], roles[0]]; }   // test mode: host gets a role only when it is enabled and present in this lineup
   G.players.forEach(p=>{const balance=Number.isFinite(+p.profileCoins)?Math.max(0,Math.floor(+p.profileCoins)):Math.max(0,Math.floor(Number(p.coinBalance)||0));p.coinBalance=balance;});
   G.players.forEach((p, i) => { p.role = roles[i]; p.alive = true; p.displayName = p.name; p.canShift = p.role === 'shapeshifter'; p.judgeUsed = p.rebelUsed = p.oracleUsed = false; p.vampProgress = null; p.vampHidden = false; p.vampOriginalRole = null; p.vampRevealRound = 0; p.hitmanTown = false; p.injured = false; });
   G.chefMarkedId = null; G.detectiveIntel = []; G.chefSide = {}; G.poisoned = {}; G.chefExposures = []; G.chefPoisonedRound = null; G.gamePool = 0; G.vampInfections = []; G.vampCarrierId = null; G.hitmanBids = {Civilians:{},Mafia:{}}; G.hitmanEmployer = null; G.hitmanPayouts = {}; G.vampLordId = null; G.scapegoatId = G.players.find(p=>p.role==='scapegoat')?.id || null;
@@ -2325,7 +2326,8 @@ function testSettingsHTML(v) {
 }
 function testCardHTML(v) {
   const n = v.players.length;
-  const roleOpts = ['<option value="">Random</option>'].concat(Object.keys(ROLES).map(k => `<option value="${k}" ${v.testRole === k ? 'selected' : ''}>${ROLES[k][2]} ${ROLES[k][0]}</option>`)).join('');
+  const selectedRoleKeys = OPTIONAL_ROLES.filter(k => !!(v.opts && v.opts[k]));
+  const roleOpts = ['<option value="">Random</option>'].concat(selectedRoleKeys.map(k => `<option value="${k}" ${v.testRole === k ? 'selected' : ''}>${ROLES[k][2]} ${ROLES[k][0]}</option>`)).join('');
   return `<div class="card"><details class="rules-advanced test-mode-advanced" ontoggle="window.testModeExpanded=this.open" ${window.testModeExpanded ? 'open' : ''}><summary>🧪 Test mode <span class="muted" style="font-size:11px;font-weight:400">Bots and testing controls</span></summary><div class="rules-advanced-body"><p class="muted" style="font-size:13px;margin:10px 0 8px">Play solo: bots join the room and play on their own. Test games do not count towards your stats.</p>
     <div class="grid"><button onclick="send({t:'testQuick',n:7})">⚡ Quick start (7)</button><button onclick="send({t:'testQuick',n:10})">⚡ Quick start (10)</button></div>
     <div class="grid" style="margin-top:8px"><button class="gray" onclick="send({t:'testBots',n:${n + 1}})">+ 1 bot</button><button class="gray" onclick="send({t:'testBots',n:7})">Fill to 7</button><button class="gray" onclick="send({t:'testBots',n:10})">Fill to 10</button><button class="gray" onclick="send({t:'testBots',n:15})">Fill to 15</button><button class="gray" onclick="send({t:'testBots',n:20})">Fill to 20</button>${v.test ? `<button class="gray" onclick="send({t:'testClear'})">Remove bots</button>` : ''}</div>
