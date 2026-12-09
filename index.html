@@ -2107,9 +2107,15 @@ function act(p, d) {
     if (G.chat.length > 30) G.chat.shift();
     return push(!!d.brainReplyId);
   }
-  if (d.t === 'chefAlign' && G.phase === 'night' && p.alive && p.role === 'chef' && G.round === 1 && !(p.id in G.chefSide)) { if(!['Civilians','Mafia'].includes(d.side))return; G.chefSide[p.id]=d.side; if(G.matchFacts&&G.matchFacts[p.id])G.matchFacts[p.id].chefSide=d.side; G.acts[p.id]=null; if(nightDone())resolveNight();else push(); return; }
-  if (d.t === 'chefSwitch' && G.phase === 'discussion' && p.alive && p.role==='chef' && ['Civilians','Mafia'].includes(d.side) && G.chefSide[p.id]!==d.side) { G.chefSide[p.id]=d.side; G.chefSwitchedRound=G.round; if(G.matchFacts&&G.matchFacts[p.id])G.matchFacts[p.id].chefSide=d.side; G.log.push('🍽️ The Chef changed allegiance and cannot poison today.'); push(); return; }
-  if (d.t === 'chefPoison' && G.phase === 'discussion' && p.alive && p.role === 'chef' && G.chefSide[p.id] && G.chefPoisonedRound!==G.round) { const t=G.players.find(x=>x.id===d.target&&x.alive&&x.id!==p.id); if(d.target!=='skip'&&!t)return; if(t&&G.poisoned[t.id])return; if(t)G.poisoned[t.id]={chefId:p.id,sickRound:G.round+2,deathRound:G.round+3}; G.chefPoisonedRound=G.round; G.log.push(t?'🍽️ A meal has been poisoned.':'🍽️ The Chef served a harmless meal.'); push(); return; }
+   if (d.t === 'chefPoison' && G.phase === 'discussion' && p.alive && p.role === 'chef' && G.chefPoisonedRound!==G.round) {
+     if(d.target==='skip'){G.chefPoisonedRound=G.round;G.log.push('🍽️ The Chef served a harmless meal.');push();return;}
+     const t=G.players.find(x=>x.id===d.target&&x.alive&&x.id!==p.id);if(!t||G.poisoned[t.id])return;
+     if(isVamp(t.role)){G.info[p.id]='Your poison had no effect. Vampires are immune.';push();return;}
+     if(t.role==='jester'||t.role==='chef'||(t.role==='hitman'&&!t.hitmanTown)){G.info[p.id]='That target is not Town- or Mafia-aligned.';push();return;}
+     const support=isM(t.role)?'Civilians':'Mafia';if(G.chefSide[p.id]&&G.chefSide[p.id]!==support){G.info[p.id]='Your allegiance is locked to '+G.chefSide[p.id]+'.';push();return;}
+     G.chefSide[p.id]=support;if(G.matchFacts&&G.matchFacts[p.id])G.matchFacts[p.id].chefSide=support;
+     G.poisoned[t.id]={chefId:p.id,sickRound:G.round+2,deathRound:G.round+3};G.chefPoisonedRound=G.round;G.log.push('🍽️ A meal has been poisoned.');push();return;
+   }
   if (d.t === 'scapegoat' && G.phase === 'night' && needsAct(p) && p.role === 'scapegoat' && !(p.id in G.acts)) { if(d.target==='skip'){G.acts[p.id]=null;if(nightDone())resolveNight();else push();return;} const t=G.players.find(x=>x.id===d.target&&!x.alive&&!x.gone&&x.role&& x.role!=='civilian'); if(!t||G.players.some(x=>x.alive&&x.role===t.role))return; G.acts[p.id]=t.id; if(nightDone())resolveNight();else push(); return; }
   if (d.t === 'vampire' && G.phase === 'night' && needsAct(p) && p.role === 'vampirelord' && !(p.id in G.acts)) { const t=G.players.find(x=>x.id===d.target&&x.alive&&!isVamp(x.role)&&x.id!==p.id); if(!t)return; G.acts[p.id]=t.id; if(nightDone())resolveNight();else push(); return; }
   if (d.t === 'hitmanBid' && G.phase === 'auction' && p.alive && p.role!=='hitman') { const side=isM(p.role)?'Mafia':'Civilians'; const amount=Number(d.amount); if(!Number.isFinite(amount))return; const bid=Math.max(0,Math.min(100000,Math.floor(amount))); const previous=Math.max(0,Math.floor(Number((G.hitmanBids[side]||{})[p.id])||0)); const available=Math.max(0,Math.floor(Number(p.coinBalance)||0))+previous; G.bidNotice=G.bidNotice||{}; if(bid>available){G.bidNotice[p.id]='Insufficient Black Coins. Available: '+available.toLocaleString('en-IN')+'.';push();return;} p.coinBalance=available-bid; if(bid>0)G.hitmanBids[side][p.id]=bid; else delete G.hitmanBids[side][p.id]; G.bidNotice[p.id]=bid?'Bid reserved: '+bid.toLocaleString('en-IN')+' Black Coins.':'Bid cleared.'; push(); return; }
@@ -3293,7 +3299,7 @@ function render() {
       if (v.opts.shapeshifter && mc < 2) lost.push('Shapeshifter (needs 7+ players)');
       if (lost.length) h += `<p class="muted" style="margin:8px 0;color:var(--gold)">⚠️ Not enough players for: ${lost.join(', ')}</p>`; }
     h += `<div class="card"><h3>⏱ Final vote time</h3>${v.host ? `<select onchange="setOpt('time', +this.value)">${TIMES.map(t => `<option value="${t}" ${t === v.opts.time ? 'selected' : ''}>${t} seconds</option>`).join('')}</select>` : `<p>${v.opts.time} seconds</p>`}</div>`;
-    if(v.opts.chef) h += `<div class="card"><h3>🍽️ Chef victory minimum</h3>${v.host?`<select onchange="setOpt('chefMinRounds',+this.value)">${[2,3,4,5,6].map(n=>`<option value="${n}" ${n===(v.opts.chefMinRounds||4)?'selected':''}>${n} rounds</option>`).join('')}</select>`:`<p>${v.opts.chefMinRounds||4} rounds</p>`}</div>`;
+
     h += rulesHTML(v);
     if (v.host) h += testCardHTML(v);
     h += chatHTML(v);
@@ -3309,7 +3315,7 @@ function render() {
     if (v.phase === 'auction') { if(v.you.role==='hitman') h += `<div class="card"><h3>🎯 Choose your contract</h3><button onclick="send({t:'hitmanHire',side:'Civilians'})">Work for Town</button><button onclick="send({t:'hitmanHire',side:'Mafia'})">Work for Mafia</button></div>`; else h += `<div class="card"><h3>🎯 Hitman auction</h3><p>Available: <b>${v.you.coinBalance.toLocaleString('en-IN')} Black Coins</b></p>${v.you.bidNotice?`<p class="muted">${esc(v.you.bidNotice)}</p>`:''}<input id="hitmanBidAmount" type="number" min="0" max="${Math.min(100000,v.you.coinBalance)}" value="0"><button onclick="send({t:'hitmanBid',amount:+document.getElementById('hitmanBidAmount').value||0})">Submit bid</button></div>`; }
     if (v.phase === 'night') {
       if (!(v.you.alive && isM(v.you.role))) h += mafHTML(v);
-      if (v.need === 'act' && v.you.role === 'chef' && v.round===1 && !v.chefSide) h += `<div class="card"><h3>🍽️ Choose your allegiance</h3><button onclick="send({t:'chefAlign',side:'Civilians'})">Support Town</button><button onclick="send({t:'chefAlign',side:'Mafia'})">Support Mafia</button></div>`;
+
       else if (v.need === 'act' && v.you.role === 'scapegoat') h += `<div class="card"><h3>🐐 Choose a dead special role to revive</h3>`+(v.deadPlayers||[]).filter(x=>x.role&&!['civilian','mafia','shapeshifter','jester'].includes(x.role)).map(x=>`<button onclick="send({t:'scapegoat',target:'${esc(x.id)}'})">Revive ${esc(x.name)} · ${ROLES[x.role][0]}</button>`).join('')+`<button class="gray" onclick="send({t:'scapegoat',target:'skip'})">Wait</button></div>`;
       else if (v.need === 'act' && v.you.role === 'vampirelord') h += `<div class="card"><h3>🩸 Choose the same target on two consecutive nights</h3>`+btns(v,'vampire')+`</div>`;
       else if (v.need === 'act' && v.you.role === 'oracle') {
@@ -3320,7 +3326,7 @@ function render() {
       else if (v.need === 'act') h += `<p style="margin-top:8px">${isM(v.you.role)?'Choose a victim':v.you.role==='doctor'?'Choose who to save':v.you.role==='guard'||(v.you.role==='hitman'&&v.you.hitmanTown)?'Choose who to protect':'Choose who to investigate'}:</p>` + btns(v, 'act');
       else h += '<p class="muted" style="margin-top:8px">Waiting for others... 😴</p>';
     }
-    if (v.phase==='discussion' && v.you.alive && v.you.role==='chef' && v.chefSide) { h += `<div class="card"><h3>🍽️ Chef's kitchen</h3><p>Current allegiance: ${esc(v.chefSide)}. Switching sides forfeits poisoning today.</p><button class="gray" onclick="send({t:'chefSwitch',side:'${v.chefSide==='Mafia'?'Civilians':'Mafia'}'})">Switch allegiance</button>`; if(v.chefPoisonedRound!==v.round&&v.chefSwitchedRound!==v.round) h += `<p>Choose one player to poison, or serve everyone safely.</p>`+btns(v,'chefPoison')+`<button class="gray" onclick="send({t:'chefPoison',target:'skip'})">No poison</button>`; h += `</div>`; }
+     if (v.phase==='discussion' && v.you.alive && v.you.role==='chef') { h += `<div class="card"><h3>🍽️ Chef's kitchen</h3><p>${v.chefSide ? 'Your allegiance is locked to '+esc(v.chefSide)+'.' : 'Your first successful poisoning decides your allegiance: poison Town to support Mafia, or poison Mafia to support Town.'} Vampires and the Vampire Lord are immune. Your allegiance cannot change.</p>`; if(v.chefPoisonedRound!==v.round) h += `<p>Choose one eligible player to poison, or serve everyone safely.</p>`+btns(v,'chefPoison')+`<button class="gray" onclick="send({t:'chefPoison',target:'skip'})">No poison</button>`; else h += `<p class="muted">Your kitchen is closed for today.</p>`; h += `</div>`; }
     if (['discussion','nomination','defense','day','retrial'].includes(v.phase)) {
       h += chatHTML(v);
       if (v.phase === 'discussion') h += `<div class="card"><h3>☀️ Open discussion</h3><p class="muted">You have time to compare stories, ask questions and make your suspicions public. Nominations begin when the timer ends.</p></div>`;
