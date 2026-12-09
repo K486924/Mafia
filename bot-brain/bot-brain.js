@@ -41,12 +41,15 @@ function B() {
   return b;
 }
 function M(b) {
-  const Bn=B();return Bn.minds[b.id]||(Bn.minds[b.id]={mood:{anger:0,conf:.5,anx:0},trust:{},sus:{},grudge:{},stance:{},reads:{},claim:null,facts:{},results:[],lines:[],defs:{},said:{},bus:0,pbAt:0,busy:false,pushes:{}});
+  const Bn=B();
+  if (W.MafiaIndividualBrains) return W.MafiaIndividualBrains.ensureMind(Bn.minds,b.id);
+  return Bn.minds[b.id]||(Bn.minds[b.id]={mood:{anger:0,conf:.5,anx:0},trust:{},sus:{},grudge:{},stance:{},reads:{},claim:null,facts:{},results:[],lines:[],defs:{},said:{},bus:0,pbAt:0,busy:false,pushes:{}});
 }
 function dirty(){const b=B();if(!b||b.rebuilding)return;b.rev=(b.rev||0)+1;b.updatedAt=Date.now();if(isHost&&typeof queueSnap==='function')queueSnap();}
 function isBusy(b){const Bn=B();return !!(Bn&&Bn.pending.some(p=>p.botId===b.id));}
 /* a bot's personality, derived from its id so it never needs storing and survives host hand-over */
 function T(b) {
+  if (W.MafiaIndividualBrains) return W.MafiaIndividualBrains.personality(b.id);
   const h = k => hash01(b.id + '|' + k);
   return { attention: .35 + h('a') * .6, sharp: .3 + h('s') * .7, grudgy: h('g'), bold: h('b'), loyal: h('l'), patience: h('p'), talk: .35 + h('t') * .65, stubborn: h('u'),
     lower: h('lo') < .55, emoji: h('em') < .45 ? .12 + h('e2') * .25 : 0, typo: h('ty') < .35 ? .035 : 0, terse: h('te') < .4, slang: h('sl') < .5 };
