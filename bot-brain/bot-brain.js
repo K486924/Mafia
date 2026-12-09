@@ -30,7 +30,11 @@ const mate = (b, id) => isM(b.role) && P(id) && isM(P(id).role);
 /* ---------- brain state ---------- */
 function B() {
   if (!G) return null;
-  if (!G.brain || G.brain.mid !== G.matchId) G.brain = {schema:2,mid:G.matchId,n:1,seq:0,rev:0,nodes:[],minds:{},q:[],pending:[],sentIds:[],claims:{},contest:{},liar:{},dead:{},foc:{},unlocks:{roles:{}},prev:null,lastT:null,lastSay:0,depth:0,lastPhase:'',hostGen:G.hostGen||0,rebuilt:false,finalized:false};
+  const fresh = !G.brain || G.brain.mid !== G.matchId;
+  if (fresh) {
+    G.brain = {schema:2,mid:G.matchId,n:1,seq:0,rev:0,nodes:[],minds:{},q:[],pending:[],sentIds:[],claims:{},contest:{},liar:{},dead:{},foc:{},unlocks:{roles:{}},prev:null,lastT:null,lastSay:0,depth:0,lastPhase:'',hostGen:G.hostGen||0,rebuilt:false,finalized:false};
+    if (W.MafiaRelationships) W.MafiaRelationships.seed(G,G.brain);
+  }
   const b=G.brain;b.schema=2;
   if(!Array.isArray(b.nodes))b.nodes=[];if(!b.minds||typeof b.minds!=='object')b.minds={};if(!Array.isArray(b.q))b.q=[];
   if(!Array.isArray(b.pending))b.pending=[];if(!Array.isArray(b.sentIds))b.sentIds=[];
@@ -42,7 +46,7 @@ function B() {
 }
 function M(b) {
   const Bn=B();
-  if (W.MafiaIndividualBrains) return W.MafiaIndividualBrains.ensureMind(Bn.minds,b.id);
+  if (W.MafiaIndividualBrains) { const mind=W.MafiaIndividualBrains.ensureMind(Bn.minds,b.id); mind.relationships=mind.relationships||{hostility:{},goodwill:{}}; return mind; }
   return Bn.minds[b.id]||(Bn.minds[b.id]={mood:{anger:0,conf:.5,anx:0},trust:{},sus:{},grudge:{},stance:{},reads:{},claim:null,facts:{},results:[],lines:[],defs:{},said:{},bus:0,pbAt:0,busy:false,pushes:{}});
 }
 function dirty(){const b=B();if(!b||b.rebuilding)return;b.rev=(b.rev||0)+1;b.updatedAt=Date.now();if(isHost&&typeof queueSnap==='function')queueSnap();}
@@ -191,8 +195,8 @@ function hear(spk,rec,access){
   if(!prev&&['detective','doctor','guard','oracle','mayor','judge'].includes(rec.claim)){const others=Object.keys(Bn.claims).filter(id=>id!==spk.id&&Bn.claims[id].role===rec.claim&&P(id)&&P(id).alive);if(others.length){Bn.contest[rec.claim]=[spk.id,...others];bots.forEach(b=>{const m=M(b);[spk.id,...others].forEach(id=>{if(id!==b.id&&!mate(b,id))addSus(m,id,.1);});});addNode({kind:'claimContest',who:spk.id,text:'Multiple players claimed '+rec.claim,w:.8});}}
  }
  bots.forEach(b=>{const m=M(b),tr=T(b);
-  if(rec.k==='accuse'||rec.k==='push')rec.t.forEach(t=>{if(t===b.id){m.mood.anger=clamp(m.mood.anger+.22,0,1);m.mood.anx=clamp(m.mood.anx+.1,0,1);m.grudge[spk.id]=clamp((m.grudge[spk.id]||0)+.25*(.5+tr.grudgy),0,1);if(!mate(b,spk.id))addSus(m,spk.id,.06);}else if(!mate(b,t))addSus(m,t,.08*rec.str*(1+(m.trust[spk.id]||0)*.5)*(1-tr.stubborn*.3));const key=spk.id+':'+t,old=m.stance[key];if(old&&old!=='acc'){addSus(m,spk.id,.12);const r=m.reads[spk.id]=m.reads[spk.id]||{flips:0};r.flips++;addNode({kind:'contradiction',who:spk.id,target:t,text:nm(spk)+' changed their stance on '+ref(t),w:.8});}m.stance[key]='acc';});
-  else if(rec.k==='vouch'||rec.k==='protect')rec.t.forEach(t=>{if(t===b.id){m.trust[spk.id]=clamp((m.trust[spk.id]||0)+.12,-1,1);m.mood.conf=clamp(m.mood.conf+.05,0,1);}else if(!mate(b,t))addSus(m,t,-.06*rec.str);const key=spk.id+':'+t,old=m.stance[key];if(old&&old!=='vouch'){addSus(m,spk.id,.12);const r=m.reads[spk.id]=m.reads[spk.id]||{flips:0};r.flips++;addNode({kind:'contradiction',who:spk.id,target:t,text:nm(spk)+' changed their stance on '+ref(t),w:.8});}m.stance[key]='vouch';});
+  if(rec.k==='accuse'||rec.k==='push')rec.t.forEach(t=>{if(t===b.id){m.mood.anger=clamp(m.mood.anger+.22,0,1);m.mood.anx=clamp(m.mood.anx+.1,0,1);m.grudge[spk.id]=clamp((m.grudge[spk.id]||0)+.25*(.5+tr.grudgy),0,1);if(!spk.bot&&W.MafiaRelationships)W.MafiaRelationships.record(G,b,spk,'accuse');if(!mate(b,spk.id))addSus(m,spk.id,.06);}else if(!mate(b,t))addSus(m,t,.08*rec.str*(1+(m.trust[spk.id]||0)*.5)*(1-tr.stubborn*.3));const key=spk.id+':'+t,old=m.stance[key];if(old&&old!=='acc'){addSus(m,spk.id,.12);const r=m.reads[spk.id]=m.reads[spk.id]||{flips:0};r.flips++;addNode({kind:'contradiction',who:spk.id,target:t,text:nm(spk)+' changed their stance on '+ref(t),w:.8});}m.stance[key]='acc';});
+  else if(rec.k==='vouch'||rec.k==='protect')rec.t.forEach(t=>{if(t===b.id){m.trust[spk.id]=clamp((m.trust[spk.id]||0)+.12,-1,1);m.mood.conf=clamp(m.mood.conf+.05,0,1);if(!spk.bot&&W.MafiaRelationships)W.MafiaRelationships.record(G,b,spk,rec.k);}else if(!mate(b,t))addSus(m,t,-.06*rec.str);const key=spk.id+':'+t,old=m.stance[key];if(old&&old!=='vouch'){addSus(m,spk.id,.12);const r=m.reads[spk.id]=m.reads[spk.id]||{flips:0};r.flips++;addNode({kind:'contradiction',who:spk.id,target:t,text:nm(spk)+' changed their stance on '+ref(t),w:.8});}m.stance[key]='vouch';});
   else if(rec.k==='result'&&rec.res&&rec.res.kind==='inv'){const cred=.5+(m.trust[spk.id]||0)*.3-((Bn.contest[rec.claim]||[]).includes(spk.id)?.25:0);if(rec.res.target!==b.id&&!mate(b,rec.res.target))addSus(m,rec.res.target,(rec.res.verdict==='mafia'?.22:-.15)*cred);}
  });dirty();
 }
@@ -229,7 +233,7 @@ function brainTL(e){
 }
 function brainAct(p,d){
  if(!p||!d)return;
- if(d.t==='nominate'||d.t==='vote'){const kind=d.t;addNode({kind,who:p.id,target:d.target&&d.target!=='skip'?d.target:null,text:d.target==='skip'?nm(p)+' chose Skip':nm(p)+' '+(kind==='vote'?'voted for ':'nominated ')+ref(d.target),w:.8,x:{skip:d.target==='skip'}});if(p.bot&&d.target&&d.target!=='skip')M(p).facts[kind]={t:d.target,day:G.round,why:reasonFor(p,d.target)};}
+ if(d.t==='nominate'||d.t==='vote'){const kind=d.t;addNode({kind,who:p.id,target:d.target&&d.target!=='skip'?d.target:null,text:d.target==='skip'?nm(p)+' chose Skip':nm(p)+' '+(kind==='vote'?'voted for ':'nominated ')+ref(d.target),w:.8,x:{skip:d.target==='skip'}});const target=d.target&&P(d.target);if(!p.bot&&target&&target.bot&&W.MafiaRelationships)W.MafiaRelationships.record(G,target,p,d.t);if(p.bot&&d.target&&d.target!=='skip')M(p).facts[kind]={t:d.target,day:G.round,why:reasonFor(p,d.target)};}
  else if(d.t==='maf'&&d.text&&isM(p.role))brainHear(p,d.text,{team:true});
  else if(d.t==='ghost'&&d.text)brainHear(p,d.text,{ghost:true});
  else if(d.t==='shapeshift'&&G.shifterReveal&&G.shifterReveal.playerId===p.id){const sr=G.shifterReveal;addNode({kind:'shifterSwap',who:sr.playerId,target:sr.stolenFromId,text:'Shapeshifter swapped identity with '+sr.stolenName,w:1,lock:{team:true},x:{originalName:sr.originalName}});addNode({kind:'death',target:sr.stolenFromId,text:sr.stolenName+' was eliminated',w:1,x:{cause:'shapeshift'}});if(G.opts.revealDead!==false)reveal(sr.stolenFromId,'mafia');}
@@ -508,6 +512,9 @@ W.botScore = function (b, id) {
     const m = G && G.brain && G.brain.minds && G.brain.minds[b.id];
     if (m) {
       s += (m.sus[id] || 0) * 30 + (m.grudge[id] || 0) * 10;
+       const rel = m.relationships || {};
+       s += (rel.hostility && rel.hostility[id] || 0) * 14;
+       s -= (rel.goodwill && rel.goodwill[id] || 0) * 12;
       const cl = G.brain.claims[id];
       if (isM(b.role) && cl && ['detective', 'doctor', 'guard', 'oracle'].includes(cl.role)) s += 14;   // Mafia hunts claimed power roles
     }
