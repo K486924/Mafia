@@ -3197,8 +3197,47 @@ function gamePlayers(){const v=typeof V!=='undefined'?V:null;const g=typeof G!==
 function myPlayer(){const v=typeof V!=='undefined'?V:null;const g=typeof G!=='undefined'?G:null;return v&&v.you?v.you:(g&&Array.isArray(g.players)?g.players[0]:null);}
 function actorColor(p){return p&&p.bot?'#9c7653':(p&&p.alive===false?'#777078':'#b49a68');}
 function drawActor(p,a){const x=Math.round(a.x),y=Math.round(a.y);rect(x-5,y-2,10,7,'#090807');rect(x-4,y-10,8,8,'#c4a17b');rect(x-5,y-15,10,6,actorColor(p));rect(x-5,y-3,10,8,actorColor(p));rect(x-4,y+5,3,4,'#8e7654');rect(x+1,y+5,3,4,'#8e7654');if(p&&p.id===((myPlayer()||{}).id))rect(x-7,y-19,14,2,'#d5bd91');}
-function syncActors(){const ps=gamePlayers(),me=myPlayer(),visible=scene==='suite'?ps.filter(p=>me&&p.id===me.id):ps;visible.forEach((p,i)=>{if(!actors[p.id])actors[p.id]={x:scene==='meeting'?240+Math.cos(i*2.4)*120:rand(65,415),y:scene==='meeting'?136+Math.sin(i*2.4)*53:rand(105,205),tx:scene==='meeting'?240+Math.cos(i*2.4)*120:rand(65,415),ty:scene==='meeting'?136+Math.sin(i*2.4)*53:rand(105,205),next:rand(1,4)};});Object.keys(actors).forEach(id=>{if(!ps.some(p=>p.id===id))delete actors[id];});return visible;}
-function frame(t){if(!root.classList.contains('open'))return;const dt=Math.min(.05,(t-last)/1000||0);last=t;drawRoom();const ps=syncActors();ps.forEach(p=>{const a=actors[p.id];if(p.bot&&scene!=='suite'){a.next-=dt;if(a.next<=0){a.tx=rand(45,435);a.ty=rand(75,215);a.next=rand(2,5);}}if(p.id===((myPlayer()||{}).id)&&playerTarget){a.tx=playerTarget.x;a.ty=playerTarget.y;if(Math.hypot(a.tx-a.x,a.ty-a.y)<4)playerTarget=null;}const dx=a.tx-a.x,dy=a.ty-a.y,d=Math.hypot(dx,dy);if(d>1){const step=Math.min(d,dt*(p.bot?22:58));a.x+=dx/d*step;a.y+=dy/d*step;}drawActor(p,a);});label(ps.length+' HOTEL GUESTS',240,265,7,'#9d8d75');raf=requestAnimationFrame(frame);}
+function gamePhase(){const v=typeof V!=='undefined'?V:null,g=typeof G!=='undefined'?G:null;return (v&&v.phase)||(g&&g.phase)||'lobby';}
+function destinationFor(p,i){
+const phase=gamePhase();
+if(phase==='lobby'||phase==='over')return {room:'lobby',x:110+(i%6)*52,y:178+(Math.floor(i/6)%2)*20};
+if(['discussion','nomination','defense','day','retrial','shapeshift','judge','rebel','auction'].includes(phase)){
+const a=(i/Math.max(1,gamePlayers().length))*Math.PI*2;
+return {room:'meeting',x:240+Math.cos(a)*132,y:137+Math.sin(a)*59};
+}
+// At night guests move to the residential doors. Different doors are assigned
+// to different bots; this is presentation only and never reveals role/faction.
+return {room:'hall',x:65+(i%6)*68,y:158+(Math.floor(i/6)%2)*22};
+}
+function syncActors(){
+const ps=gamePlayers(),me=myPlayer(),visible=scene==='suite'?ps.filter(p=>me&&p.id===me.id):ps;
+visible.forEach((p,i)=>{
+if(!actors[p.id]){const d=destinationFor(p,i);actors[p.id]={x:d.x,y:d.y,tx:d.x,ty:d.y,room:d.room,next:rand(.2,1.2),seat:i};}
+const a=actors[p.id],d=destinationFor(p,i);
+if(p.bot&&(a.room!==d.room||Math.hypot(a.tx-d.x,a.ty-d.y)>18)){a.room=d.room;a.tx=d.x;a.ty=d.y;}
+});
+Object.keys(actors).forEach(id=>{if(!ps.some(p=>p.id===id))delete actors[id];});
+return visible;
+}
+function frame(t){
+if(!root.classList.contains('open'))return;
+const dt=Math.min(.05,(t-last)/1000||0);last=t;drawRoom();
+const all=gamePlayers(),ps=syncActors();let shown=0;
+ps.forEach(p=>{
+const a=actors[p.id];
+if(p.bot&&scene!=='suite'){a.next-=dt;if(a.next<=0){const d=destinationFor(p,all.indexOf(p));a.tx=d.x;a.ty=d.y;a.room=d.room;a.next=rand(2.5,5);}}
+if(p.id===((myPlayer()||{}).id)&&playerTarget){a.tx=playerTarget.x;a.ty=playerTarget.y;if(Math.hypot(a.tx-a.x,a.ty-a.y)<4)playerTarget=null;}
+const d=Math.hypot(a.tx-a.x,a.ty-a.y);if(d>1){const step=Math.min(d,dt*(p.bot?25:58));a.x+=(a.tx-a.x)/d*step;a.y+=(a.ty-a.y)/d*step;}
+const expected=scene==='suite'?'suite':(a.room||'lobby');
+if(scene==='suite'&&p.id!==((myPlayer()||{}).id))return;
+if(scene!=='suite'&&expected!==scene)return;
+drawActor(p,a);shown++;
+});
+if(scene==='hall'&&['night'].includes(gamePhase()))label('NIGHT MOVEMENT · RESIDENTIAL WING',240,56,8,'#a98c62');
+if(scene==='meeting'&&['discussion','nomination','defense','day','retrial'].includes(gamePhase()))label('GUESTS GATHERED FOR THE MEETING',240,48,8,'#a98c62');
+label(shown+' GUESTS IN THIS AREA',240,265,7,'#9d8d75');
+raf=requestAnimationFrame(frame);
+}
 window.openEraHotel=function(){root.classList.add('open');document.body.style.overflow='hidden';eraHotelGo(scene);cancelAnimationFrame(raf);last=0;raf=requestAnimationFrame(frame);};
 window.closeEraHotel=function(){root.classList.remove('open');document.body.style.overflow='';cancelAnimationFrame(raf);};
 window.eraHotelGo=function(next){if(!locations[next])return;scene=next;playerTarget=null;document.getElementById('ehLocation').textContent=locations[next];['lobby','hall','meeting','suite'].forEach(k=>document.getElementById('eh'+({lobby:'Lobby',hall:'Hall',meeting:'Meeting',suite:'Suite'}[k])).classList.toggle('eh-active',k===next));};
