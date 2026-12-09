@@ -1585,7 +1585,7 @@ function act(p, d) {
     G.testMode = true; return push();
   }
   if (d.t === 'testClear' && G.phase === 'lobby' && p === G.players[0]) { G.players = G.players.filter(x => !x.bot); G.testMode = false; G.godView = false; G.autoHost = false; G.testRole = null; return push(); }
-  if (d.t === 'testRole' && G.phase === 'lobby' && p === G.players[0] && G.testMode) {   // force the host's own role at the next start
+  if (d.t === 'testRole' && G.phase === 'lobby' && p === G.players[0] ) {   // choose the host's role before or after adding test bots
     if (d.role && ROLES[d.role]) { G.testRole = d.role; if (OPTIONAL_ROLES.includes(d.role)) G.opts[d.role] = true; } else G.testRole = null;
     return push();
   }
@@ -2306,7 +2306,7 @@ function testCardHTML(v) {
   return `<div class="card"><details class="rules-advanced test-mode-advanced" ontoggle="window.testModeExpanded=this.open" ${window.testModeExpanded ? 'open' : ''}><summary>🧪 Test mode <span class="muted" style="font-size:11px;font-weight:400">Bots and testing controls</span></summary><div class="rules-advanced-body"><p class="muted" style="font-size:13px;margin:10px 0 8px">Play solo: bots join the room and play on their own. Test games do not count towards your stats.</p>
     <div class="grid"><button onclick="send({t:'testQuick',n:7})">⚡ Quick start (7)</button><button onclick="send({t:'testQuick',n:10})">⚡ Quick start (10)</button></div>
     <div class="grid" style="margin-top:8px"><button class="gray" onclick="send({t:'testBots',n:${n + 1}})">+ 1 bot</button><button class="gray" onclick="send({t:'testBots',n:7})">Fill to 7</button><button class="gray" onclick="send({t:'testBots',n:10})">Fill to 10</button><button class="gray" onclick="send({t:'testBots',n:15})">Fill to 15</button><button class="gray" onclick="send({t:'testBots',n:20})">Fill to 20</button>${v.test ? `<button class="gray" onclick="send({t:'testClear'})">Remove bots</button>` : ''}</div>
-    ${v.test ? `<p class="section-h">My role next game</p><select onchange="send({t:'testRole',role:this.value})">${roleOpts}</select><p class="muted" style="font-size:12px">Only works if the role fits the lineup. Shapeshifter needs 7+ players.</p>${testSettingsHTML(v)}` : ''}</div></details></div>`;
+    <p class="section-h">My role next game</p><select onchange="send({t:'testRole',role:this.value})">${roleOpts}</select><p class="muted" style="font-size:12px">Choose before starting. The selected role must fit the player count and enabled role lineup.</p>${v.test ? testSettingsHTML(v) : ''}}</div></details></div>`;
 }
 function showFirstRunName(){if(!$('firstRunName')){const el=document.createElement('div');el.id='firstRunName';el.className='first-run-name';el.innerHTML='<div class="first-run-name-card"><h2>Welcome to Mafia</h2><p>First, what should we call you?</p><input id="firstRunNameInput" maxlength="12" placeholder="Your name"><button onclick="submitFirstRunName()">Continue</button></div>';document.body.appendChild(el);const input=$('firstRunNameInput');if(input){input.addEventListener('keydown',e=>{if(e.key==='Enter')submitFirstRunName();});setTimeout(()=>input.focus(),80);}}}
 async function submitFirstRunName(){const input=$('firstRunNameInput'),name=(input?.value||'').trim().slice(0,12);if(!name){if(input)input.focus();return;}const p=makeProfile(name);profiles=[p];activeProfileId=p.id;firstRunNeedsName=false;firstRunFocus=true;await saveProfiles();applyActiveProfile();const modal=$('firstRunName');if(modal)modal.remove();home();}
