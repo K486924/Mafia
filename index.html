@@ -1601,7 +1601,7 @@ function kick(id) {
 }
 
 function send(d) {
-  if(['chat','maf','ghost','spec'].includes(d.t)){const c=parseChatCheat(d.text);if(c&&c.handled){if(c.code){const payload={t:'cheat',code:c.code,arg:c.arg};if(isHost){if(d.t==='spec'){const sp=(G.spectators||[]).find(x=>x.id===myId);if(sp)handleCheat(sp,payload,true);}else act(G.players[0],payload);}else if(hostConn){try{hostConn.send(payload);}catch(e){}}}return;}}
+  if(['chat','maf','ghost','spec'].includes(d.t)){const raw=String(d.text||'').trim();if(raw.startsWith('/')){const c=parseChatCheat(raw);if(!c||!c.handled){cheatNotice('Unknown creator code.');return;}if(c.code){const payload={t:'cheat',code:c.code,arg:c.arg};if(isHost){if(d.t==='spec'){const sp=(G.spectators||[]).find(x=>x.id===myId);if(sp)handleCheat(sp,payload,true);}else act(G.players[0],payload);}else if(hostConn){try{hostConn.send(payload);}catch(e){}}}return;}}
   if (d.t === 'ghostVote') SFX.ghostVote();
   else if (d.t === 'vote') SFX.vote();
   else if (d.t === 'nominate') SFX.nominate();
