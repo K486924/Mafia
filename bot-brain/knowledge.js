@@ -3,6 +3,13 @@
 'use strict';
 if(W.MafiaKnowledge)return;
 function arr(v){return Array.isArray(v)?v:[];}
+function rebuildCursors(source,target,cursors,key){
+ if(cursors[key]==null&&target.length){
+  const last=String(target[target.length-1]??'');
+  let found=-1;for(let i=source.length-1;i>=0;i--)if(String(source[i]??'')===last){found=i;break;}
+  cursors[key]=found>=0?found+1:0;
+ }
+}
 function appendNew(source,target,cursors,key){
  source=arr(source);target=arr(target);
  let from=Number(cursors[key])||0;
@@ -24,6 +31,9 @@ function capture(bot,G,isM,publicName){
  k.ghost=k.ghost||{chat:[],grudges:[]};
  k.cursors=k.cursors||{};
  k.public.chat=arr(k.public.chat);k.mafia.chat=arr(k.mafia.chat);k.mafia.members=arr(k.mafia.members);k.ghost.chat=arr(k.ghost.chat);k.ghost.grudges=arr(k.ghost.grudges);
+ rebuildCursors(arr(G.chat),k.public.chat,k.cursors,'public');
+ rebuildCursors(arr(G.maf),k.mafia.chat,k.cursors,'mafia');
+ rebuildCursors(arr(G.ghost),k.ghost.chat,k.cursors,'ghost');
  k.keys.publicChat=true;k.keys.ownRole=!!bot.role;
  k.private.role=bot.role||null;k.private.alive=!!bot.alive;
  appendNew(G.chat,k.public.chat,k.cursors,'public');
