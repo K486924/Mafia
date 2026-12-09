@@ -310,36 +310,8 @@ function runBots() {
 }
 
 function botKnowledgeMap(bot) {
-  if (!bot.knowledge || typeof bot.knowledge !== 'object') bot.knowledge = {};
-  const k = bot.knowledge;
-  k.keys = k.keys || {};
-  k.public = k.public || {chat:[]};
-  k.private = k.private || {};
-  k.mafia = k.mafia || {chat:[], members:[]};
-  k.ghost = k.ghost || {chat:[], grudges:[]};
-  k.keys.publicChat = true;
-  k.keys.ownRole = !!bot.role;
-  k.private.role = bot.role || null;
-  k.private.alive = !!bot.alive;
-  k.public.chat = (G.chat || []).slice(-50);
-  if (bot.alive && isM(bot.role)) {
-    k.keys.mafiaChat = true;
-    k.mafia.chat = (G.maf || []).slice(-50);
-    k.mafia.members = G.players.filter(p => p.alive && isM(p.role)).map(p => p.id);
-  } else if (!bot.alive && bot.role && !isM(bot.role)) {
-    k.keys.mafiaChat = G.opts.ghostMafia !== false;
-    k.keys.ghostChat = true;
-    if (!k.keys.mafiaChat) { k.mafia.chat = []; k.mafia.members = []; }
-    k.ghost.chat = (G.ghost || []).slice(-50);
-  } else {
-    k.keys.mafiaChat = false;
-    k.keys.ghostChat = !bot.alive && !!bot.role;
-    k.mafia.chat = [];
-    k.mafia.members = [];
-    k.ghost.chat = k.keys.ghostChat ? (G.ghost || []).slice(-50) : [];
-  }
-  k.updatedAt = Date.now();
-  return k;
+  if (W.MafiaKnowledge) return W.MafiaKnowledge.capture(bot,G,isM,publicName);
+  return bot.knowledge || (bot.knowledge = {});
 }
 
 function runGhostBots() {
@@ -348,26 +320,6 @@ function runGhostBots() {
   botPlayers.forEach(botKnowledgeMap);
   const ghosts = botPlayers.filter(p => !p.alive && !isM(p.role));
   if (!ghosts.length) return;
-
-  // Private Mafia chat is evidence for ghosts only when the host enables it.
-  if (G.opts.ghostMafia !== false) ghosts.forEach(b => {
-    const k = b.knowledge;
-    const seen = new Set(k.mafia.chat || []);
-    (G.maf || []).forEach(line => {
-      const entry = String(line || '');
-      if (!entry || seen.has(entry)) return;
-      seen.add(entry);
-      k.mafia.chat.push(entry);
-      const speaker = entry.slice(0, entry.indexOf(':')).trim();
-      const member = G.players.find(p => p.alive && publicName(p) === speaker);
-      if (member && !k.mafia.members.includes(member.id)) k.mafia.members.push(member.id);
-    });
-    if (k.mafia.chat.length > 120) k.mafia.chat = k.mafia.chat.slice(-120);
-    k.keys.mafiaChat = true;
-    k.keys.ghostChat = true;
-    k.ghost.chat = (G.ghost || []).slice(-50);
-  });
-  else ghosts.forEach(b=>{b.knowledge.keys.mafiaChat=false;b.knowledge.mafia.chat=[];b.knowledge.mafia.members=[];b.knowledge.keys.ghostChat=true;b.knowledge.ghost.chat=(G.ghost||[]).slice(-50);});
 
   const confirmedMafia = new Set();
   ghosts.forEach(b => (b.knowledge.mafia.members || []).forEach(id => {
