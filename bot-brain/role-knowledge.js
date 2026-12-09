@@ -95,5 +95,21 @@ function responses(G,b,rec){
  }
  return out;
 }
-W.MafiaRoleKnowledge=Object.freeze({version:1,catalog:CATALOG,active:active,hasRole:hasRole,interpret:interpret,responses:responses});
+function proactive(G,b,seen){
+ if(!G||!G.poisoned||!Array.isArray(G.players))return null;
+ seen=seen||{};
+ const entries=Object.keys(G.poisoned).map(id=>({id,z:G.poisoned[id],p:G.players.find(x=>x.id===id&&x.alive)})).filter(x=>x.p);
+ for(const e of entries){
+  const sick=Number(e.z.sickRound)||0,applied=sick-2;
+  const stage=G.round>=sick?'symptoms':G.round>=applied?'warning':null;
+  if(!stage)continue;
+  const key='poison:'+e.id+':'+stage+':'+sick;
+  if(seen[key])continue;
+  const doctorAlive=active(G,'doctor');
+  if(stage==='warning')return {key,line:doctorAlive?'Someone has poisoned a meal. The effect is delayed, and a living Doctor may still be able to cure the target before it becomes fatal.':'Someone has poisoned a meal. The effect is delayed, so we should watch for symptoms and consider who benefits.'};
+  return {key,line:doctorAlive?'Someone is showing symptoms from the poison. The Doctor may still be able to cure them before the poison takes effect.':'Someone is showing symptoms from the poison. We need to work out who benefits before another player dies.'};
+ }
+ return null;
+}
+W.MafiaRoleKnowledge=Object.freeze({version:1,catalog:CATALOG,active:active,hasRole:hasRole,interpret:interpret,responses:responses,proactive:proactive});
 })(window);
