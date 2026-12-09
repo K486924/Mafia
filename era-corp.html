@@ -1564,7 +1564,7 @@ function act(p, d) {
     if (G.hotelTrips[p.id]) return;
     const targets = d.t === 'oracle' ? [d.a,d.b].filter(Boolean) : [d.target].filter(Boolean);
     if (!targets.length) return;
-    G.hotelTrips[p.id] = { action:Object.assign({},d), targets, startedAt:Date.now(), legMs:2300 };
+    G.hotelTrips[p.id] = { action:Object.assign({},d), targets, startedAt:Date.now(), legMs:8500 };
     push(); return;
   }
   if (d.t === 'preset' && G.phase === 'lobby' && p === G.players[0]) {
@@ -3284,7 +3284,7 @@ ps.forEach(p=>{
 const a=actors[p.id];
 if(p.bot&&scene!=='suite'){const trips=(typeof V!=='undefined'&&V&&V.hotelTrips)||(typeof G!=='undefined'&&G&&G.hotelTrips)||{};if(!trips[p.id]){a.next-=dt;if(a.next<=0){const d=destinationFor(p,all.indexOf(p));a.tx=d.x;a.ty=d.y;a.room=d.room;a.next=rand(2.5,5);}}}
 if(p.id===((myPlayer()||{}).id)&&playerTarget){a.tx=playerTarget.x;a.ty=playerTarget.y;if(Math.hypot(a.tx-a.x,a.ty-a.y)<4)playerTarget=null;}
-const d=Math.hypot(a.tx-a.x,a.ty-a.y);if(d>1){const step=Math.min(d,dt*(p.bot?25:58));a.x+=(a.tx-a.x)/d*step;a.y+=(a.ty-a.y)/d*step;}
+const d=Math.hypot(a.tx-a.x,a.ty-a.y);if(d>1){const step=Math.min(d,dt*(p.bot?55:58));a.x+=(a.tx-a.x)/d*step;a.y+=(a.ty-a.y)/d*step;}
 if(p.id===((myPlayer()||{}).id)&&pendingActionTrip&&!playerTarget&&Math.hypot(a.tx-a.x,a.ty-a.y)<5){if(pendingActionTrip.step+1<pendingActionTrip.ids.length){pendingActionTrip.step++;const pos=roomDoorPosition(pendingActionTrip.ids[pendingActionTrip.step]);a.tx=pos.x;a.ty=pos.y;playerTarget={x:pos.x,y:pos.y};}else{const action=pendingActionTrip.action;pendingActionTrip=null;send(action);}}
 const expected=scene==='suite'?'suite':(a.room||'lobby');
 if(scene==='suite'&&p.id!==((myPlayer()||{}).id))return;
