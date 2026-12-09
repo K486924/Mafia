@@ -32,11 +32,11 @@ function B() {
   if (!G) return null;
   const fresh = !G.brain || G.brain.mid !== G.matchId;
   if (fresh) {
-    G.brain = {schema:2,mid:G.matchId,n:1,seq:0,rev:0,nodes:[],minds:{},q:[],pending:[],sentIds:[],claims:{},contest:{},liar:{},dead:{},foc:{},unlocks:{roles:{}},prev:null,lastT:null,lastSay:0,depth:0,lastPhase:'',hostGen:G.hostGen||0,rebuilt:false,finalized:false};
+    G.brain = {schema:3,mid:G.matchId,n:1,seq:0,rev:0,nodes:[],evidenceIndex:{},claimHistory:{},minds:{},q:[],pending:[],sentIds:[],claims:{},contest:{},liar:{},dead:{},foc:{},unlocks:{roles:{}},prev:null,lastT:null,lastSay:0,depth:0,lastPhase:'',hostGen:G.hostGen||0,rebuilt:false,finalized:false};
     if (W.MafiaRelationships) W.MafiaRelationships.seed(G,G.brain);
   }
-  const b=G.brain;b.schema=2;
-  if(!Array.isArray(b.nodes))b.nodes=[];if(!b.minds||typeof b.minds!=='object')b.minds={};if(!Array.isArray(b.q))b.q=[];
+  const b=G.brain;b.schema=3;
+  if(!Array.isArray(b.nodes))b.nodes=[];if(!b.evidenceIndex||typeof b.evidenceIndex!=='object')b.evidenceIndex={};if(!b.claimHistory||typeof b.claimHistory!=='object')b.claimHistory={};if(!b.minds||typeof b.minds!=='object')b.minds={};if(!Array.isArray(b.q))b.q=[];
   if(!Array.isArray(b.pending))b.pending=[];if(!Array.isArray(b.sentIds))b.sentIds=[];
   ['claims','contest','liar','dead','foc'].forEach(k=>{if(!b[k])b[k]={};});
   if(!b.unlocks)b.unlocks={roles:{}};if(!b.unlocks.roles)b.unlocks.roles={};
@@ -61,8 +61,17 @@ function T(b) {
 
 /* ---------- memory web: nodes with locks, keys decide who can open them ---------- */
 function addNode(o) {
-  const Bn=B(),n={id:Bn.n++,seq:++Bn.seq,kind:o.kind,who:o.who||null,target:o.target||null,text:String(o.text||'').slice(0,160),w:o.w==null?.4:o.w,lock:o.lock||null,day:G.round,ph:G.phase,x:o.x||null};
-  Bn.nodes.push(n);while(Bn.nodes.length>360){let i=Bn.nodes.findIndex(q=>!q.lock&&q.w<.7);if(i<0)i=0;Bn.nodes.splice(i,1);}dirty();return n;
+  const Bn=B(),day=G.round,ph=G.phase,kind=o.kind||'observation',who=o.who||null,target=o.target||null,text=String(o.text||'').slice(0,160),lock=o.lock||null;
+  const lockKey=lock?JSON.stringify(lock):'public';
+  const dedupeKey=[day,ph,kind,who||'',target||'',text,lockKey].join('|');
+  const priorId=Bn.evidenceIndex[dedupeKey];
+  if(priorId!=null){
+    const prior=Bn.nodes.find(q=>q.id===priorId);
+    if(prior){prior.repeatCount=(prior.repeatCount||1)+1;prior.lastObservedAt=Date.now();prior.w=Math.max(prior.w,o.w==null?.4:o.w);if(o.x)prior.x=Object.assign({},prior.x||{},o.x);dirty();return prior;}
+    delete Bn.evidenceIndex[dedupeKey];
+  }
+  const n={id:Bn.n++,seq:++Bn.seq,kind,who,target,text,w:o.w==null?.4:o.w,lock,day,ph,x:o.x||null,source:o.source||'game',status:'active',observedAt:Date.now(),repeatCount:1};
+  Bn.nodes.push(n);Bn.evidenceIndex[dedupeKey]=n.id;dirty();return n;
 }
 function keysFor(b){const Bn=B(),keys=['public'];if(isM(b.role))keys.push('team:mafia');if(!b.alive)keys.push('ghost');Object.keys(Bn.unlocks.roles).forEach(id=>keys.push('revealed:'+id));return keys;}
 function canOpen(b,n){const l=n.lock;if(W.MafiaKnowledge)return W.MafiaKnowledge.canReadEvidence(b,l,isM,B().unlocks);if(!l)return true;if(l.team)return isM(b.role);if(l.role)return l.id===b.id&&(!l.roleName||b.role===l.roleName);if(l.ghost)return !b.alive;if(l.ids)return l.ids.includes(b.id);if(l.key==='public')return true;if(l.key==='team:mafia')return isM(b.role);if(l.key&&l.key.indexOf('revealed:')===0)return !!B().unlocks.roles[l.key.slice(9)];return false;}
@@ -191,7 +200,7 @@ function parse(spk, text) {
 const addSus = (m, id, d) => { m.sus[id] = clamp((m.sus[id] || 0) + d, -1, 1); };
 function hear(spk,rec,access){
  const Bn=B(),bots=G.players.filter(p=>p.bot&&!p.gone&&p.id!==spk.id&&(!access||!access.team||isM(p.role))&&(!access||!access.ghost||!p.alive)&&(!access||access.ghost||p.alive));
- if((!access||!access.team)&&rec.claim&&(rec.k==='claim'||rec.k==='result')){const prev=Bn.claims[spk.id];if(prev&&prev.role!==rec.claim){Bn.liar[spk.id]=1;addNode({kind:'contradiction',who:spk.id,text:nm(spk)+' changed their role claim',w:.9});}Bn.claims[spk.id]={role:rec.claim,day:G.round};
+ if((!access||!access.team)&&rec.claim&&(rec.k==='claim'||rec.k==='result')){const prev=Bn.claims[spk.id];Bn.claimHistory[spk.id]=Bn.claimHistory[spk.id]||[];if(!Bn.claimHistory[spk.id].some(c=>c.role===rec.claim&&c.day===G.round)){Bn.claimHistory[spk.id].push({role:rec.claim,day:G.round,at:Date.now()});}if(prev&&prev.role!==rec.claim){Bn.liar[spk.id]=1;Bn.nodes.forEach(n=>{if(n.kind==='chat'&&n.who===spk.id&&n.x&&n.x.claim===prev.role&&n.status==='active')n.status='contested';});addNode({kind:'contradiction',who:spk.id,text:nm(spk)+' changed their role claim from '+prev.role+' to '+rec.claim,w:.9,x:{previousClaim:prev.role,newClaim:rec.claim}});}Bn.claims[spk.id]={role:rec.claim,day:G.round};
   if(!prev&&['detective','doctor','guard','oracle','mayor','judge'].includes(rec.claim)){const others=Object.keys(Bn.claims).filter(id=>id!==spk.id&&Bn.claims[id].role===rec.claim&&P(id)&&P(id).alive);if(others.length){Bn.contest[rec.claim]=[spk.id,...others];bots.forEach(b=>{const m=M(b);[spk.id,...others].forEach(id=>{if(id!==b.id&&!mate(b,id))addSus(m,id,.1);});});addNode({kind:'claimContest',who:spk.id,text:'Multiple players claimed '+rec.claim,w:.8});}}
  }
  bots.forEach(b=>{const m=M(b),tr=T(b);
@@ -222,11 +231,11 @@ function phaseHook(){
 
 /* ---------- hooks: feed memory from game events ---------- */
 function brainTL(e){
- if(e.k==='inv'){const det=byName(e.who),tg=byName(e.target);if(!det||!tg)return;addNode({kind:'inv',who:det.id,target:tg.id,text:e.who+' checked '+e.target,w:1,lock:{role:'detective',id:det.id},x:{mafia:!!e.mafia}});const m=M(det);m.results.push({tid:tg.id,mafia:!!e.mafia,day:G.round});if(m.results.length>8)m.results.shift();}
+ if(e.k==='inv'){const det=byName(e.who),tg=byName(e.target);if(!det||!tg)return;addNode({kind:'inv',who:det.id,target:tg.id,text:e.who+' checked '+e.target,w:1,lock:{role:'detective',id:det.id},x:{mafia:!!e.mafia}});const m=M(det);m.results=m.results||[];if(!m.results.some(r=>r.tid===tg.id&&r.day===G.round&&r.mafia===!!e.mafia)){m.results.push({tid:tg.id,mafia:!!e.mafia,day:G.round,recordedAt:Date.now()});}}
  else if(e.k==='exec'){const t=byName(e.name);if(!t)return;if(e.role==='shapeshifter'){addNode({kind:'executionAttempt',who:t.id,text:e.name+' was voted out; the result is not yet known',w:1});return;}addNode({kind:'death',target:t.id,text:e.name+' was executed',w:1,x:{cause:'exec'}});(e.voters||[]).forEach(v=>{const vp=byName(v.name||v.n);if(vp)addNode({kind:'vote',who:vp.id,target:t.id,text:'',w:.6});});revealPublicFaction(t.id,e.role);}
  else if(e.k==='night'){
   if(e.out==='killed'){const t=byName(e.victim);if(t){addNode({kind:'death',target:t.id,text:e.victim+' was killed',w:1,x:{cause:'night'}});if(G.opts.revealDead!==false)reveal(t.id,e.role);}}
-  else if(e.out==='saved'){const t=byName(e.victim);if(t){addNode({kind:'attackSaved',target:t.id,text:e.victim+' survived a night attack',w:.9});G.players.filter(p=>p.alive&&(p.role==='doctor'||p.role==='guard')&&String(e.by||'').toLowerCase().includes('the '+p.role)).forEach(p=>{const m=M(p);m.results.push({tid:t.id,save:true,day:G.round});if(m.results.length>8)m.results.shift();addNode({kind:'saveResult',who:p.id,target:t.id,text:'I successfully protected '+e.victim,w:1,lock:{role:p.role,id:p.id},x:{save:true,role:p.role}});});}}
+  else if(e.out==='saved'){const t=byName(e.victim);if(t){addNode({kind:'attackSaved',target:t.id,text:e.victim+' survived a night attack',w:.9});G.players.filter(p=>p.alive&&(p.role==='doctor'||p.role==='guard')&&String(e.by||'').toLowerCase().includes('the '+p.role)).forEach(p=>{const m=M(p);m.results=m.results||[];if(!m.results.some(r=>r.tid===t.id&&r.day===G.round&&r.save)){m.results.push({tid:t.id,save:true,day:G.round,recordedAt:Date.now()});}addNode({kind:'saveResult',who:p.id,target:t.id,text:'I successfully protected '+e.victim,w:1,lock:{role:p.role,id:p.id},x:{save:true,role:p.role}});});}}
   else if(e.out==='granny'){addNode({kind:'grannyAttack',text:'Granny turned the Mafia attack against them',w:1});(e.killers||[]).forEach(name=>{const k=byName(name);if(k){addNode({kind:'death',target:k.id,text:name+' died after attacking Granny',w:1,x:{cause:'granny'}});if(G.opts.revealDead!==false)reveal(k.id,k.role);}});}
   else if(e.out==='quiet')addNode({kind:'night',text:'Nobody died during the night',w:.7});
  }else if(e.k==='grudge')addNode({kind:'grudge',target:byName(e.name)?.id||null,text:'The ghosts marked '+e.name,w:.6});
