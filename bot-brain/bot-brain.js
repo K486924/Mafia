@@ -504,6 +504,7 @@ function playMafia(b) {
 function proactive(){
  const now=Date.now();if(!['discussion','defense','nomination','day'].includes(G.phase))return;
  for(const b of G.players){if(!b.bot||!b.alive||b.gone)continue;const m=M(b);if(isBusy(b)||now-m.pbAt<18000||Math.random()>.12*pace())continue;
+  if(W.MafiaRoleKnowledge){m.roleKnowledgeSeen=m.roleKnowledgeSeen||{};const roleEvent=W.MafiaRoleKnowledge.proactive(G,b,m.roleKnowledgeSeen);if(roleEvent){m.roleKnowledgeSeen[roleEvent.key]=1;m.pbAt=now;const roleLine=finalize(b,[roleEvent.line]);if(roleLine){schedule(b,roleLine,null);return;}}}
   const line=isM(b.role)?playMafia(b):b.role==='detective'?playDetective(b):(b.role==='doctor'||b.role==='guard')?playHealer(b):null;
   if(line){m.pbAt=now;const t=finalize(b,[line]);if(t)schedule(b,t,null);return;}
  }
