@@ -201,14 +201,16 @@ function parse(spk, text) {
   }
   if(correction){rec.k='correction';rec.correction=true;}
   if(sarcasm){rec.k='sarcasm';rec.sarcasm=true;}
-  // decide the main kind
+  // Explicit conversational intent takes precedence over individual sentiment keywords.
   if (rec.res) rec.k = 'result';
   else if (rec.claim) rec.k = 'claim';
   else if (rec.q) rec.k = 'question';
+  else if (correction) rec.k = 'correction';
+  else if (sarcasm) rec.k = 'sarcasm';
+  else if (explicitAgree) rec.k = 'agree';
+  else if (explicitDisagree) rec.k = 'disagree';
   else if (st) rec.k = st.k;
   else if (rec.self) rec.k = 'self';
-  else if (/^(agree|same|exactly|facts|fr|true|yeah|yes|yep|real)\b/.test(low)) rec.k = 'agree';
-  else if (/^(nah|no|nope|wrong|disagree|nuh)\b/.test(low)) rec.k = 'disagree';
   return rec;
 }
 
@@ -286,7 +288,7 @@ function brainHear(spk,message,access){
  }
  if(W.MafiaRoleKnowledge)rec.roleIntent=W.MafiaRoleKnowledge.interpret(G,spk,message,rec);
  const w=rec.res?.9:rec.claim?.8:(rec.k==='accuse'||rec.k==='push')?.55+.3*rec.str:rec.k==='vouch'?.5:rec.k==='question'?.4:.3;
- const x={k:rec.k,pol:rec.pol,str:rec.str,claim:rec.claim,res:rec.res,t:rec.t},targets=rec.t.length?rec.t.slice(0,3):[null],lock=access&&access.team?{team:true}:access&&access.ghost?{ghost:true}:null;
+ const x={k:rec.k,pol:rec.pol,str:rec.str,claim:rec.claim,res:rec.res,t:rec.t,contextKind:rec.contextKind||null,contextSpeaker:rec.contextSpeaker||null},targets=rec.t.length?rec.t.slice(0,3):[null],lock=access&&access.team?{team:true}:access&&access.ghost?{ghost:true}:null;
  targets.forEach(t=>addNode({kind:'chat',who:spk.id,target:t,text:rec.text.slice(0,120),w,lock,x}));
  if(access&&access.team){hear(spk,rec,{team:true});dirty();return;}if(access&&access.ghost){hear(spk,rec,{ghost:true});dirty();return;}
  if(rec.claim&&['detective','doctor','guard','oracle'].includes(rec.claim)&&(rec.k==='claim'||rec.k==='result'))G.players.filter(p=>p.bot&&p.alive&&!p.gone&&p.id!==spk.id&&p.role===rec.claim).reverse().forEach(p=>rec.addr.unshift(p.id));
