@@ -201,6 +201,18 @@
   .ghost-card { border-style: dashed; }
   .maf-card { border-color: var(--c-mafia); }
   .ghost-card .chat-messages div { color: var(--mut); }
+  /* Barbie chat contrast: keep every chat readable on a light surface. */
+  body[data-cheat-theme="barbie"] .chat-messages {
+    background:#fff5fa !important;
+    color:#67334d !important;
+    border:1px solid #efbfd5;
+  }
+  body[data-cheat-theme="barbie"] .chat-messages div,
+  body[data-cheat-theme="barbie"] .ghost-card .chat-messages div {
+    color:#67334d !important;
+  }
+  body[data-cheat-theme="barbie"] .chat-messages strong,
+  body[data-cheat-theme="barbie"] .chat-messages b { color:#8b315d !important; }
   .hidden { display: none !important; }
   .home-head { position:relative; }
   .home-head h1 { text-align:left; padding-left:0; margin-left:0; }
