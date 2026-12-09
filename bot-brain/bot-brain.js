@@ -552,17 +552,38 @@ function playMafia(b) {
 }
 function proactive(){
  const now=Date.now();if(!['discussion','defense','nomination','day'].includes(G.phase))return;
- for(const b of G.players){if(!b.bot||!b.alive||b.gone)continue;const m=M(b);if(isBusy(b)||now-m.pbAt<18000||Math.random()>.12*pace())continue;
+ for(const b of G.players){if(!b.bot||!b.alive||b.gone)continue;const m=M(b);if(isBusy(b)||now-m.pbAt<8500||Math.random()>(.34*T(b).talk)*pace())continue;
   if(W.MafiaRoleKnowledge){m.roleKnowledgeSeen=m.roleKnowledgeSeen||{};const roleEvent=W.MafiaRoleKnowledge.proactive(G,b,m.roleKnowledgeSeen);if(roleEvent){m.roleKnowledgeSeen[roleEvent.key]=1;m.pbAt=now;const roleLine=finalize(b,[roleEvent.line]);if(roleLine){schedule(b,roleLine,null);return;}}}
   const line=isM(b.role)?playMafia(b):b.role==='detective'?playDetective(b):(b.role==='doctor'||b.role==='guard')?playHealer(b):null;
   if(line){m.pbAt=now;const t=finalize(b,[line]);if(t)schedule(b,t,null);return;}
+  const ambient=spont(b);if(ambient){m.pbAt=now;schedule(b,ambient,null);return;}
  }
 }
 function spont(b, others) {
-  const tN = topSuspect(b); const m = M(b);
-  if (tN && tN.v > .15) { const r = reasonFor(b, tN.p.id); return finalize(b, ['I keep coming back to ' + nm(tN.p) + '.' + (r ? ' ' + cap(r) + '.' : ''), nm(tN.p) + ' is my main read right now.' + (r ? ' ' + cap(r) + '.' : '')]); }
-  const q = quietOne(b); if (q && q.id !== b.id && Math.random() < .5) return finalize(b, [nm(q) + ", you've been quiet. What is your read?"]);
-  return null;
+  const tN = topSuspect(b), m = M(b), tr = T(b), alive = alivePl().filter(p => p.id !== b.id);
+  if (tN && tN.v > .15 && Math.random() < .72) { const r = reasonFor(b, tN.p.id); return finalize(b, ['I keep coming back to ' + nm(tN.p) + '.' + (r ? ' ' + cap(r) + '.' : ''), nm(tN.p) + ' is my main read right now.' + (r ? ' ' + cap(r) + '.' : ''), 'Can someone ask ' + nm(tN.p) + ' to explain that?']); }
+  const q = quietOne(b); if (q && q.id !== b.id && Math.random() < .7) return finalize(b, [nm(q) + ", you've been quiet. What is your read?", 'I want to hear from ' + nm(q) + ' before we decide anything.']);
+  if (!alive.length) return null;
+  const target = alive[Math.floor(Math.random() * alive.length)];
+  const general = [
+    'Can we get a few more people talking before the vote?',
+    'I do not want us rushing into a random vote.',
+    'Someone needs to explain their reasoning instead of just repeating a name.',
+    'We are running out of time. What are people actually thinking?',
+    'I am listening, but I need something more solid before I commit.',
+    'The quiet players should give us something to work with.',
+    'A quick vote without discussion is exactly what the Mafia want.',
+    'I want to compare everyone’s stories before I settle on a side.',
+    'Has anyone noticed a contradiction in what people have said?',
+    'I am not locking my vote until I hear a proper explanation.'
+  ];
+  const directed = [
+    'What is your read on the room, ' + nm(target) + '?',
+    nm(target) + ', who are you leaning toward right now?',
+    'I want to hear ' + nm(target) + ' explain their last vote.',
+    'Does anyone else find ' + nm(target) + ' a little hard to read?'
+  ];
+  return finalize(b, Math.random() < .62 ? general : directed);
 }
 
 /* ---------- reply routing: players first, the named bot must answer ---------- */
@@ -570,9 +591,9 @@ function planReply(ev){
  const Bn=B(),now=Date.now(),spk=P(ev.sp);if(!spk||!spk.alive){ev.done=true;return false;}if(ev.pendingId)return false;
  const bots=G.players.filter(p=>p.bot&&p.alive&&!p.gone&&p.id!==ev.sp);if(ev.todo===undefined)ev.todo=(ev.rec.addr||[]).slice(0,2);
  ev.todo=ev.todo.filter(id=>bots.some(b=>b.id===id));let addrAll=bots.filter(x=>ev.todo.includes(x.id));if(!addrAll.length&&ev.todo.length)ev.todo=[];
- if(ev.react===undefined){const base=ev.human?.6:.22,quiet=['general','agree','disagree','self'].includes(ev.rec.k)?.4:1;ev.react=addrAll.length?true:(ev.depth<2&&Math.random()<base*quiet*Math.min(1.4,pace()));}
+ if(ev.react===undefined){const base=ev.human?.92:.48,quiet=['general','agree','disagree','self'].includes(ev.rec.k)?.75:1;ev.react=addrAll.length?true:(ev.depth<3&&Math.random()<base*quiet*Math.min(1.4,pace()));}
  if(!ev.react){ev.done=true;return false;}let resp=null;if(addrAll.length)resp=addrAll.find(x=>!isBusy(x));
- else{if(now-Bn.lastSay<6000)return false;const cands=bots.filter(x=>!isBusy(x)&&now-(M(x).pbAt||0)>4000);if(!cands.length)return false;const tg=ev.rec.t[0],wts=cands.map(x=>{const m=M(x);let w=1+Math.abs(m.sus[tg]||0)*2+T(x).talk;if(isM(x.role)&&tg&&mate(x,tg))w+=2;return w;});let r=Math.random()*wts.reduce((a,c)=>a+c,0),i=0;while(i<wts.length-1&&(r-=wts[i])>0)i++;resp=cands[i];if(resp)ev.todo=[resp.id];}
+ else{if(now-Bn.lastSay<2800)return false;const cands=bots.filter(x=>!isBusy(x)&&now-(M(x).pbAt||0)>2500);if(!cands.length)return false;const tg=ev.rec.t[0],wts=cands.map(x=>{const m=M(x);let w=1+Math.abs(m.sus[tg]||0)*2+T(x).talk;if(isM(x.role)&&tg&&mate(x,tg))w+=2;return w;});let r=Math.random()*wts.reduce((a,c)=>a+c,0),i=0;while(i<wts.length-1&&(r-=wts[i])>0)i++;resp=cands[i];if(resp)ev.todo=[resp.id];}
  if(!resp)return false;const cands=compose(resp,ev),text=cands.length?finalize(resp,cands):null;if(!text){ev.done=true;return false;}return schedule(resp,text,ev);
 }
 function rebuildFromTimeline(){const Bn=B();if(Bn.rebuilt)return;Bn.rebuilt=true;if(!Bn.nodes.length&&Array.isArray(G.timeline)){Bn.rebuilding=true;G.timeline.slice(-180).forEach(e=>{try{brainTL(e);}catch(x){}});Bn.rebuilding=false;Bn.rev++;if(isHost&&typeof queueSnap==='function')queueSnap();}}
