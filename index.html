@@ -666,7 +666,7 @@ ROLES.judge = ['Judge', 'Once per game: when exactly two players tie for executi
 ROLES.mayor = ['Mayor', 'Your vote counts double. Your identity stays secret.', '🏛️'];
 ROLES.rebel = ['Rebel', 'Once per game: refuse your own execution. You lose your next day vote.', '✊'];
 ROLES.oracle = ['Oracle', 'Once per game at night: learn whether two players are in the same faction.', '🔮'];
-ROLES.chef = ['Chef', 'Choose a faction to support. Each day, decide whether to poison one player’s meal.', '🍽️'];
+ROLES.chef = ['Chef', 'Poison one Town- or Mafia-aligned player each day. Your first successful poisoning locks you to the opposing faction.', '🍽️'];
 ROLES.scapegoat = ['Scapegoat', 'At night, sacrifice yourself to revive an eliminated special-role player. If they return, you become the Vampire Lord.', '🐐'];
 ROLES.hitman = ['Hitman', 'Town and Mafia bid for your service at match start. Choose which side to work for.', '🎯'];
 ROLES.vampirelord = ['Vampire Lord', 'Lead the Vampire faction. Convert one target by selecting them on two consecutive nights. Your death destroys the Vampire faction.', '🩸'];
@@ -3115,9 +3115,9 @@ function showExecutionReveal(r){
   const role=String(r.role||'Unknown role'), name=esc(r.name||'A player');
   const mafia=r.outcome==='mafia', vampire=r.outcome==='vampire', jester=r.outcome==='jester', granny=r.outcome==='granny';
   el.style.background=granny?'radial-gradient(ellipse at center,#68451b 0%,#24190d 58%,#080604 100%)':mafia?'radial-gradient(ellipse at center,#17452f 0%,#101b16 58%,#050807 100%)':jester?'radial-gradient(ellipse at center,#45204b 0%,#1a1020 58%,#050505 100%)':'radial-gradient(ellipse at center,#482027 0%,#1b1014 58%,#050505 100%)';
-  const stamp=granny?'👵 GRANNY STRIKES!':mafia?'🎉 THE TOWN GOT IT RIGHT!':jester?'🤡 A TERRIBLE TWIST!':'💔 A TRAGIC MISTAKE';
-  const headline=granny?'WRONG HOUSE, MAFIA!':mafia?'MAFIA EXPOSED!':jester?'THE JESTER WINS!':'THE WRONG PERSON…';
-  const message=granny?'The Mafia picked the wrong house. Granny sent them packing.':mafia?'One of the Mafia has been caught. The town erupts in celebration — justice, at last!':jester?'The Jester fooled the entire town. This was their plan all along.':'They were innocent. The town has lost one of its own… and the Mafia are still hiding among you.';
+  const stamp=granny?'👵 GRANNY STRIKES!':mafia?'🎉 THE TOWN GOT IT RIGHT!':vampire?'🩸 A MONSTER EXPOSED!':jester?'🤡 A TERRIBLE TWIST!':'💔 A TRAGIC MISTAKE';
+  const headline=granny?'WRONG HOUSE, MAFIA!':mafia?'MAFIA EXPOSED!':vampire?'VAMPIRE FACTION EXPOSED!':jester?'THE JESTER WINS!':'THE WRONG PERSON…';
+  const message=granny?'The Mafia picked the wrong house. Granny sent them packing.':mafia?'One of the Mafia has been caught. The town erupts in celebration — justice, at last!':vampire?'One of the Vampire faction has been uncovered. A monster was hiding among you.':jester?'The Jester fooled the entire town. This was their plan all along.':'They were innocent. The town has lost one of its own… and the Mafia are still hiding among you.';
   playNarratorClip(granny?'granny1.mp3':mafia?'dmr1.mp3':jester?'jr1.mp3':'tir1.mp3');
   const nameLine=granny?'WAS CAUGHT BY GRANNY':'WAS VOTED OUT';
   const roleVisible = r.revealRole !== false || granny, factionVisible = !roleVisible && (mafia || vampire);
