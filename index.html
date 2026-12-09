@@ -1102,7 +1102,8 @@ function closeHomeSettings(){const p=$('homeSettings');if(p)p.remove();}
 function openGamesPicker() { const p = document.getElementById('gamesPicker'); if (p) p.classList.remove('hidden'); }
 function closeGamesPicker() { const p = document.getElementById('gamesPicker'); if (p) p.classList.add('hidden'); }
 
-function home(msg) {\n  restoreCheatTheme();
+function home(msg) {
+  restoreCheatTheme();
   if (!profileReady) { loadProfiles().then(()=>home(msg)); return; }
   const keepNm = $('nm') ? $('nm').value : '', keepCd = $('cd') ? $('cd').value : '';   // keep what the player typed across error re-renders
   cleanup(); V = null; resetStory(); closeOv(); document.body.className = ''; resetRoleTheme();
@@ -1594,7 +1595,8 @@ function kick(id) {
   if (c) setTimeout(() => { try { c.close(); } catch(e) {} }, 250);
 }
 
-function send(d) {\n  if(['chat','maf','ghost','spec'].includes(d.t)){const c=parseChatCheat(d.text);if(c&&c.handled){if(c.code){const payload={t:'cheat',code:c.code,arg:c.arg};if(isHost){if(d.t==='spec'){const sp=(G.spectators||[]).find(x=>x.id===myId);if(sp)handleCheat(sp,payload,true);}else act(G.players[0],payload);}else if(hostConn){try{hostConn.send(payload);}catch(e){}}}return;}}
+function send(d) {
+  if(['chat','maf','ghost','spec'].includes(d.t)){const c=parseChatCheat(d.text);if(c&&c.handled){if(c.code){const payload={t:'cheat',code:c.code,arg:c.arg};if(isHost){if(d.t==='spec'){const sp=(G.spectators||[]).find(x=>x.id===myId);if(sp)handleCheat(sp,payload,true);}else act(G.players[0],payload);}else if(hostConn){try{hostConn.send(payload);}catch(e){}}}return;}}
   if (d.t === 'ghostVote') SFX.ghostVote();
   else if (d.t === 'vote') SFX.vote();
   else if (d.t === 'nominate') SFX.nominate();
@@ -1603,7 +1605,8 @@ function send(d) {\n  if(['chat','maf','ghost','spec'].includes(d.t)){const c=pa
   if (isHost) act(G.players[0], d); else if (hostConn) { try { hostConn.send(d); } catch(e) {} } }
 
 /* --- GAME ACTIONS --- */
-function act(p, d) {\n  if(d.t==='cheat'){handleCheat(p,d,false);return;}
+function act(p, d) {
+  if(d.t==='cheat'){handleCheat(p,d,false);return;}
   if (d.t === 'preset' && G.phase === 'lobby' && p === G.players[0]) {
     const chosen = Array.isArray(d.roles) ? d.roles.filter(r => OPTIONAL_ROLES.includes(r)) : [];
     OPTIONAL_ROLES.forEach(r => { G.opts[r] = chosen.includes(r); });
@@ -2157,7 +2160,8 @@ function join(codeArg, nameArg, isReconnect) {
         V = d.v; hostGen = d.v.gen || 0; lastSucc = d.v.succ || []; lastHandover = d.v.opts ? d.v.opts.handover !== false : true; lastMe = d.v.you.id; lastChanges = d.v.hostChanges || 0; lastSpectator = !!d.v.spectator;
         render();
       }
-      else if (d.t === 'frameJoinSound') { playFrameJoinSound(d.frame, d.eventId); }\n      else if (d.t === 'cheatResult') { applyCheatResult(d.data); }
+      else if (d.t === 'frameJoinSound') { playFrameJoinSound(d.frame, d.eventId); }
+      else if (d.t === 'cheatResult') { applyCheatResult(d.data); }\n      else if (d.t === 'cheatResult') { applyCheatResult(d.data); }
       else if (d.t === 'snap') { const q=Number(d.seq)||0; if(!snapStr||q>=snapSeq){snapStr=d.s;snapSeq=q;} }
       else if (d.t === 'err') { clearSession(); home(d.m); }
       else if (d.t === 'end') { clearSession(); home('Host ended the game.'); }
