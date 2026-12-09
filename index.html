@@ -3328,7 +3328,9 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
   window.addEventListener('load',async()=>{
     if(!('serviceWorker'in navigator)||!('MessageChannel'in window)||!navigator.onLine)return;
     const now=Date.now(),last=Number(localStorage.getItem(CHECK_KEY)||0);
-    if(last&&now-last<CHECK_INTERVAL)return;
+    // First visit establishes the two-hour timer; it does not force a download.
+    if(!last){localStorage.setItem(CHECK_KEY,String(now));return;}
+    if(now-last<CHECK_INTERVAL)return;
     // Save first so a failed/slow refresh cannot create a reload loop.
     localStorage.setItem(CHECK_KEY,String(now));
     try{
