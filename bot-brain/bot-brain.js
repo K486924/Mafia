@@ -32,11 +32,11 @@ function B() {
   if (!G) return null;
   const fresh = !G.brain || G.brain.mid !== G.matchId;
   if (fresh) {
-    G.brain = {schema:3,mid:G.matchId,n:1,seq:0,rev:0,nodes:[],evidenceIndex:{},claimHistory:{},minds:{},q:[],pending:[],sentIds:[],claims:{},contest:{},liar:{},dead:{},foc:{},unlocks:{roles:{}},prev:null,lastT:null,lastSay:0,depth:0,lastPhase:'',hostGen:G.hostGen||0,rebuilt:false,finalized:false};
+    G.brain = {schema:3,mid:G.matchId,n:1,seq:0,rev:0,nodes:[],evidenceIndex:{},claimHistory:{},dialogue:{},minds:{},q:[],pending:[],sentIds:[],claims:{},contest:{},liar:{},dead:{},foc:{},unlocks:{roles:{}},prev:null,lastT:null,lastSay:0,depth:0,lastPhase:'',hostGen:G.hostGen||0,rebuilt:false,finalized:false};
     if (W.MafiaRelationships) W.MafiaRelationships.seed(G,G.brain);
   }
   const b=G.brain;b.schema=3;
-  if(!Array.isArray(b.nodes))b.nodes=[];if(!b.evidenceIndex||typeof b.evidenceIndex!=='object')b.evidenceIndex={};if(!b.claimHistory||typeof b.claimHistory!=='object')b.claimHistory={};if(!b.minds||typeof b.minds!=='object')b.minds={};if(!Array.isArray(b.q))b.q=[];
+  if(!Array.isArray(b.nodes))b.nodes=[];if(!b.evidenceIndex||typeof b.evidenceIndex!=='object')b.evidenceIndex={};if(!b.claimHistory||typeof b.claimHistory!=='object')b.claimHistory={};if(!b.dialogue||typeof b.dialogue!=='object')b.dialogue={};if(!b.minds||typeof b.minds!=='object')b.minds={};if(!Array.isArray(b.q))b.q=[];
   if(!Array.isArray(b.pending))b.pending=[];if(!Array.isArray(b.sentIds))b.sentIds=[];
   ['claims','contest','liar','dead','foc'].forEach(k=>{if(!b[k])b[k]={};});
   if(!b.unlocks)b.unlocks={roles:{}};if(!b.unlocks.roles)b.unlocks.roles={};
@@ -185,6 +185,22 @@ function parse(spk, text) {
   } else hits.forEach(h => { if (bots.includes(h.id) && (h.i <= 1 || tset.has(h.id))) rec.addr.push(h.id); });
   if (Bn.prev && bots.includes(Bn.prev) && w.some(x => YOUW.has(x))) rec.addr.push(Bn.prev);
   rec.addr = [...new Set(rec.addr)];
+  // Interpret agreement and disagreement against the immediately preceding public statement.
+  const prevTalk=Bn.dialogue&&Bn.dialogue.last||null;
+  const explicitAgree=/\b(i agree|agree with|exactly|thats right|that is right|youre right|you are right|same here|same thing|well said|facts|true)\b/.test(low);
+  const explicitDisagree=/\b(i disagree|dont agree|do not agree|not necessarily|thats wrong|that is wrong|youre wrong|you are wrong|not true|i dont think so|i do not think so|no way)\b/.test(low);
+  const correction=/\b(i was wrong|my mistake|i take that back|i was mistaken|correction|i meant|let me correct)\b/.test(low);
+  const sarcasm=/\b(yeah right|sure buddy|totally believable|what a genius|great logic)\b/.test(low);
+  if(explicitAgree||explicitDisagree){
+    rec.k=explicitAgree?'agree':'disagree';
+    rec.agreesWith=prevTalk&&prevTalk.spk!==spk.id?prevTalk.spk:null;
+    if(!rec.t.length&&prevTalk&&prevTalk.t)rec.t=prevTalk.t.slice(0,3);
+    rec.contextKind=prevTalk?prevTalk.k:null;
+    rec.contextSpeaker=prevTalk?prevTalk.spk:null;
+    rec.contextText=prevTalk?prevTalk.text.slice(0,180):null;
+  }
+  if(correction){rec.k='correction';rec.correction=true;}
+  if(sarcasm){rec.k='sarcasm';rec.sarcasm=true;}
   // decide the main kind
   if (rec.res) rec.k = 'result';
   else if (rec.claim) rec.k = 'claim';
@@ -206,6 +222,19 @@ function hear(spk,rec,access){
  bots.forEach(b=>{const m=M(b),tr=T(b);
   if(rec.k==='accuse'||rec.k==='push')rec.t.forEach(t=>{if(t===b.id){m.mood.anger=clamp(m.mood.anger+.22,0,1);m.mood.anx=clamp(m.mood.anx+.1,0,1);m.grudge[spk.id]=clamp((m.grudge[spk.id]||0)+.25*(.5+tr.grudgy),0,1);if(!spk.bot&&W.MafiaRelationships)W.MafiaRelationships.record(G,b,spk,'accuse');if(!mate(b,spk.id))addSus(m,spk.id,.06);}else if(!mate(b,t))addSus(m,t,.08*rec.str*(1+(m.trust[spk.id]||0)*.5)*(1-tr.stubborn*.3));const key=spk.id+':'+t,old=m.stance[key];if(old&&old!=='acc'){addSus(m,spk.id,.12);const r=m.reads[spk.id]=m.reads[spk.id]||{flips:0};r.flips++;addNode({kind:'contradiction',who:spk.id,target:t,text:nm(spk)+' changed their stance on '+ref(t),w:.8});}m.stance[key]='acc';});
   else if(rec.k==='vouch'||rec.k==='protect')rec.t.forEach(t=>{if(t===b.id){m.trust[spk.id]=clamp((m.trust[spk.id]||0)+.12,-1,1);m.mood.conf=clamp(m.mood.conf+.05,0,1);if(!spk.bot&&W.MafiaRelationships)W.MafiaRelationships.record(G,b,spk,rec.k);}else if(!mate(b,t))addSus(m,t,-.06*rec.str);const key=spk.id+':'+t,old=m.stance[key];if(old&&old!=='vouch'){addSus(m,spk.id,.12);const r=m.reads[spk.id]=m.reads[spk.id]||{flips:0};r.flips++;addNode({kind:'contradiction',who:spk.id,target:t,text:nm(spk)+' changed their stance on '+ref(t),w:.8});}m.stance[key]='vouch';});
+  else if(rec.k==='agree'||rec.k==='disagree'){
+   bots.forEach(b=>{const m=M(b),source=rec.contextSpeaker||rec.agreesWith;
+    if(source&&source!==b.id&&source!==spk.id)m.trust[source]=clamp((m.trust[source]||0)+(rec.k==='agree'?.035:-.025),-1,1);
+    (rec.t||[]).forEach(t=>{if(t===b.id)return;const a=rec.contextKind==='accuse'||rec.contextKind==='push',d=rec.contextKind==='vouch'||rec.contextKind==='protect';
+      if(rec.k==='agree'&&a&&!mate(b,t))addSus(m,t,.035*rec.str);
+      else if(rec.k==='agree'&&d&&!mate(b,t))addSus(m,t,-.025*rec.str);
+      else if(rec.k==='disagree'&&a&&!mate(b,t))addSus(m,t,-.025*rec.str);
+      else if(rec.k==='disagree'&&d&&!mate(b,t))addSus(m,t,.025*rec.str);
+    });
+   });
+  } else if(rec.k==='correction'){
+   bots.forEach(b=>{const m=M(b);addSus(m,spk.id,-.025);m.trust[spk.id]=clamp((m.trust[spk.id]||0)+.025,-1,1);});
+  }
   else if(rec.k==='result'&&rec.res&&rec.res.kind==='inv'){const cred=.5+(m.trust[spk.id]||0)*.3-((Bn.contest[rec.claim]||[]).includes(spk.id)?.25:0);if(rec.res.target!==b.id&&!mate(b,rec.res.target))addSus(m,rec.res.target,(rec.res.verdict==='mafia'?.22:-.15)*cred);}
  });dirty();
 }
@@ -250,6 +279,11 @@ function brainAct(p,d){
 }
 function brainHear(spk,message,access){
  if(!spk||!message||(!access&&!DAYISH.includes(G.phase)))return;const Bn=B(),rec=parse(spk,message);
+ Bn.dialogue=Bn.dialogue||{};
+ if(rec.k==='agree'||rec.k==='disagree'||rec.k==='correction'||rec.k==='sarcasm'){
+  const prior=Bn.dialogue.last;
+  if(prior&&prior.spk!==spk.id){rec.contextKind=prior.k;rec.contextSpeaker=prior.spk;rec.contextText=prior.text.slice(0,180);if(!rec.t.length&&prior.t)rec.t=prior.t.slice(0,3);}
+ }
  if(W.MafiaRoleKnowledge)rec.roleIntent=W.MafiaRoleKnowledge.interpret(G,spk,message,rec);
  const w=rec.res?.9:rec.claim?.8:(rec.k==='accuse'||rec.k==='push')?.55+.3*rec.str:rec.k==='vouch'?.5:rec.k==='question'?.4:.3;
  const x={k:rec.k,pol:rec.pol,str:rec.str,claim:rec.claim,res:rec.res,t:rec.t},targets=rec.t.length?rec.t.slice(0,3):[null],lock=access&&access.team?{team:true}:access&&access.ghost?{ghost:true}:null;
@@ -257,7 +291,7 @@ function brainHear(spk,message,access){
  if(access&&access.team){hear(spk,rec,{team:true});dirty();return;}if(access&&access.ghost){hear(spk,rec,{ghost:true});dirty();return;}
  if(rec.claim&&['detective','doctor','guard','oracle'].includes(rec.claim)&&(rec.k==='claim'||rec.k==='result'))G.players.filter(p=>p.bot&&p.alive&&!p.gone&&p.id!==spk.id&&p.role===rec.claim).reverse().forEach(p=>rec.addr.unshift(p.id));
  rec.addr=[...new Set(rec.addr)];if(rec.k!=='question')hear(spk,rec);Bn.prev=spk.id;if(rec.t[0]){Bn.foc[spk.id]=rec.t[0];Bn.lastT=rec.t[0];}
- Bn.q.push({id:Bn.n++,sp:spk.id,human:!spk.bot,rec,at:Date.now(),round:G.round,done:false,react:undefined,depth:Bn.depth||0});if(Bn.q.length>24)Bn.q.shift();dirty();
+ Bn.q.push({id:Bn.n++,sp:spk.id,human:!spk.bot,rec,at:Date.now(),round:G.round,done:false,react:undefined,depth:Bn.depth||0});if(Bn.q.length>24)Bn.q.shift();Bn.dialogue.last={spk:spk.id,k:rec.k,t:(rec.t||[]).slice(0,3),text:rec.text.slice(0,180),round:G.round};dirty();
 }
 
 /* ---------- reasons come from real memory, never invented ---------- */
@@ -382,6 +416,18 @@ function compose(b, ev) {
     } else if ((m.sus[t0] || 0) > .15) out.push(tN + ' is on my list too.' + why(t0));
     else if ((m.sus[t0] || 0) < -.1) out.push("I don't see it with " + tN + ', ' + sN + '. What is the evidence?');
     else out.push('Why ' + tN + '? What did I miss?');
+  } else if(k==='agree'){
+    if(rec.contextKind==='accuse'||rec.contextKind==='push')out.push('I see the same concern about '+tN+'. What matters is whether we can back it up.');
+    else if(rec.contextKind==='vouch'||rec.contextKind==='protect')out.push('I agree that '+tN+' deserves a fair chance. We should still check the evidence.');
+    else out.push('I agree with '+sN+' on that point, though I want to keep the evidence separate from certainty.');
+  } else if(k==='disagree'){
+    if(rec.contextKind==='accuse'||rec.contextKind==='push')out.push('I am not convinced by that accusation against '+tN+'. What is the actual evidence?');
+    else if(rec.contextKind==='vouch'||rec.contextKind==='protect')out.push('I would not clear '+tN+' just yet. A defence is not proof.');
+    else out.push('I see it differently, '+sN+'. Can you explain what makes you certain?');
+  } else if(k==='correction'){
+    out.push('That correction matters. I would rather update my read than keep repeating something that was wrong.');
+  } else if(k==='sarcasm'){
+    out.push('I cannot tell whether that was serious. What is your actual point?');
   } else if (k === 'self') {
     if ((m.sus[rec.spk] || 0) > .2) out.push('That is what everyone says, ' + sN + '.'); else out.push('Okay. Your votes will tell us.');
   } else out.push('Fair point.', 'Hmm.', 'Could be.');
