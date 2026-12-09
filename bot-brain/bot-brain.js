@@ -250,6 +250,7 @@ function brainAct(p,d){
 }
 function brainHear(spk,message,access){
  if(!spk||!message||(!access&&!DAYISH.includes(G.phase)))return;const Bn=B(),rec=parse(spk,message);
+ if(W.MafiaRoleKnowledge)rec.roleIntent=W.MafiaRoleKnowledge.interpret(G,spk,message,rec);
  const w=rec.res?.9:rec.claim?.8:(rec.k==='accuse'||rec.k==='push')?.55+.3*rec.str:rec.k==='vouch'?.5:rec.k==='question'?.4:.3;
  const x={k:rec.k,pol:rec.pol,str:rec.str,claim:rec.claim,res:rec.res,t:rec.t},targets=rec.t.length?rec.t.slice(0,3):[null],lock=access&&access.team?{team:true}:access&&access.ghost?{ghost:true}:null;
  targets.forEach(t=>addNode({kind:'chat',who:spk.id,target:t,text:rec.text.slice(0,120),w,lock,x}));
@@ -321,6 +322,7 @@ function compose(b, ev) {
   const t0 = rec.t[0], tN = t0 ? ref(t0) : 'them', mine = rec.t.includes(b.id), angry = m.mood.anger > .5, topS = topSuspect(b, [rec.spk]);
   const why = id => { const r = reasonFor(b, id); return r ? ' ' + cap(r) + '.' : ''; };
   const out = [];
+  if(W.MafiaRoleKnowledge)out.push(...W.MafiaRoleKnowledge.responses(G,b,rec));
   const k = rec.k;
   if ((k === 'accuse' || k === 'push') && mine) {
     const vt = F.vote && P(F.vote.t) && F.vote.why ? ' I voted ' + ref(F.vote.t) + ' because ' + F.vote.why + '.' : '';
