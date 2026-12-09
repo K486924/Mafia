@@ -260,10 +260,41 @@ function brainHear(spk,message,access){
 }
 
 /* ---------- reasons come from real memory, never invented ---------- */
+/* Evidence-weighted deductions are recomputed from only the evidence this bot can access. */
+function deductionFor(b,tid){
+ const m=M(b),visible=knowledgeFor(b).filter(n=>n.who===tid||n.target===tid),now=G.round;
+ let support=0,against=0,proof=null,claims=[],reasons=[];
+ visible.forEach(n=>{
+  if(n.kind==='reveal'&&n.target===tid&&n.x&&n.x.role){proof=n.x.role;return;}
+  if(n.kind==='inv'&&n.target===tid&&n.x&&typeof n.x.mafia==='boolean'){proof=n.x.mafia?'mafia':'clean';return;}
+  if(n.kind==='chat'&&n.who===tid&&n.x&&n.x.claim){
+   claims.push({role:n.x.claim,day:n.day,seq:n.seq});
+  }
+  if(n.kind==='chat'&&n.target===tid&&n.x){
+   const age=Math.max(0,now-(n.day||now)),decay=1/(1+age*.12);
+   const strength=Math.max(.15,Math.min(1,n.x.str||.5))*decay;
+   if(n.x.k==='accuse'||n.x.k==='push'){support+=strength*.22;if(reasons.length<3)reasons.push('accusation');}
+   else if(n.x.k==='vouch'||n.x.k==='protect'){against+=strength*.18;if(reasons.length<3)reasons.push('defence');}
+  }
+  if(n.kind==='contradiction'&&n.who===tid){support+=.55;if(reasons.length<3)reasons.push('contradictory statement');}
+ });
+ const distinctClaims=[...new Set(claims.map(c=>c.role))];
+ if(distinctClaims.length>1){support+=Math.min(.8,(distinctClaims.length-1)*.4);reasons.unshift('changed role claim');}
+ const net=proof==='mafia'?1:proof==='clean'?-1:Math.max(-.85,Math.min(.85,support-against));
+ const confidence=proof?1:Math.min(.9,Math.abs(net)*.72+Math.min(.18,(support+against)*.08));
+ const status=proof?(proof==='mafia'?'confirmed-mafia':'confirmed-clean'):Math.abs(net)<.12?'uncertain':net>0?'suspicious':'lean-clean';
+ const result={score:net,confidence,status,reasons:[...new Set(reasons)].slice(0,3),proof:proof||null,updatedRound:now,evidenceCount:visible.length};
+ m.deductions=m.deductions||{};
+ m.deductions[tid]=result;
+ return result;
+}
 function reasonFor(b,tid){
- const m=M(b),Bn=B(),tN=ref(tid),rs=recall(b,tid,8).map(r=>r.n),flips=(m.reads[tid]&&m.reads[tid].flips)||0,heat=heatOf(tid);
- const acc=rs.filter(n=>n.kind==='chat'&&n.x&&n.x.pol<0&&n.target===tid&&n.who&&n.who!==b.id);
- if(Bn.liar[tid])return tN+"'s claim was exposed";if(Object.values(Bn.contest).some(a=>a.includes(tid)))return tN+"'s role claim doesn't line up with the other claim";if(flips>0)return tN+' flipped their story';if(heat>=2)return heat+' people are already on '+tN;if(acc.length>=2)return 'a few people called out '+tN;if(acc[0]&&P(acc[0].who))return nm(P(acc[0].who))+' called out '+tN;
+ const m=M(b),Bn=B(),tN=ref(tid),rs=recall(b,tid,8).map(r=>r.n),flips=(m.reads[tid]&&m.reads[tid].flips)||0,heat=heatOf(tid),ded=deductionFor(b,tid);
+ if(ded.proof==='mafia')return tN+' was confirmed Mafia by evidence I can access';if(ded.proof==='clean')return tN+' was cleared by evidence I can access';
+ if(ded.reasons.includes('changed role claim'))return tN+' changed their role claim';if(Bn.liar[tid]&&ded.confidence>.25)return tN+"'s claim was contradicted";
+ if(flips>0)return tN+' flipped their story';if(ded.score>.2&&ded.reasons.length)return tN+' drew suspicion from '+ded.reasons.join(' and ');
+ if(ded.score<-.2&&ded.reasons.length)return tN+' received support from '+ded.reasons.join(' and ');
+ if(heat>=2)return heat+' people are already on '+tN;
  const vis=knowledgeFor(b),spoke=vis.filter(n=>n.kind==='chat'&&n.who===tid&&n.day>=G.round-1).length,total=vis.filter(n=>n.kind==='chat'&&n.day>=G.round-1).length;
  if(spoke===0&&total>6)return tN+' has barely said anything';if((m.grudge[tid]||0)>.3)return tN+' came after me earlier';return null;
 }
@@ -520,7 +551,11 @@ W.botScore = function (b, id) {
   try {
     const m = G && G.brain && G.brain.minds && G.brain.minds[b.id];
     if (m) {
+      const deduction=deductionFor(b,id);
       s += (m.sus[id] || 0) * 30 + (m.grudge[id] || 0) * 10;
+      if(deduction.proof==='mafia')s+=48;
+      else if(deduction.proof==='clean')s-=48;
+      else s+=deduction.score*18*deduction.confidence;
        const rel = m.relationships || {};
        s += (rel.hostility && rel.hostility[id] || 0) * 14;
        s -= (rel.goodwill && rel.goodwill[id] || 0) * 12;
