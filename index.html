@@ -987,6 +987,21 @@ function pulseBgmHeartbeat(intensity) {
     });
   } catch(e) {}
 }
+function playBgmEliminationCue() {
+  if (!bgmHeartbeatContext || bgmHeartbeatContext.state !== 'running' || !SFX.isEnabled()) return;
+  const notes = [293.66, 220.00, 174.61, 146.83];
+  const now = bgmHeartbeatContext.currentTime;
+  notes.forEach((frequency, i) => {
+    const t = now + i * 0.24, osc = bgmHeartbeatContext.createOscillator(), gain = bgmHeartbeatContext.createGain();
+    osc.type = 'triangle'; osc.frequency.setValueAtTime(frequency, t);
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.linearRampToValueAtTime(0.045, t + 0.035);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.22);
+    osc.connect(gain); gain.connect(bgmHeartbeatContext.destination);
+    osc.start(t); osc.stop(t + 0.24);
+    osc.onended = () => { try { osc.disconnect(); gain.disconnect(); } catch(e) {} };
+  });
+}
 function rampGameBgm(rate, volume, duration = 1400) {
   if (!gameBgm) return;
   bgmTargetRate = rate; bgmTargetVolume = volume;
@@ -2871,6 +2886,7 @@ function syncGameBgm(v) {
   } else stopBgmHeartbeat();
   if (v.executionReveal && v.executionReveal.id && v.executionReveal.id !== bgmLastExecutionCue) {
     bgmLastExecutionCue = v.executionReveal.id;
+    playBgmEliminationCue();
     bgmCueUntil = performance.now() + 2600; setTimeout(() => { if (V) syncGameBgm(V); }, 2700);
   }
   if (performance.now() < bgmCueUntil) volume = Math.min(volume, 0.055);
@@ -2880,6 +2896,17 @@ function syncGameBgm(v) {
     rampGameBgm(rate, volume, phase === 'lobby' ? 1800 : 1200);
   }
 }
+document.addEventListener('pointerdown', () => {
+  if (V) syncGameBgm(V);
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (AC && !bgmHeartbeatContext) bgmHeartbeatContext = new AC();
+    if (bgmHeartbeatContext && bgmHeartbeatContext.state === 'suspended') bgmHeartbeatContext.resume().catch(()=>{});
+  } catch(e) {}
+}, {passive:true, capture:true});
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && V) syncGameBgm(V);
+});
 function fadeVictoryAudio() {
   if (!victoryAudio) return;
   const audio = victoryAudio, startVolume = audio.volume, start = performance.now(), duration = 450;
