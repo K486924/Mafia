@@ -685,7 +685,7 @@ try { if (localStorage.getItem('mafia-muted') === '1') SFX.setEnabled(false); } 
 // Capture the first gesture before inline Create/Join/Play handlers run, so
 // their frame audio is inside the browser's user-activation window.
 ['click', 'touchstart', 'keydown'].forEach(ev => {
-  document.addEventListener(ev, () => { SFX.unlock(); unlockFrameJoinAudio(); }, { once: true, passive: true, capture: true });
+  document.addEventListener(ev, () => { SFX.unlock(); unlockFrameJoinAudio(); if (V) syncGameBgm(V); if (bgmHeartbeatContext && bgmHeartbeatContext.state === 'suspended') bgmHeartbeatContext.resume().catch(()=>{}); }, { once: true, passive: true, capture: true });
   document.addEventListener(ev, retryPendingFrameJoinSounds, { passive: true, capture: true });
 });
 
@@ -960,6 +960,48 @@ let chatExpanded = true, chatUnread = 0, chatSeenSig = '', chatSeenN = 0, chatSe
 let soundPhase = '', soundLog = 0, soundChatN = 0, soundGhostN = 0, soundMafN = 0, soundPromptKey = '', soundInfoKey = '', soundWhisperKey = '', soundPlayerCount = 0, soundDcKey = '', soundInit = false;
 let victorySplashMatch = '', victorySplashTimer = null, victoryAudio = null, victoryFadeFrame = null;
 let gameBgm = null;
+let bgmPhaseKey = '', bgmTargetRate = 1, bgmTargetVolume = 0.35, bgmRampFrame = 0;
+let bgmHeartbeatContext = null, bgmHeartbeatLast = 0, bgmHeartbeatActive = false;
+let bgmLastExecutionCue = '', bgmCueUntil = 0;
+function stopBgmHeartbeat() { bgmHeartbeatActive = false; bgmHeartbeatLast = 0; }
+function pulseBgmHeartbeat(intensity) {
+  if (!bgmHeartbeatActive || !SFX.isEnabled()) return;
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return;
+  try {
+    if (!bgmHeartbeatContext) bgmHeartbeatContext = new AC();
+    if (bgmHeartbeatContext.state === 'suspended') return;
+    const now = bgmHeartbeatContext.currentTime;
+    if (now - bgmHeartbeatLast < 0.58) return;
+    bgmHeartbeatLast = now;
+    const amp = Math.max(0.018, Math.min(0.10, intensity));
+    [0, 0.14].forEach((delay, i) => {
+      const t = now + delay, osc = bgmHeartbeatContext.createOscillator(), gain = bgmHeartbeatContext.createGain();
+      osc.type = 'sine'; osc.frequency.setValueAtTime(i ? 48 : 58, t);
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.linearRampToValueAtTime(amp * (i ? 0.58 : 1), t + 0.025);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.19);
+      osc.connect(gain); gain.connect(bgmHeartbeatContext.destination);
+      osc.start(t); osc.stop(t + 0.21);
+      osc.onended = () => { try { osc.disconnect(); gain.disconnect(); } catch(e) {} };
+    });
+  } catch(e) {}
+}
+function rampGameBgm(rate, volume, duration = 1400) {
+  if (!gameBgm) return;
+  bgmTargetRate = rate; bgmTargetVolume = volume;
+  if (bgmRampFrame) cancelAnimationFrame(bgmRampFrame);
+  const start = performance.now(), fromRate = Number(gameBgm.playbackRate) || 1, fromVolume = Number(gameBgm.volume) || 0;
+  const frame = now => {
+    const p = Math.min(1, (now - start) / duration), eased = p * p * (3 - 2 * p);
+    try {
+      gameBgm.playbackRate = fromRate + (rate - fromRate) * eased;
+      gameBgm.volume = Math.max(0, Math.min(1, fromVolume + (volume - fromVolume) * eased));
+    } catch(e) {}
+    if (p < 1) bgmRampFrame = requestAnimationFrame(frame); else bgmRampFrame = 0;
+  };
+  bgmRampFrame = requestAnimationFrame(frame);
+}
 let peer, isHost = false, myId, myName, hostConn, G = null, V = null, code = '', sess = 0, busy = false;
 let lastHostMsg = Date.now(), lastHbSent = 0;
 let lastHandover = true, hostGen = 0, snapStr = null, snapSeq = 0, claimTimer = null, lostAt = 0, snapTimer = null, lastSucc = [], lastMe = null, lastChanges = 0, lastSpectator = false, whisperSeen = '', specDomSig = '';
@@ -1124,7 +1166,7 @@ function home(msg) {
   restoreCheatTheme();
   if (!profileReady) { loadProfiles().then(()=>home(msg)); return; }
   const keepNm = $('nm') ? $('nm').value : '', keepCd = $('cd') ? $('cd').value : '';   // keep what the player typed across error re-renders
-  cleanup(); V = null; resetStory(); closeOv(); document.body.className = ''; resetRoleTheme();
+  cleanup(); syncGameBgm(null); V = null; resetStory(); closeOv(); document.body.className = ''; resetRoleTheme();
   clearTimeout(rcTimer); clearTimeout(claimTimer); snapStr = null;
   const se = loadSession();
   let displaced = false; try { displaced = !!se && sessionStorage.getItem('mafia-displaced') === se.code; } catch(e) {}
@@ -2786,11 +2828,57 @@ function btns(v, t) {
 }
 
 function syncGameBgm(v) {
-  const playing = !!v && v.phase !== 'lobby' && v.phase !== 'over';
-  if (!playing) { if (gameBgm && !gameBgm.paused) { gameBgm.pause(); gameBgm.currentTime = 0; } return; }
-  if (!SFX.isEnabled()) { if (gameBgm && !gameBgm.paused) gameBgm.pause(); return; }
-  if (!gameBgm) { gameBgm = new Audio('./audio/bgm.mp3'); gameBgm.loop = true; gameBgm.volume = 0.35; gameBgm.preload = 'auto'; }
-  if (gameBgm.paused) { const p = gameBgm.play(); if (p && p.catch) p.catch(()=>{}); }
+  const playing = !!v && v.phase !== 'over';
+  if (!playing || !SFX.isEnabled()) {
+    stopBgmHeartbeat();
+    if (bgmRampFrame) { cancelAnimationFrame(bgmRampFrame); bgmRampFrame = 0; }
+    if (gameBgm && !gameBgm.paused) { gameBgm.pause(); gameBgm.currentTime = 0; }
+    bgmPhaseKey = '';
+    return;
+  }
+  if (!gameBgm) {
+    gameBgm = new Audio('./audio/bgm.mp3');
+    gameBgm.loop = true; gameBgm.volume = 0; gameBgm.playbackRate = 1;
+    gameBgm.preload = 'auto';
+    gameBgm.addEventListener('error', () => console.warn('[BGM] Could not load ./audio/bgm.mp3'));
+  }
+  if (gameBgm.paused) {
+    const p = gameBgm.play();
+    if (p && p.catch) p.catch(() => {});
+  }
+  const phase = v.phase || 'night';
+  const left = Number.isFinite(+v.left) ? Math.max(0, +v.left / 1000) : null;
+  const phases = {
+    lobby:      { rate: 0.85, volume: 0.24 },
+    auction:    { rate: 0.95, volume: 0.27 },
+    night:      { rate: 0.95, volume: 0.27 },
+    discussion: { rate: 1.15, volume: 0.31 },
+    nomination: { rate: 1.30, volume: 0.34 },
+    defense:    { rate: 1.30, volume: 0.34 },
+    day:        { rate: 1.50, volume: 0.37 },
+    retrial:    { rate: 1.50, volume: 0.37 },
+    judge:      { rate: 1.30, volume: 0.33 },
+    rebel:      { rate: 1.30, volume: 0.33 },
+    shapeshift: { rate: 1.30, volume: 0.33 }
+  };
+  const settings = phases[phase] || phases.night;
+  let rate = settings.rate, volume = settings.volume;
+  if ((phase === 'day' || phase === 'retrial') && left !== null && left <= 10 && left > 0) {
+    const urgency = 1 - left / 10;
+    rate = 1.42 + urgency * 0.08;
+    bgmHeartbeatActive = true;
+    pulseBgmHeartbeat(0.025 + urgency * 0.065);
+  } else stopBgmHeartbeat();
+  if (v.executionReveal && v.executionReveal.id && v.executionReveal.id !== bgmLastExecutionCue) {
+    bgmLastExecutionCue = v.executionReveal.id;
+    bgmCueUntil = performance.now() + 2600;
+  }
+  if (performance.now() < bgmCueUntil) volume = Math.min(volume, 0.055);
+  const phaseKey = phase + ':' + (bgmCueUntil > performance.now() ? 'elimination' : (rate >= 1.49 ? 'climax' : 'base'));
+  if (phaseKey !== bgmPhaseKey || Math.abs(rate - bgmTargetRate) > 0.035 || Math.abs(volume - bgmTargetVolume) > 0.025) {
+    bgmPhaseKey = phaseKey;
+    rampGameBgm(rate, volume, phase === 'lobby' ? 1800 : 1200);
+  }
 }
 function fadeVictoryAudio() {
   if (!victoryAudio) return;
