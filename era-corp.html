@@ -3214,6 +3214,7 @@ const ps=gamePlayers(),me=myPlayer(),visible=scene==='suite'?ps.filter(p=>me&&p.
 visible.forEach((p,i)=>{
 if(!actors[p.id]){const d=destinationFor(p,i);actors[p.id]={x:d.x,y:d.y,tx:d.x,ty:d.y,room:d.room,next:rand(.2,1.2),seat:i};}
 const a=actors[p.id],d=destinationFor(p,i);
+if(me&&p.id===me.id&&scene!=='suite'&&a.room!==scene){a.room=scene;a.x=240;a.y=190;a.tx=240;a.ty=190;}
 if(p.bot&&(a.room!==d.room||Math.hypot(a.tx-d.x,a.ty-d.y)>18)){a.room=d.room;a.tx=d.x;a.ty=d.y;}
 });
 Object.keys(actors).forEach(id=>{if(!ps.some(p=>p.id===id))delete actors[id];});
