@@ -65,7 +65,7 @@ function addNode(o) {
   Bn.nodes.push(n);while(Bn.nodes.length>360){let i=Bn.nodes.findIndex(q=>!q.lock&&q.w<.7);if(i<0)i=0;Bn.nodes.splice(i,1);}dirty();return n;
 }
 function keysFor(b){const Bn=B(),keys=['public'];if(isM(b.role))keys.push('team:mafia');if(!b.alive)keys.push('ghost');Object.keys(Bn.unlocks.roles).forEach(id=>keys.push('revealed:'+id));return keys;}
-function canOpen(b,n){const l=n.lock;if(!l)return true;if(l.team)return isM(b.role);if(l.role)return l.id===b.id&&(!l.roleName||b.role===l.roleName);if(l.ghost)return !b.alive;if(l.ids)return l.ids.includes(b.id);if(l.key==='public')return true;if(l.key==='team:mafia')return isM(b.role);if(l.key&&l.key.indexOf('revealed:')===0)return !!B().unlocks.roles[l.key.slice(9)];return false;}
+function canOpen(b,n){const l=n.lock;if(W.MafiaKnowledge)return W.MafiaKnowledge.canReadEvidence(b,l,isM,B().unlocks);if(!l)return true;if(l.team)return isM(b.role);if(l.role)return l.id===b.id&&(!l.roleName||b.role===l.roleName);if(l.ghost)return !b.alive;if(l.ids)return l.ids.includes(b.id);if(l.key==='public')return true;if(l.key==='team:mafia')return isM(b.role);if(l.key&&l.key.indexOf('revealed:')===0)return !!B().unlocks.roles[l.key.slice(9)];return false;}
 function knowledgeFor(b){return B().nodes.filter(n=>canOpen(b,n)&&noticed(b,n));}
 function noticed(b, n) {
   if (n.w >= .8 || n.lock || n.who === b.id) return true;
