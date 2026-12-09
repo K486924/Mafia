@@ -11,6 +11,7 @@
 if (typeof window === 'undefined' || typeof G === 'undefined') return;
 const W = window;
 const DAYISH = ['discussion', 'nomination', 'defense', 'day', 'retrial'];
+const botsEnabled = () => !!(G && Array.isArray(G.players) && G.players.some(p => p.bot));
 
 /* ---------- tiny helpers ---------- */
 const hash01 = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } h ^= h >>> 13; h = Math.imul(h, 0x5bd1e995); h ^= h >>> 15; return (h >>> 0) / 4294967296; };
@@ -576,7 +577,7 @@ function planReply(ev){
 }
 function rebuildFromTimeline(){const Bn=B();if(Bn.rebuilt)return;Bn.rebuilt=true;if(!Bn.nodes.length&&Array.isArray(G.timeline)){Bn.rebuilding=true;G.timeline.slice(-180).forEach(e=>{try{brainTL(e);}catch(x){}});Bn.rebuilding=false;Bn.rev++;if(isHost&&typeof queueSnap==='function')queueSnap();}}
 function brainTick(){
- if(!G||!G.testMode||!isHost)return;const Bn=B();recoverBrain();rebuildFromTimeline();
+ if(!G||!botsEnabled()||!isHost)return;const Bn=B();recoverBrain();rebuildFromTimeline();
  if(G.phase==='over'){let changed=false;if(!Bn.finalized&&G.winner==='Mafia'&&G.shifterReveal){const sr=G.shifterReveal;Bn.unlocks.roles[sr.playerId]='shapeshifter';addNode({kind:'reveal',target:sr.playerId,text:'The Shapeshifter was '+sr.originalName,w:1,x:{role:'shapeshifter'}});Bn.finalized=true;changed=true;}if(Bn.pending.length){Bn.pending=[];changed=true;}if(changed)dirty();return;}
  if(G.phase==='lobby')return;phaseHook();if(G.botsPaused)return;if(!DAYISH.includes(G.phase))return;processPending();
  const now=Date.now();Bn.q=Bn.q.filter(e=>!e.done&&now-e.at<120000);Bn.q.slice().sort((a,c)=>(c.human-a.human)||(a.at-c.at)).some(planReply);proactive();
@@ -589,7 +590,7 @@ W.runBots = function () { guard(brainTick, 'tick')(); return _run.apply(this, ar
 W.botObserveChat = function (speaker, message) {
   const r = _boc.apply(this, arguments);
   try {
-    if (G && G.testMode && speaker) {
+    if (G && botsEnabled() && speaker) {
       const ev = (G.botTalkEvents || [])[(G.botTalkEvents || []).length - 1];
       if (ev && ev.speakerId === speaker.id && !ev.used) ev.used = true;   // the old template replies are retired; the brain answers instead
       brainHear(speaker, message);
@@ -616,9 +617,9 @@ W.botScore = function (b, id) {
   } catch (e) {}
   return s;
 };
-W.botChatLine = function (b, others) { try { if (G && G.testMode) { const t = spont(b, others); if (t) return t; } } catch (e) { console.warn('[botbrain] spont', e); } return _bcl.apply(this, arguments); };
-W.tl = function(e){const r=_tl.apply(this,arguments);try{if(G&&G.testMode&&e)brainTL(e);}catch(x){console.warn('[botbrain] tl',x);}return r;};
-W.act = function (p, d) { const r = _act.apply(this, arguments); try { if (G && G.testMode && p && d) brainAct(p, d); } catch (x) { console.warn('[botbrain] act', x); } return r; };
+W.botChatLine = function (b, others) { try { if (G && botsEnabled()) { const t = spont(b, others); if (t) return t; } } catch (e) { console.warn('[botbrain] spont', e); } return _bcl.apply(this, arguments); };
+W.tl = function(e){const r=_tl.apply(this,arguments);try{if(G&&botsEnabled()&&e)brainTL(e);}catch(x){console.warn('[botbrain] tl',x);}return r;};
+W.act = function (p, d) { const r = _act.apply(this, arguments); try { if (G && botsEnabled() && p && d) brainAct(p, d); } catch (x) { console.warn('[botbrain] act', x); } return r; };
 
 /* ---------- console helpers ---------- */
 W.__botParse = (text, who) => { const s = (who && G.players.find(p => nm(p).toLowerCase() === String(who).toLowerCase())) || G.players[0]; const r = parse(s, text); return r; };
