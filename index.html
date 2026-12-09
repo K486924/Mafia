@@ -3426,7 +3426,7 @@ setInterval(() => {
     G.players.filter(p => p.dcAt && now - p.dcAt > GRACE_MS && p !== G.players[0])
               .forEach(p => { p.dcAt = null; leave(p, 'timeout'); });
     if (G && G.spectators && G.spectators.some(sp => !sp.conn && sp.dcAt && now - sp.dcAt > GRACE_MS)) G.spectators = G.spectators.filter(sp => sp.conn || !sp.dcAt || now - sp.dcAt <= GRACE_MS);
-    if (G && G.testMode) runBots();
+    if (G && G.testMode) BotEngine.tick();
     if (G && G.phase === 'auction' && G.deadline && now >= G.deadline) resolveHitmanAuction();
     if (G && G.phase === 'shapeshift' && G.deadline && now >= G.deadline) shiftTimeout();
     if (G && G.phase === 'retrial' && G.deadline && now >= G.deadline) resolveRetrial();
@@ -3590,6 +3590,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
   });
 })();
 </script>
+<script src="./bot-engine.js"></script>
 <script src="./bot-brain/bot-brain.js"></script>
 </body>
 </html>
