@@ -3342,8 +3342,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
         worker=navigator.serviceWorker.controller||reg.active;
       }
       const result=await askWorker(worker);
-      if(result.updated>0){
-        sessionStorage.setItem('mafia-auto-update-reloaded',String(now));
+      if(result.updated>0&&(!result.failed||!result.failed.length)){
         location.reload();
       }
     }catch(error){
@@ -3432,7 +3431,11 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
         worker=navigator.serviceWorker.controller||registration.active;
         status=await ask('GET_GAME_ASSET_STATUS',null,6000);
       }
-      if(status.missing&&status.missing.length)showPrompt(status.missing);
+      if(status.missing&&status.missing.length){
+        // Quiet first-time cache fill; no permission prompt or install overlay.
+        const installed=await ask('CACHE_GAME_ASSETS',null,180000);
+        if(installed.failed&&installed.failed.length)console.warn('Some Mafia assets could not be cached yet:',installed.failed);
+      }
     }catch(error){console.warn('Mafia asset installer unavailable:',error);}
   });
 })();
