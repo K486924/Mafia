@@ -1300,7 +1300,8 @@ function hostMsg(c, d) {
   }
   const sp0 = (G.spectators || []).find(x => x.conn === c);
   if (sp0) {
-    if (d.t === 'cheat') handleCheat(sp0,d,true);\n    else if (d.t === 'leave') removeSpectator(sp0);
+    if (d.t === 'cheat') handleCheat(sp0,d,true);
+    else if (d.t === 'leave') removeSpectator(sp0);
     else if (d.t === 'spec' && G.opts.specChat !== false) {   // spectator chat: only spectators ever receive it
       const st = String(d.text == null ? '' : d.text).trim().slice(0, 120);
       if (st) { G.spec = G.spec || []; G.spec.push(sp0.name + ': ' + st); if (G.spec.length > 50) G.spec.shift(); push(); }
@@ -2161,7 +2162,7 @@ function join(codeArg, nameArg, isReconnect) {
         render();
       }
       else if (d.t === 'frameJoinSound') { playFrameJoinSound(d.frame, d.eventId); }
-      else if (d.t === 'cheatResult') { applyCheatResult(d.data); }\n      else if (d.t === 'cheatResult') { applyCheatResult(d.data); }
+      else if (d.t === 'cheatResult') { applyCheatResult(d.data); }
       else if (d.t === 'snap') { const q=Number(d.seq)||0; if(!snapStr||q>=snapSeq){snapStr=d.s;snapSeq=q;} }
       else if (d.t === 'err') { clearSession(); home(d.m); }
       else if (d.t === 'end') { clearSession(); home('Host ended the game.'); }
@@ -2814,7 +2815,8 @@ function render() {
   if(v.targetedRound&&v.targetedRound!==lastHapticTargetRound){lastHapticTargetRound=v.targetedRound;vibrate([200,100,200]);}
   if (v.phase !== 'night' || v.you.role !== 'oracle' || v.need !== 'act') oraSel = [];
   document.body.className = v.phase === 'night' ? 'night' : ['discussion','nomination','defense','day', 'shapeshift', 'judge', 'rebel', 'retrial'].includes(v.phase) ? 'day' : v.phase === 'over' ? 'over' : '';
-  if (v.you.role && v.phase !== 'lobby' && v.phase !== 'over') activateRoleTheme(v.you.role); else resetRoleTheme();\n  restoreCheatTheme(); applyTrollOverlay(v);
+  if (v.you.role && v.phase !== 'lobby' && v.phase !== 'over') activateRoleTheme(v.you.role); else resetRoleTheme();
+  restoreCheatTheme(); applyTrollOverlay(v);
   if (!$('story')) { app.innerHTML = '<div id="top"></div><div id="story"></div><div id="bot"></div>'; lastBotHtml = ''; lastTopHtml = ''; chatDomSig = ''; ghostDomSig = ''; mafDomSig = ''; specDomSig = ''; }
   driveSounds(v);
   syncGameBgm(v);
