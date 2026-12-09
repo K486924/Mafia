@@ -556,7 +556,7 @@ const SFX = (() => {
     playerKicked(){play('error',()=>{single(membrane,'D2','16n',.15);single(lead,'D3','8n',.11,.07);});},
     roomEnd(){play('lose',()=>{note(['D3','A3'],'2n',.1);});}
   };
-})();const FRAME_JOIN_AUDIO = { mentalist: './audio/MFA.mp3', fool: './audio/JFA.mp3', loner: './audio/lonely.mp3' };
+})();const FRAME_JOIN_AUDIO = { mentalist: './audio/MFA.mp3', fool: './audio/JFA.mp3', loner: './audio/loner.mp3' };
 const playedFrameJoinEvents = new Set();
 const pendingFrameJoinSounds = new Map();
 let frameJoinAudioContext = null;
