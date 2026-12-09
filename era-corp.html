@@ -1558,6 +1558,15 @@ function send(d) {
 
 /* --- GAME ACTIONS --- */
 function act(p, d) {
+  // Hotel night travel: bot actions are committed only after the bot reaches the chosen guest's room.
+  if (G.phase === 'night' && p && p.bot && !d._hotelArrived && ['act','oracle','scapegoat','vampire'].includes(d.t) && needsAct(p) && !(p.id in G.acts)) {
+    G.hotelTrips = G.hotelTrips || {};
+    if (G.hotelTrips[p.id]) return;
+    const targets = d.t === 'oracle' ? [d.a,d.b].filter(Boolean) : [d.target].filter(Boolean);
+    if (!targets.length) return;
+    G.hotelTrips[p.id] = { action:Object.assign({},d), targets, startedAt:Date.now(), legMs:2300 };
+    push(); return;
+  }
   if (d.t === 'preset' && G.phase === 'lobby' && p === G.players[0]) {
     const chosen = Array.isArray(d.roles) ? d.roles.filter(r => OPTIONAL_ROLES.includes(r)) : [];
     OPTIONAL_ROLES.forEach(r => { G.opts[r] = chosen.includes(r); });
@@ -1810,7 +1819,7 @@ function nextNightLine() {
 
 function startNight() {
   if (G.round > 0) announceGrudge();
-  G.phase = 'night'; G.round++;
+  G.phase = 'night'; G.round++; G.hotelTrips = {};
   G.players.filter(p=>p.alive&&p.vampHidden&&p.vampRevealRound<=G.round).forEach(p=>{p.vampHidden=false;G.log.push('⚠️ People of the Town and the Mafia, beware. A monster is among you.');});
   if(G.round>0&&G.round%2===0&&G.scapegoatId&&G.vampLordId&&G.players.some(x=>x.id===G.vampLordId&&x.alive&&x.role==='vampirelord')&&G.vampCarrierId){const carrier=G.players.find(p=>p.id===G.vampCarrierId&&p.alive&&p.role==='vampire'), pool=G.players.filter(p=>p.alive&&!isVamp(p.role)&&p.role!=='scapegoat');if(carrier&&pool.length){const q=pool[Math.floor(Math.random()*pool.length)];q.vampOriginalRole=q.role;q.role='vampire';q.vampHidden=true;q.vampRevealRound=G.round+2;G.log.push('🩸 Someone has been infected.');}} G.acts = {}; G.votes = {}; G.info = {}; G.chat = []; G.maf = []; G.auto = {}; G.deadline = Date.now() + NIGHT_MS; G.factAt = G.opts.narrator === false ? null : Date.now() + FACT_DELAY;
   const dcs = G.players.filter(p => p.dcAt);
@@ -1821,6 +1830,7 @@ function startNight() {
 const nightDone = () => G.players.filter(needsAct).every(p => p.id in G.acts);
 
 function resolveNight() {
+  G.hotelTrips = {};
   const maf = G.players.filter(p => p.alive && isM(p.role)), cnt = {};
   maf.forEach(m => { const t = G.acts[m.id]; if (t) cnt[t] = (cnt[t] || 0) + 1; });
   const vals = Object.values(cnt);
@@ -2987,7 +2997,17 @@ setInterval(() => {
     if (G && G.phase === 'night' && G.factAt && now >= G.factAt) {   // narrator line (before the auto-resolve check so sunrise follows it)
       G.factAt = null; G.log.push('📜 ' + nextNightLine()); push();
     }
+    if (G && G.phase === 'night' && G.hotelTrips) {
+      Object.keys(G.hotelTrips).forEach(id => {
+        const trip = G.hotelTrips[id];
+        if (!trip || now - trip.startedAt < trip.legMs * trip.targets.length) return;
+        delete G.hotelTrips[id];
+        const actor = G.players.find(q => q.id === id && q.alive);
+        if (actor && G.phase === 'night' && !(id in G.acts)) act(actor, Object.assign({}, trip.action, {_hotelArrived:true}));
+      });
+    }
     if (G && G.phase === 'night' && G.deadline && now >= G.deadline) {   // idle players are skipped
+      G.hotelTrips = {};
       G.players.forEach(p => { if (needsAct(p) && !(p.id in G.acts)) G.acts[p.id] = null; });
       G.deadline = null; resolveNight();
     }
@@ -3180,7 +3200,7 @@ BotEngine.installRuntime({
 const root=document.getElementById('eraHotel'),canvas=document.getElementById('eraHotelCanvas');
 if(!root||!canvas)return;
 const ctx=canvas.getContext('2d');ctx.imageSmoothingEnabled=false;
-const W=480,H=270;let scene='lobby',raf=0,last=0,actors={},playerTarget=null;
+const W=480,H=270;let scene='lobby',raf=0,last=0,actors={},playerTarget=null,pendingActionTrip=null;
 const locations={lobby:'GROUND FLOOR · LOBBY',hall:'FIRST FLOOR · RESIDENTIAL WING',meeting:'FIRST FLOOR · ASSEMBLY ROOM',suite:'PRIVATE SUITE'};
 const rand=(a,b)=>a+Math.random()*(b-a);
 function rect(x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h));}
@@ -3189,7 +3209,7 @@ function floor(){rect(0,0,W,H,'#191714');for(let y=0;y<H;y+=12){rect(0,y,W,1,'#2
 function drawRoom(){
 floor();rect(0,0,W,38,'#211b16');rect(0,37,W,3,'#806746');
 if(scene==='lobby'){label('ERA CORP. LUXURY SUITES',240,22,11,'#d4c3a4');rect(14,56,94,66,'#30271f');rect(20,62,82,52,'#1b1916');label('RECEPTION',61,78);rect(28,87,66,17,'#72563a');rect(370,56,96,66,'#2d241d');label('LOUNGE',418,78);rect(382,89,70,22,'#57402d');rect(178,132,124,50,'#34291f');rect(186,140,108,34,'#665039');label('WELCOME',240,160,8,'#e0cba6');label('GROUND FLOOR · MAIN LOBBY',240,254,8,'#a98c62');}
-else if(scene==='hall'){label('RESIDENTIAL WING',240,22,11,'#d4c3a4');for(let i=0;i<6;i++){let x=38+i*68;rect(x,76,54,65,'#403326');rect(x+4,80,46,57,'#211b16');rect(x+7,84,40,46,'#30251d');rect(x+22,130,10,5,'#a98c62');label('SUITE '+String(i+1).padStart(2,'0'),x+27,104,7);}rect(0,216,W,54,'#211b16');label('ROOMS · 01—06',240,246,8,'#a98c62');}
+else if(scene==='hall'){label('RESIDENTIAL WING',240,22,11,'#d4c3a4');rect(0,119,W,42,'#30271f');rect(0,118,W,2,'#806746');rect(0,160,W,2,'#806746');for(let i=0;i<20;i++){const row=i<10?0:1,x=5+(i%10)*47,y=row?166:52;rect(x,y,42,48,'#403326');rect(x+3,y+3,36,42,'#211b16');rect(x+6,y+6,30,35,'#30251d');rect(x+19,y+32,5,4,'#a98c62');label('ROOM '+String(i+1).padStart(2,'0'),x+21,y+20,6,'#c9b998');}label('RESIDENTIAL CORRIDOR · 20 PRIVATE SUITES',240,145,7,'#a98c62');}
 else if(scene==='meeting'){label('THE ASSEMBLY ROOM',240,22,11,'#d4c3a4');rect(62,54,356,166,'#30251e');rect(78,65,324,144,'#55432f');rect(112,81,256,112,'#34281f');rect(130,91,220,92,'#6a5037');rect(145,99,190,76,'#392b21');label('DISCUSSION TABLE',240,141,9,'#d9c39d');for(let i=0;i<16;i++){const a=i*Math.PI*2/16,x=240+Math.cos(a)*151,y=137+Math.sin(a)*68;rect(x-7,y-5,14,10,'#9b7c53');}label('TAKE ANY OPEN SEAT',240,252,8,'#a98c62');}
 else{label('PRIVATE SUITE',240,22,11,'#d4c3a4');rect(38,62,126,64,'#473827');rect(45,69,112,50,'#766047');rect(310,62,128,58,'#35291f');rect(318,70,112,42,'#665039');label('PERSONAL DESK',374,94,8);rect(184,151,112,48,'#463728');rect(192,159,96,32,'#796044');label('ROLE OBJECT',240,180,8,'#ead8b8');label('PRIVATE · OTHER PLAYERS CANNOT ENTER',240,250,7,'#a98c62');}
 }
@@ -3213,9 +3233,10 @@ function syncActors(){
 const ps=gamePlayers(),me=myPlayer(),visible=scene==='suite'?ps.filter(p=>me&&p.id===me.id):ps;
 visible.forEach((p,i)=>{
 if(!actors[p.id]){const d=destinationFor(p,i);actors[p.id]={x:d.x,y:d.y,tx:d.x,ty:d.y,room:d.room,next:rand(.2,1.2),seat:i};}
-const a=actors[p.id],d=destinationFor(p,i);
-if(me&&p.id===me.id&&scene!=='suite'&&a.room!==scene){a.room=scene;a.x=240;a.y=190;a.tx=240;a.ty=190;}
-if(p.bot&&(a.room!==d.room||Math.hypot(a.tx-d.x,a.ty-d.y)>18)){a.room=d.room;a.tx=d.x;a.ty=d.y;}
+const a=actors[p.id],d=destinationFor(p,i),trips=(typeof V!=='undefined'&&V&&V.hotelTrips)||(typeof G!=='undefined'&&G&&G.hotelTrips)||{},trip=trips[p.id];
+if(me&&p.id===me.id&&scene!=='suite'&&a.room!==scene){a.room=scene;a.x=240;a.y=145;a.tx=240;a.ty=145;}
+if(trip&&scene!=='suite'){const leg=Math.min(trip.targets.length-1,Math.floor(Math.max(0,Date.now()-trip.startedAt)/(trip.legMs||2300))),pos=roomDoorPosition(trip.targets[leg]);a.room='hall';a.tx=pos.x;a.ty=pos.y;}
+else if(p.bot&&(a.room!==d.room||Math.hypot(a.tx-d.x,a.ty-d.y)>18)){a.room=d.room;a.tx=d.x;a.ty=d.y;}
 });
 Object.keys(actors).forEach(id=>{if(!ps.some(p=>p.id===id))delete actors[id];});
 return visible;
@@ -3223,6 +3244,14 @@ return visible;
 let actionSignature='',oracleFirst=null;
 function localRole(){const me=myPlayer();return me&&me.role?me.role:'';}
 function actionTargets(){const me=myPlayer();return gamePlayers().filter(p=>p&&p.alive!==false&&p.id!==me?.id&&p.id);}
+function roomDoorPosition(id){const i=Math.max(0,gamePlayers().findIndex(p=>p&&p.id===id));const row=i<10?0:1;return {x:26+(i%10)*47,y:row?185:103};}
+function queueActionVisit(action,ids){
+const me=myPlayer();if(!me||!ids||!ids.length){send(action);return;}
+scene='hall';playerTarget=null;document.getElementById('ehLocation').textContent=locations.hall;
+['lobby','hall','meeting','suite'].forEach(k=>{const el=document.getElementById('eh'+({lobby:'Lobby',hall:'Hall',meeting:'Meeting',suite:'Suite'}[k]));if(el)el.classList.toggle('eh-active',k==='hall');});
+let a=actors[me.id];if(!a){a=actors[me.id]={x:240,y:145,tx:240,ty:145,room:'hall',next:99,seat:0};}
+a.room='hall';pendingActionTrip={action,ids:ids.slice(),step:0};const pos=roomDoorPosition(ids[0]);a.tx=pos.x;a.ty=pos.y;playerTarget={x:pos.x,y:pos.y};
+}
 function renderActionPanel(){
 const panel=document.getElementById('ehActions'),choices=document.getElementById('ehActionChoices'),title=document.getElementById('ehActionTitle');if(!panel||!choices)return;
 const me=myPlayer(),role=localRole(),phase=gamePhase();let mode='',targets=[],heading='PRIVATE GAME CONSOLE';
@@ -3238,11 +3267,11 @@ const sig=mode+'|'+heading+'|'+targets.map(p=>p.id).join(',')+'|'+(oracleFirst||
 const add=(txt,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=txt;b.onclick=fn;choices.appendChild(b);};
 if(mode==='oracle'&&oracleFirst){const chosen=targets.find(p=>p.id===oracleFirst);add('FIRST: '+(chosen?.name||'Selected')+' · CANCEL',()=>{oracleFirst=null;actionSignature='';renderActionPanel();});}
 targets.forEach(p=>add(p.name||'Guest',()=>{
-if(mode==='oracle'){if(!oracleFirst){oracleFirst=p.id;actionSignature='';renderActionPanel();return;}if(oracleFirst===p.id)return;send({t:'oracle',a:oracleFirst,b:p.id});oracleFirst=null;}
-else if(mode==='scapegoat')send({t:'scapegoat',target:p.id});
-else if(mode==='vampire')send({t:'vampire',target:p.id});
+if(mode==='oracle'){if(!oracleFirst){oracleFirst=p.id;actionSignature='';renderActionPanel();return;}if(oracleFirst===p.id)return;const first=oracleFirst;oracleFirst=null;queueActionVisit({t:'oracle',a:first,b:p.id},[first,p.id]);}
+else if(mode==='scapegoat')queueActionVisit({t:'scapegoat',target:p.id},[p.id]);
+else if(mode==='vampire')queueActionVisit({t:'vampire',target:p.id},[p.id]);
 else if(mode==='chef')send({t:'chefPoison',target:p.id});
-else send({t:'act',target:p.id});
+else queueActionVisit({t:'act',target:p.id},[p.id]);
 }));
 if(mode==='oracle')add('PASS TONIGHT',()=>{send({t:'oraclePass'});oracleFirst=null;});
 if(mode==='chef')add('SKIP POISON',()=>send({t:'chefPoison',target:'skip'}));
@@ -3253,9 +3282,10 @@ const dt=Math.min(.05,(t-last)/1000||0);last=t;drawRoom();renderActionPanel();
 const all=gamePlayers(),ps=syncActors();let shown=0;
 ps.forEach(p=>{
 const a=actors[p.id];
-if(p.bot&&scene!=='suite'){a.next-=dt;if(a.next<=0){const d=destinationFor(p,all.indexOf(p));a.tx=d.x;a.ty=d.y;a.room=d.room;a.next=rand(2.5,5);}}
+if(p.bot&&scene!=='suite'){const trips=(typeof V!=='undefined'&&V&&V.hotelTrips)||(typeof G!=='undefined'&&G&&G.hotelTrips)||{};if(!trips[p.id]){a.next-=dt;if(a.next<=0){const d=destinationFor(p,all.indexOf(p));a.tx=d.x;a.ty=d.y;a.room=d.room;a.next=rand(2.5,5);}}}
 if(p.id===((myPlayer()||{}).id)&&playerTarget){a.tx=playerTarget.x;a.ty=playerTarget.y;if(Math.hypot(a.tx-a.x,a.ty-a.y)<4)playerTarget=null;}
 const d=Math.hypot(a.tx-a.x,a.ty-a.y);if(d>1){const step=Math.min(d,dt*(p.bot?25:58));a.x+=(a.tx-a.x)/d*step;a.y+=(a.ty-a.y)/d*step;}
+if(p.id===((myPlayer()||{}).id)&&pendingActionTrip&&!playerTarget&&Math.hypot(a.tx-a.x,a.ty-a.y)<5){if(pendingActionTrip.step+1<pendingActionTrip.ids.length){pendingActionTrip.step++;const pos=roomDoorPosition(pendingActionTrip.ids[pendingActionTrip.step]);a.tx=pos.x;a.ty=pos.y;playerTarget={x:pos.x,y:pos.y};}else{const action=pendingActionTrip.action;pendingActionTrip=null;send(action);}}
 const expected=scene==='suite'?'suite':(a.room||'lobby');
 if(scene==='suite'&&p.id!==((myPlayer()||{}).id))return;
 if(scene!=='suite'&&expected!==scene)return;
