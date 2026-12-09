@@ -1573,13 +1573,8 @@ function botNewRoleAction(b) {
     }
     return true;
   }
-  if (G.phase === 'night' && b.role === 'chef' && G.round === 1 && !(G.chefSide||{})[b.id]) {
-    const pressure = alive.reduce((n,p)=>n+Math.max(0,botScore(b,p.id)),0);
-    const side = pressure >= 12 ? 'Mafia' : 'Civilians';
-    act(b,{t:'chefAlign',side}); mind.chefSide = side; return true;
-  }
-  if (G.phase === 'discussion' && b.role === 'chef' && G.chefSide && G.chefSide[b.id] && G.chefPoisonedRound !== G.round) {
-    const candidates = alive.filter(p=>!(G.poisoned||{})[p.id]);
+  if (G.phase === 'discussion' && b.role === 'chef' && G.chefPoisonedRound !== G.round) {
+    const candidates = alive.filter(p=>!(G.poisoned||{})[p.id]&&!isVamp(p.role)&&p.role!=='jester'&&p.role!=='chef'&&(!G.chefSide[b.id]||(isM(p.role)?'Civilians':'Mafia')===G.chefSide[b.id]));
     const choice = ranked(candidates)[0];
     if (choice && choice.score >= 5 && Math.random() < 0.82) act(b,{t:'chefPoison',target:choice.p.id});
     else act(b,{t:'chefPoison',target:'skip'});
@@ -3119,16 +3114,17 @@ function showExecutionReveal(r){
   const old=$('executionReveal');if(old)old.remove();
   const el=document.createElement('div');el.className='reveal-screen';el.id='executionReveal';el.style.zIndex='94';
   const role=String(r.role||'Unknown role'), name=esc(r.name||'A player');
-  const mafia=r.outcome==='mafia', jester=r.outcome==='jester', granny=r.outcome==='granny';
+  const mafia=r.outcome==='mafia', vampire=r.outcome==='vampire', jester=r.outcome==='jester', granny=r.outcome==='granny';
   el.style.background=granny?'radial-gradient(ellipse at center,#68451b 0%,#24190d 58%,#080604 100%)':mafia?'radial-gradient(ellipse at center,#17452f 0%,#101b16 58%,#050807 100%)':jester?'radial-gradient(ellipse at center,#45204b 0%,#1a1020 58%,#050505 100%)':'radial-gradient(ellipse at center,#482027 0%,#1b1014 58%,#050505 100%)';
   const stamp=granny?'👵 GRANNY STRIKES!':mafia?'🎉 THE TOWN GOT IT RIGHT!':jester?'🤡 A TERRIBLE TWIST!':'💔 A TRAGIC MISTAKE';
   const headline=granny?'WRONG HOUSE, MAFIA!':mafia?'MAFIA EXPOSED!':jester?'THE JESTER WINS!':'THE WRONG PERSON…';
   const message=granny?'The Mafia picked the wrong house. Granny sent them packing.':mafia?'One of the Mafia has been caught. The town erupts in celebration — justice, at last!':jester?'The Jester fooled the entire town. This was their plan all along.':'They were innocent. The town has lost one of its own… and the Mafia are still hiding among you.';
   playNarratorClip(granny?'granny1.mp3':mafia?'dmr1.mp3':jester?'jr1.mp3':'tir1.mp3');
   const nameLine=granny?'WAS CAUGHT BY GRANNY':'WAS VOTED OUT';
-  const roleVisible = r.revealRole !== false || granny;
-  const displayMessage = roleVisible ? message : 'Their role remains hidden for now. The town must work with what it knows…';
-  el.innerHTML=`<div class="stamp">${stamp}</div><h2>${roleVisible ? headline : 'PLAYER ELIMINATED'}</h2><div style="font-size:clamp(19px,5vw,27px);color:#f1d6a5;font-weight:800;margin:8px 0">${name} ${nameLine}</div>${roleVisible ? '<div class="truth" style="color:'+(granny?'#f2c477':mafia?'#83e0a5':jester?'#d9a0e8':'#ee8790')+'">'+esc(role.toUpperCase())+'</div>' : ''}<p>${displayMessage}</p><button onclick="continueExecutionReveal()">Continue</button>`;
+  const roleVisible = r.revealRole !== false || granny, factionVisible = !roleVisible && (mafia || vampire);
+  const displayMessage = roleVisible ? message : factionVisible ? (mafia ? 'A member of the Mafia faction has been eliminated. Their exact role remains hidden.' : 'A member of the Vampire faction has been eliminated. Their exact role remains hidden.') : 'Their role remains hidden for now. The town must work with what it knows…';
+  const truthLabel = roleVisible ? role.toUpperCase() : mafia ? 'MAFIA FACTION' : vampire ? 'VAMPIRE FACTION' : '';
+  el.innerHTML=`<div class="stamp">${stamp}</div><h2>${roleVisible || factionVisible ? headline : 'PLAYER ELIMINATED'}</h2><div style="font-size:clamp(19px,5vw,27px);color:#f1d6a5;font-weight:800;margin:8px 0">${name} ${nameLine}</div>${roleVisible || factionVisible ? '<div class="truth" style="color:'+(granny?'#f2c477':mafia?'#83e0a5':vampire?'#e88bb4':jester?'#d9a0e8':'#ee8790')+'">'+esc(truthLabel)+'</div>' : ''}<p>${displayMessage}</p><button onclick="continueExecutionReveal()">Continue</button>`;
   document.body.appendChild(el);playBloodInkBurst();
 }
 function showShapeshifterReveal(r){const old=$('shifterReveal');if(old)old.remove();const el=document.createElement('div');el.className='reveal-screen';el.id='shifterReveal';el.innerHTML=`<div class="stamp">THE FINAL TRUTH</div><h2>YOU WERE FOOLED!</h2><div class="truth">IT WAS MAFIA ${esc(r.originalName)} ALL ALONG!</div><p>The town voted out the player carrying Mafia ${esc(r.originalName)}’s name. But that player was actually Mafia ${esc(r.stolenName)}. The real Mafia ${esc(r.originalName)} survived by taking ${esc(r.stolenName)}’s identity.</p><button onclick="$('shifterReveal').remove()">Face the truth</button>`;document.body.appendChild(el);playBloodInkBurst();}
