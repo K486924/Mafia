@@ -2802,7 +2802,7 @@ function render() {
   const r = v.you.role ? ROLES[v.you.role] : null;
   const pill = { lobby: 'LOBBY', night: '🌙 NIGHT ' + v.round, discussion:'☀️ DISCUSSION', nomination:'📣 NOMINATIONS', defense:'⚖️ DEFENCE', day: '🗳️ FINAL VOTE', shapeshift: '👤 SHAPESHIFT', judge: '⚖️ JUDGE', rebel: '✊ REBEL', retrial: '⚖️ RETRIAL ' + v.round, over: 'GAME OVER' }[v.phase];
   endAt = v.left != null ? Date.now() + v.left : 0;
-  let t = `<div class="topbar"><div class="code">${v.code}</div><div class="topbar-right">${v.phase === 'lobby' ? '<div class="coin-balance lobby-coin-balance" aria-label="Black Coins balance"><span class="black-coin-dot"></span><span>'+blackCoinAmount()+'</span></div>' : ''}<span id="tm" class="tm"></span><span onclick="toggleSound()" style="cursor:pointer;padding:4px 8px;user-select:none">${SFX.isEnabled() ? '🔊' : '🔇'}</span><span class="pill">${pill}</span></div></div>`;
+  let t = `<div class="topbar"><div class="code">${v.code}</div><div class="topbar-right">${v.phase === 'lobby' ? '<div class="coin-balance lobby-coin-balance" aria-label="Black Coins balance"><span class="black-coin-dot"></span><span>'+blackCoinAmount()+'</span></div>' : ''}<span id="tm" class="tm"></span><span onclick="toggleSound()" style="cursor:pointer;padding:4px 8px;user-select:none">${SFX.isEnabled() ? '🔊' : '🔇'}</span><span class="pill">${pill}</span><button type="button" class="gray" style="padding:6px 9px;font-size:10px" onclick="openEraHotel()">HOTEL</button></div></div>`;
   if (r && v.phase !== 'lobby') t += `<div class="card role" data-rt="${roleTheme(v.you.role)}"><span class="em">${r[2]}</span><div><b>${r[0]}</b> ${v.you.alive ? '' : '💀'}<div class="muted">${r[1]}</div></div></div>`;
   if (v.test) t += `<div class="card spec-banner"><b>🧪 Test game</b><div class="muted">Test tools are on for the host. This game does not count towards stats.</div></div>`;
   if (v.spectator) t += `<div class="card spec-banner"><b>👁 Spectator mode</b><div class="muted">You are watching this match. You can read the public chat and the log, but you cannot vote, chat or act.</div></div>`;
@@ -3158,5 +3158,54 @@ BotEngine.installRuntime({
 <script src="./bot-brain/relationships.js"></script>
 <script src="./bot-brain/role-knowledge.js"></script>
 <script src="./bot-brain/bot-brain.js"></script>
+
+<style id="era-hotel-layer-style">
+#eraHotel{position:fixed;inset:0;z-index:9999;background:#090909f5;display:none;flex-direction:column;color:#eae5da;font-family:system-ui,sans-serif}
+#eraHotel.open{display:flex}#eraHotel header{height:48px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 12px;background:#1b1814;border-bottom:1px solid #66543d}
+#eraHotel .eh-brand{font:13px Georgia,serif;letter-spacing:1.5px;color:#d6c6a9}#eraHotel .eh-location{font:10px monospace;color:#b49a68}
+#eraHotelStage{position:relative;flex:1;min-height:0;display:flex;align-items:center;justify-content:center;background:#111}
+#eraHotelCanvas{width:100%;height:100%;max-height:calc(100dvh - 160px);object-fit:contain;image-rendering:pixelated;touch-action:pan-y}
+#eraHotel .eh-controls{flex:none;padding:9px 10px calc(9px + env(safe-area-inset-bottom));background:#171411;border-top:1px solid #514638;display:flex;gap:7px;flex-wrap:wrap;justify-content:center}
+#eraHotel button{background:#28231d;color:#eae5da;border:1px solid #6b583e;padding:9px 11px;font-size:10px;letter-spacing:.5px}#eraHotel button.eh-active{background:#55432e;border-color:#c0a477}
+#eraHotel .eh-note{position:absolute;left:8px;top:8px;padding:5px 7px;background:#0b0a09d9;border:1px solid #514638;color:#c8b895;font:9px monospace;pointer-events:none}
+</style>
+<div id="eraHotel" aria-label="Era Corp hotel">
+<header><span class="eh-brand">ERA CORP. · LUXURY SUITES</span><span id="ehLocation" class="eh-location">GROUND FLOOR · LOBBY</span><button type="button" onclick="closeEraHotel()">CLOSE ×</button></header>
+<div id="eraHotelStage"><canvas id="eraHotelCanvas" width="480" height="270"></canvas><div class="eh-note" id="ehNote">TAP FLOOR TO WALK · BOTS MOVE AUTONOMOUSLY</div></div>
+<div class="eh-controls"><button id="ehLobby" onclick="eraHotelGo('lobby')">LOBBY</button><button id="ehHall" onclick="eraHotelGo('hall')">RESIDENTIAL WING</button><button id="ehMeeting" onclick="eraHotelGo('meeting')">ASSEMBLY ROOM</button><button id="ehSuite" onclick="eraHotelGo('suite')">YOUR SUITE</button></div>
+</div>
+<script id="era-hotel-layer-script">
+(()=> {
+'use strict';
+const root=document.getElementById('eraHotel'),canvas=document.getElementById('eraHotelCanvas');
+if(!root||!canvas)return;
+const ctx=canvas.getContext('2d');ctx.imageSmoothingEnabled=false;
+const W=480,H=270;let scene='lobby',raf=0,last=0,actors={},playerTarget=null;
+const locations={lobby:'GROUND FLOOR · LOBBY',hall:'FIRST FLOOR · RESIDENTIAL WING',meeting:'FIRST FLOOR · ASSEMBLY ROOM',suite:'PRIVATE SUITE'};
+const rand=(a,b)=>a+Math.random()*(b-a);
+function rect(x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h));}
+function label(t,x,y,size=8,c='#c9b998'){ctx.fillStyle=c;ctx.font=size+'px monospace';ctx.textAlign='center';ctx.fillText(t,x,y);}
+function floor(){rect(0,0,W,H,'#191714');for(let y=0;y<H;y+=12){rect(0,y,W,1,'#29241e');for(let x=(y%24?0:12);x<W;x+=24)rect(x,y,1,12,'#29241e');}}
+function drawRoom(){
+floor();rect(0,0,W,38,'#211b16');rect(0,37,W,3,'#806746');
+if(scene==='lobby'){label('ERA CORP. LUXURY SUITES',240,22,11,'#d4c3a4');rect(14,56,94,66,'#30271f');rect(20,62,82,52,'#1b1916');label('RECEPTION',61,78);rect(28,87,66,17,'#72563a');rect(370,56,96,66,'#2d241d');label('LOUNGE',418,78);rect(382,89,70,22,'#57402d');rect(178,132,124,50,'#34291f');rect(186,140,108,34,'#665039');label('WELCOME',240,160,8,'#e0cba6');label('GROUND FLOOR · MAIN LOBBY',240,254,8,'#a98c62');}
+else if(scene==='hall'){label('RESIDENTIAL WING',240,22,11,'#d4c3a4');for(let i=0;i<6;i++){let x=38+i*68;rect(x,76,54,65,'#403326');rect(x+4,80,46,57,'#211b16');rect(x+7,84,40,46,'#30251d');rect(x+22,130,10,5,'#a98c62');label('SUITE '+String(i+1).padStart(2,'0'),x+27,104,7);}rect(0,216,W,54,'#211b16');label('ROOMS · 01—06',240,246,8,'#a98c62');}
+else if(scene==='meeting'){label('THE ASSEMBLY ROOM',240,22,11,'#d4c3a4');rect(62,54,356,166,'#30251e');rect(78,65,324,144,'#55432f');rect(112,81,256,112,'#34281f');rect(130,91,220,92,'#6a5037');rect(145,99,190,76,'#392b21');label('DISCUSSION TABLE',240,141,9,'#d9c39d');for(let i=0;i<16;i++){const a=i*Math.PI*2/16,x=240+Math.cos(a)*151,y=137+Math.sin(a)*68;rect(x-7,y-5,14,10,'#9b7c53');}label('TAKE ANY OPEN SEAT',240,252,8,'#a98c62');}
+else{label('PRIVATE SUITE',240,22,11,'#d4c3a4');rect(38,62,126,64,'#473827');rect(45,69,112,50,'#766047');rect(310,62,128,58,'#35291f');rect(318,70,112,42,'#665039');label('PERSONAL DESK',374,94,8);rect(184,151,112,48,'#463728');rect(192,159,96,32,'#796044');label('ROLE OBJECT',240,180,8,'#ead8b8');label('PRIVATE · OTHER PLAYERS CANNOT ENTER',240,250,7,'#a98c62');}
+}
+function gamePlayers(){const v=window.V;return v&&Array.isArray(v.players)?v.players:(window.G&&Array.isArray(window.G.players)?window.G.players:[]);}
+function myPlayer(){const v=window.V;return v&&v.you?v.you:(window.G&&Array.isArray(window.G.players)?window.G.players[0]:null);}
+function actorColor(p){return p&&p.bot?'#9c7653':(p&&p.alive===false?'#777078':'#b49a68');}
+function drawActor(p,a){const x=Math.round(a.x),y=Math.round(a.y);rect(x-5,y-2,10,7,'#090807');rect(x-4,y-10,8,8,'#c4a17b');rect(x-5,y-15,10,6,actorColor(p));rect(x-5,y-3,10,8,actorColor(p));rect(x-4,y+5,3,4,'#8e7654');rect(x+1,y+5,3,4,'#8e7654');if(p&&p.id===((myPlayer()||{}).id))rect(x-7,y-19,14,2,'#d5bd91');}
+function syncActors(){const ps=gamePlayers(),me=myPlayer(),visible=scene==='suite'?ps.filter(p=>me&&p.id===me.id):ps;visible.forEach((p,i)=>{if(!actors[p.id])actors[p.id]={x:scene==='meeting'?240+Math.cos(i*2.4)*120:rand(65,415),y:scene==='meeting'?136+Math.sin(i*2.4)*53:rand(105,205),tx:rand(50,430),ty:rand(95,220),next:rand(1,4)};});Object.keys(actors).forEach(id=>{if(!ps.some(p=>p.id===id))delete actors[id];});return visible;}
+function frame(t){if(!root.classList.contains('open'))return;const dt=Math.min(.05,(t-last)/1000||0);last=t;drawRoom();const ps=syncActors();ps.forEach(p=>{const a=actors[p.id];if(p.bot&&scene!=='suite'){a.next-=dt;if(a.next<=0){a.tx=rand(45,435);a.ty=rand(75,215);a.next=rand(2,5);}}if(p.id===((myPlayer()||{}).id)&&playerTarget){a.tx=playerTarget.x;a.ty=playerTarget.y;if(Math.hypot(a.tx-a.x,a.ty-a.y)<4)playerTarget=null;}const dx=a.tx-a.x,dy=a.ty-a.y,d=Math.hypot(dx,dy);if(d>1){const step=Math.min(d,dt*(p.bot?22:58));a.x+=dx/d*step;a.y+=dy/d*step;}drawActor(p,a);});label(ps.length+' HOTEL GUESTS',240,265,7,'#9d8d75');raf=requestAnimationFrame(frame);}
+window.openEraHotel=function(){root.classList.add('open');document.body.style.overflow='hidden';eraHotelGo(scene);cancelAnimationFrame(raf);last=0;raf=requestAnimationFrame(frame);};
+window.closeEraHotel=function(){root.classList.remove('open');document.body.style.overflow='';cancelAnimationFrame(raf);};
+window.eraHotelGo=function(next){if(!locations[next])return;scene=next;playerTarget=null;document.getElementById('ehLocation').textContent=locations[next];['lobby','hall','meeting','suite'].forEach(k=>document.getElementById('eh'+({lobby:'Lobby',hall:'Hall',meeting:'Meeting',suite:'Suite'}[k])).classList.toggle('eh-active',k===next));};
+canvas.addEventListener('pointerdown',e=>{if(scene==='suite')return;const r=canvas.getBoundingClientRect();playerTarget={x:(e.clientX-r.left)/r.width*W,y:(e.clientY-r.top)/r.height*H};});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&root.classList.contains('open'))window.closeEraHotel();});
+})();
+</script>
+
 </body>
 </html>
