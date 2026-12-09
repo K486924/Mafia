@@ -1623,7 +1623,22 @@ function act(p, d) {
     RULE_KEYS.forEach(k => { G.opts[k] = DEFAULT_OPTS[k]; }); G.opts.time = DEFAULT_OPTS.time; Object.assign(G.opts, pr);
     push(); return;
   }
-  if (d.t === 'testBots' && G.phase === 'lobby' && p === G.players[0]) {   // TEST MODE: fill the room with bots
+  if (d.t === 'lobbyBots' && G.phase === 'lobby' && p === G.players[0] && code !== 'LOCAL') {
+    const count = Math.max(1, Math.min(MAX_PLAYERS, Math.floor(+d.n || 1)));
+    const BOT_NAMES = ['Ava','Ben','Mia','Leo','Zara','Arjun','Noah','Isha','Ryan','Sara','Kabir','Nina','Adam','Tara','Ibrahim','Riya','Dev','Maya','Omar'];
+    if (d.op === 'add') {
+      for (let i = 0; i < count && G.players.length < MAX_PLAYERS; i++) {
+        const base = BOT_NAMES.find(name => !G.players.some(q => q.name === name + 'ᵇ'));
+        if (!base) break;
+        G.players.push({ id: 'bot_' + Math.random().toString(36).slice(2, 8), name: base + 'ᵇ', alive: true, conn: null, bot: true, botStyle: BOT_STYLES[(G.players.filter(x => x.bot).length) % BOT_STYLES.length], token: null, joinN: G.joinSeq++, profileId: null, profileCoins:1000, coinBalance:1000 });
+      }
+    } else if (d.op === 'remove') {
+      let left = count;
+      for (let i = G.players.length - 1; i >= 0 && left > 0; i--) if (G.players[i].bot) { G.players.splice(i, 1); left--; }
+    } else return;
+    return push();
+  }
+  if (d.t === 'testBots' && G.phase === 'lobby' && p === G.players[0]) {   // OFFLINE TEST MODE: fill the room with bots
     const target = Math.max(1, Math.min(MAX_PLAYERS, +d.n || 0));
     const BOT_NAMES = ['Ava','Ben','Mia','Leo','Zara','Arjun','Noah','Isha','Ryan','Sara','Kabir','Nina','Adam','Tara','Ibrahim','Riya','Dev','Maya','Omar'];
     while (G.players.length < target && G.players.length < MAX_PLAYERS) {
@@ -2094,7 +2109,7 @@ const hid = p => ['shapeshift', 'judge', 'rebel'].includes(G.phase) && !prompted
 function view(p) {
   return {
     hitmanBids: p.role==='hitman' ? (G.hitmanBids||{}) : {}, chefMarkedId:G.chefMarkedId||null, chefSide:G.chefSide&&G.chefSide[p.id]||null, chefPoisonedRound:G.chefPoisonedRound||null, deadPlayers:p.role==='scapegoat'?G.players.filter(x=>!x.alive).map(x=>({id:x.id,name:publicName(x),role:x.role})):[],
-    gen: G.hostGen || 0, hostChanges: G.hostChanges || 0, omniscient:!!(G.omniscient&&G.omniscient[p.id]), targetedRound: G.attackSignal&&G.attackSignal.targetId===p.id?G.attackSignal.round:null, succ: G.opts.handover === false ? [] : succession().map(x => x.id), specN: (G.spectators || []).filter(x => x.conn || x.bot).length, ghostVote: (!p.alive && p.role) ? ((G.ghostVotes || {})[p.id] || null) : null, ghostTally: (!p.alive && p.role) ? ghostTally() : {}, recap: G.phase === 'over' ? (G.recap || null) : null, test: !!G.testMode, testRole: G.testRole || '', testOpts: { speed: G.botSpeed || 'normal', paused: !!G.botsPaused, god: !!(G.testMode && G.godView && p === G.players[0]), auto: !!G.autoHost }, whisper: (G.whisper && G.whisper.to === p.id && p.alive) ? G.whisper.text : '',
+    gen: G.hostGen || 0, hostChanges: G.hostChanges || 0, botCount: G.players.filter(x => x.bot).length, omniscient:!!(G.omniscient&&G.omniscient[p.id]), targetedRound: G.attackSignal&&G.attackSignal.targetId===p.id?G.attackSignal.round:null, succ: G.opts.handover === false ? [] : succession().map(x => x.id), specN: (G.spectators || []).filter(x => x.conn || x.bot).length, ghostVote: (!p.alive && p.role) ? ((G.ghostVotes || {})[p.id] || null) : null, ghostTally: (!p.alive && p.role) ? ghostTally() : {}, recap: G.phase === 'over' ? (G.recap || null) : null, test: !!G.testMode, testRole: G.testRole || '', testOpts: { speed: G.botSpeed || 'normal', paused: !!G.botsPaused, god: !!(G.testMode && G.godView && p === G.players[0]), auto: !!G.autoHost }, whisper: (G.whisper && G.whisper.to === p.id && p.alive) ? G.whisper.text : '',
     executionReveal: G.execReveal ? {...G.execReveal, revealRole: G.opts.revealDead !== false || G.execReveal.outcome === 'granny'} : null, phase: hid(p) ? 'day' : G.phase, code, round: G.round, host: p.id === myId, opts: {...G.opts}, left: !G.deadline ? null : hid(p) ? 0 : Math.max(0, G.deadline - Date.now()), counting: hid(p), tie: G.phase === 'retrial' ? G.tieIds : G.phase === 'judge' && p.id === G.judgeId ? G.tieIds : null, silenced: isSilenced(p.id), players: G.players.map(x => ({ id: x.id, name: publicName(x), alive: x.alive, marked: !!(G.markedId && G.markedId === x.id && x.alive), dc: !!x.dcAt, vt: (G.opts.voteDots !== false && (G.phase === 'day' || G.phase === 'retrial') && x.alive && !isSilenced(x.id)) ? (x.id in G.votes) : null, role: (G.phase==='over'||(!x.alive&&(G.opts.revealDead!==false||(!p.alive&&p.role)))||(G.testMode&&G.godView&&p===G.players[0])||(G.omniscient&&G.omniscient[p.id])) ? x.role : (isM(p.role)&&isM(x.role)) ? 'mafia' : null, frame: FRAME_SET.some(f=>f.id===x.frame)?x.frame:'bronze', pfp:safePfp(x.pfp) })),
     you: { id: p.id, role: p.vampHidden?(p.vampOriginalRole||'civilian'):p.role, alive: p.alive, trollVersion:(G.trollVersions||{})[p.id]||0, hitmanTown:!!p.hitmanTown, coinBalance:Math.max(0,Math.floor(Number(p.coinBalance)||0)), bidNotice:(G.bidNotice||{})[p.id]||'' }, log: G.log.slice(-5), logBase: Math.max(0, G.log.length - 5), chat: G.chat, chatN: G.chatN || 0, maf: ((G.phase === 'night' && p.alive && isM(p.role)) || (!p.alive && p.role && G.phase !== 'lobby' && G.opts.ghostMafia !== false)) ? (G.maf || []) : [], mafN: ((G.phase === 'night' && p.alive && isM(p.role)) || (!p.alive && p.role && G.phase !== 'lobby' && G.opts.ghostMafia !== false)) ? (G.mafN || 0) : 0, ghost: (p.alive || G.opts.ghostChat === false) ? [] : (G.ghost || []), ghostN: (p.alive || G.opts.ghostChat === false) ? 0 : (G.ghostN || 0), info: p.role==='hitman'&&p.hitmanTown?(G.detectiveIntel||[]).join('\n'):(G.info[p.id]||''), winner: G.winner, matchId:G.matchId||null, matchFacts:G.phase==='over'?(G.matchFacts&&G.matchFacts[p.id]?{...G.matchFacts[p.id],role:p.role}:null):null, shapeshifterReveal:G.phase==='over'&&G.winner==='Mafia'&&G.shifterReveal?{...G.shifterReveal}:null, candidates: (G.candidates || []).map(id => ({id, name:publicName(G.players.find(x => x.id === id) || {name:'Unknown'})})), voteHistory: G.phase === 'over' ? (G.voteHistory || []) : [], ghostPrediction: !p.alive ? (G.ghostPredictions || {})[p.id] || null : null, predictionCorrect: G.phase === 'over' && !p.alive && (G.ghostPredictions || {})[p.id] ? (G.ghostPredictions || {})[p.id] === G.winner : null,
     need: (G.phase==='night'&&needsAct(p)&&!(p.id in G.acts))?'act':(G.phase==='nomination'&&p.alive&&!(p.id in (G.nominations||{})))?'nominate':((G.phase==='day'||G.phase==='retrial')&&p.alive&&!isSilenced(p.id)&&!(p.id in G.votes))?'vote':null,
@@ -2351,6 +2366,9 @@ function testSettingsHTML(v) {
     <select onchange="send({t:'testOpt',k:'speed',val:this.value})">${[['slow','🐢 Slow bots'],['normal','Normal speed bots'],['fast','🐇 Fast bots']].map(([k, l]) => `<option value="${k}" ${o.speed === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
     <div class="grid" style="margin-top:8px">${tog('paused', o.paused, '⏸ Pause bots')}${tog('god', o.god, '🔍 God view')}${tog('auto', o.auto, '🤖 Auto-play me')}</div>
     <p class="muted" style="font-size:12px;margin-top:6px">God view shows every role in the player list. Auto-play makes the bots play your seat too.</p>`;
+}
+function botControlsHTML(v) {
+  return `<div class="card"><h3>🤖 Add or remove bots</h3><p class="muted" style="font-size:12px;margin:6px 0 10px">Bots: <b>${v.botCount || 0}</b> · Players: <b>${v.players.length}/${MAX_PLAYERS}</b></p><select id="lobbyBotCount">${Array.from({length:19},(_,i)=>i+1).map(k=>`<option value="${k}">${k} bot${k===1?'':'s'}</option>`).join('')}</select><div class="grid" style="margin-top:8px"><button onclick="send({t:'lobbyBots',op:'add',n:+document.getElementById('lobbyBotCount').value})" ${v.players.length>=MAX_PLAYERS?'disabled':''}>＋ Add bots</button><button class="gray" onclick="send({t:'lobbyBots',op:'remove',n:+document.getElementById('lobbyBotCount').value})" ${!v.botCount?'disabled':''}>－ Remove bots</button></div></div>`;
 }
 function testCardHTML(v) {
   const n = v.players.length;
@@ -2901,7 +2919,7 @@ function render() {
     h += `<div class="card"><h3>⏱ Final vote time</h3>${v.host ? `<select onchange="setOpt('time', +this.value)">${TIMES.map(t => `<option value="${t}" ${t === v.opts.time ? 'selected' : ''}>${t} seconds</option>`).join('')}</select>` : `<p>${v.opts.time} seconds</p>`}</div>`;
 
     h += rulesHTML(v);
-    if (v.host) h += testCardHTML(v);
+    if (v.host) h += v.test ? testCardHTML(v) : botControlsHTML(v);
     h += chatHTML(v);
     h += v.host ? `<button style="margin-top:16px" onclick="start()">Start Game</button>` : '<p class="muted" style="margin-top:16px">Waiting for host...</p>';
   } else {
@@ -3029,7 +3047,7 @@ setInterval(() => {
     G.players.filter(p => p.dcAt && now - p.dcAt > GRACE_MS && p !== G.players[0])
               .forEach(p => { p.dcAt = null; leave(p, 'timeout'); });
     if (G && G.spectators && G.spectators.some(sp => !sp.conn && sp.dcAt && now - sp.dcAt > GRACE_MS)) G.spectators = G.spectators.filter(sp => sp.conn || !sp.dcAt || now - sp.dcAt <= GRACE_MS);
-    if (G && G.testMode) BotEngine.tick();
+    if (G && G.players && G.players.some(p => p.bot)) BotEngine.tick();
     if (G && G.phase === 'auction' && G.deadline && now >= G.deadline) resolveHitmanAuction();
     if (G && G.phase === 'shapeshift' && G.deadline && now >= G.deadline) shiftTimeout();
     if (G && G.phase === 'retrial' && G.deadline && now >= G.deadline) resolveRetrial();
