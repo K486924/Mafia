@@ -685,7 +685,7 @@ try { if (localStorage.getItem('mafia-muted') === '1') SFX.setEnabled(false); } 
 // Capture the first gesture before inline Create/Join/Play handlers run, so
 // their frame audio is inside the browser's user-activation window.
 ['click', 'touchstart', 'keydown'].forEach(ev => {
-  document.addEventListener(ev, () => { SFX.unlock(); unlockFrameJoinAudio(); if (V) syncGameBgm(V); if (bgmHeartbeatContext && bgmHeartbeatContext.state === 'suspended') bgmHeartbeatContext.resume().catch(()=>{}); }, { once: true, passive: true, capture: true });
+  document.addEventListener(ev, () => { SFX.unlock(); unlockFrameJoinAudio(); if (V) syncGameBgm(V); try { const AC = window.AudioContext || window.webkitAudioContext; if (AC && !bgmHeartbeatContext) bgmHeartbeatContext = new AC(); if (bgmHeartbeatContext && bgmHeartbeatContext.state === 'suspended') bgmHeartbeatContext.resume().catch(()=>{}); } catch(e) {} }, { once: true, passive: true, capture: true });
   document.addEventListener(ev, retryPendingFrameJoinSounds, { passive: true, capture: true });
 });
 
@@ -2871,7 +2871,7 @@ function syncGameBgm(v) {
   } else stopBgmHeartbeat();
   if (v.executionReveal && v.executionReveal.id && v.executionReveal.id !== bgmLastExecutionCue) {
     bgmLastExecutionCue = v.executionReveal.id;
-    bgmCueUntil = performance.now() + 2600;
+    bgmCueUntil = performance.now() + 2600; setTimeout(() => { if (V) syncGameBgm(V); }, 2700);
   }
   if (performance.now() < bgmCueUntil) volume = Math.min(volume, 0.055);
   const phaseKey = phase + ':' + (bgmCueUntil > performance.now() ? 'elimination' : (rate >= 1.49 ? 'climax' : 'base'));
