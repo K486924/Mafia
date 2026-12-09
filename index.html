@@ -179,6 +179,16 @@
   .ghost-card .chat-messages div { color: var(--mut); }
   .hidden { display: none !important; }
   .home-head { position:relative; }
+  .home-head h1 { text-align:left; padding-left:58px; }
+  .home-head .sub { text-align:left; padding-left:58px; }
+  .home-settings-btn { position:absolute; right:52px; top:18px; width:38px; height:38px; min-width:38px; padding:0; margin:0; border:1px solid var(--line); border-radius:50%; background:#242321; color:var(--gold); display:flex; align-items:center; justify-content:center; }
+  .home-settings-btn svg { width:19px; height:19px; }
+  .home-settings-panel { position:fixed; inset:0; z-index:95; display:flex; align-items:center; justify-content:center; padding:18px; background:rgba(0,0,0,.82); }
+  .home-settings-card { width:100%; max-width:360px; padding:20px; border:1px solid var(--bronze); border-radius:14px; background:#1d1c1b; box-shadow:0 18px 70px #000b; }
+  .home-settings-card input[type=range] { accent-color:var(--gold); padding:0; margin:12px 0 4px; }
+  .settings-row { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:12px 0; border-bottom:1px solid var(--line); }
+  .settings-row small { display:block; color:var(--mut); font-size:11px; margin-top:3px; }
+  .settings-switch { width:46px; height:26px; flex:none; margin:0; accent-color:var(--gold); }
   .more-games-btn { position:absolute; left:0; top:18px; width:44px; height:44px; min-width:44px; padding:0; margin:0; border-radius:50%; background:#242321; border:1px solid var(--bronze); color:var(--txt); display:flex; align-items:center; justify-content:center; font-size:27px; font-weight:400; line-height:1; cursor:pointer; touch-action:manipulation; user-select:none; -webkit-tap-highlight-color:transparent; }
   .more-games-btn:hover { background:#302b25; border-color:var(--gold); }
   .games-picker { position:fixed; inset:0; z-index:90; display:flex; align-items:center; justify-content:center; padding:18px; background:rgba(0,0,0,.82); }
@@ -367,7 +377,7 @@ const app = $('app');
   The native Web Audio fallback keeps the game usable if the library cannot load.
 */
 const SFX = (() => {
-  let enabled = true, ready = false, starting = false;
+  let enabled = true, volume = 0.7, ready = false, starting = false;
   let poly = null, lead = null, membrane = null, metal = null;
   let master = null, lowpass = null;
   let fallbackCtx = null, fallbackMaster = null;
@@ -377,7 +387,7 @@ const SFX = (() => {
       if (!fallbackCtx) {
         fallbackCtx = new (window.AudioContext || window.webkitAudioContext)();
         fallbackMaster = fallbackCtx.createGain();
-        fallbackMaster.gain.value = 0.35;
+        fallbackMaster.gain.value = 0.35 * volume;
         fallbackMaster.connect(fallbackCtx.destination);
       }
       if (fallbackCtx.state === 'suspended') fallbackCtx.resume();
@@ -398,7 +408,7 @@ const SFX = (() => {
   function initTone() {
     if (ready || !window.Tone) return !!ready;
     try {
-      master = new Tone.Gain(0.72).toDestination();
+      master = new Tone.Gain(0.72 * volume).toDestination();
       lowpass = new Tone.Filter({frequency:5200,type:'lowpass',rolloff:-12}).connect(master);
       poly = new Tone.PolySynth(Tone.Synth, {
         oscillator:{type:'sine'},
@@ -505,7 +515,9 @@ const SFX = (() => {
   return {
     unlock,
     setEnabled(v){enabled=!!v;},
+    setVolume(v){volume=Math.max(0,Math.min(1,Number(v)||0));if(master)master.gain.rampTo(0.72*volume,0.08);if(fallbackMaster)fallbackMaster.gain.setTargetAtTime(0.35*volume,fallbackCtx.currentTime,0.04);},
     isEnabled:()=>enabled,
+    getVolume:()=>volume,
     click(){play('click',()=>single(lead,'E6','64n',.16));},
     back(){play('back',()=>single(lead,'G4','32n',.17));},
     confirm(){play('confirm',()=>{note(['E5','B5'],'16n',.2);note('E6','16n',.15,.055);});},
@@ -656,7 +668,7 @@ const ROLES = {
   mafia: ['Mafia', 'Kill one player each night.', '🔪'],
   granny: ['Granny', 'If mafia picks you, the mafia dies instead.', '👵'],
   doctor: ['Doctor', 'Save one player each night.', '💉'],
-  detective: ['Detective', 'Investigate one player each night.', '🕵️'],
+  detective: ['Detective', 'Investigate one player each night.', ''],
   civilian: ['Civilian', 'Find the mafia and vote them out.', '🧑‍🌾']
 };
 ROLES.jester = ['Jester', 'Get voted out during the day to win the game.', '🤡'];
@@ -705,7 +717,7 @@ const HOW_TO_PLAY = [
   { h: '☀️ Day', p: 'The day has four stages: open discussion, nominations, candidate defence, and a final vote. The candidate with the highest final vote total is executed; a tie or a winning Skip means nobody is executed.' },
   { h: '🔪 Mafia', p: 'Kill one player each night. You and the other Mafia know each other.' },
   { h: '💉 Doctor', p: 'Save one person each night. If you save the same person the Mafia kills, nobody dies. You can save yourself.' },
-  { h: '🕵️ Detective', p: 'Each night, check one player. You find out if they are Mafia or not. You cannot check yourself.' },
+  { h: 'Detective', p: 'Each night, check one player. You find out if they are Mafia or not. You cannot check yourself.' },
   { h: '🧑‍🌾 Civilian', p: 'No special power. Just talk, listen, and vote. Watch for lies!' },
   { h: '🤡 Jester (optional)', p: 'You win alone if the town votes you out. Act suspicious, but not too suspicious!' },
   { h: '🏆 How to Win', p: '🔪 Mafia win when no good guys are left, or when Mafia are as many as the good guys. 🧑‍🌾 Good guys win when all the Mafia are dead.' },
@@ -745,7 +757,7 @@ const WHATS_NEW = [
 const CREDITS_FOOTER = `<footer class="game-credits"><div>An original game by K486924</div><small>© 2026 K486924 · All rights reserved</small></footer>`;
 function showCredits() {
   app.innerHTML = `
-    <h1>🕵️ MAFIA</h1>
+    <h1>MAFIA</h1>
     <p class="sub">Credits</p>
     <div class="card">
       <div class="credit-row"><span>Created by</span><span>K486924</span></div>
@@ -761,7 +773,7 @@ function showCredits() {
 function showHelp(kind) {
   const how = kind === 'howto', data = how ? HOW_TO_PLAY : WHATS_NEW;
   app.innerHTML = `
-    <h1>🕵️ MAFIA</h1>
+    <h1>MAFIA</h1>
     <p class="sub">${how ? 'Learn the rules' : 'New roles we added'}</p>
     ${data.map(x => `<div class="card"><h3>${esc(x.h)}</h3><p>${esc(x.p)}</p></div>`).join('')}
     <button class="gray" onclick="home()">← Back to Menu</button>
@@ -1054,6 +1066,15 @@ function pump(g) {
   setTimeout(() => pump(g), ws.length * WORD_MS + 500);
 }
 
+function readHomeSetting(key, fallback) { try { const v=localStorage.getItem('mafia-home-'+key); return v===null?fallback:v; } catch(e) { return fallback; } }
+function saveHomeSetting(key,value) { try { localStorage.setItem('mafia-home-'+key,String(value)); } catch(e) {} }
+function applyHomeSettings() { const volume=Math.max(0,Math.min(100,Number(readHomeSetting('music',70))||0)); SFX.setVolume(volume/100); SFX.setEnabled(volume>0); const btn=$('moreGamesBtn'); if(btn)btn.classList.toggle('hidden',readHomeSetting('more-games','false')!=='true'); }
+function openHomeSettings() { const old=$('homeSettings'); if(old)old.remove(); const volume=Math.max(0,Math.min(100,Number(readHomeSetting('music',70))||0)); const more=readHomeSetting('more-games','false')==='true'; const p=document.createElement('div');p.id='homeSettings';p.className='home-settings-panel';
+p.innerHTML='<div class="home-settings-card" role="dialog" aria-modal="true" aria-labelledby="homeSettingsTitle"><h2 id="homeSettingsTitle" class="games-picker-title">SETTINGS</h2><div><label for="musicVolume">Game music / sound</label><input id="musicVolume" type="range" min="0" max="100" step="1" value="'+volume+'"><p class="muted" id="musicVolumeValue">'+volume+'%</p></div><div class="settings-row"><div><b>Other games (+)</b><small>Show the other-games shortcut on the home screen.</small></div><input id="moreGamesToggle" class="settings-switch" type="checkbox" '+(more?'checked':'')+'></div><button class="gray" onclick="closeHomeSettings()">Done</button></div>';
+p.addEventListener('click',e=>{if(e.target===p)closeHomeSettings();}); document.body.appendChild(p);
+$('musicVolume').addEventListener('input',e=>{const n=Number(e.target.value);saveHomeSetting('music',n);$('musicVolumeValue').textContent=n+'%';SFX.setVolume(n/100);SFX.setEnabled(n>0);});
+$('moreGamesToggle').addEventListener('change',e=>{saveHomeSetting('more-games',e.target.checked);applyHomeSettings();}); }
+function closeHomeSettings(){const p=$('homeSettings');if(p)p.remove();}
 function openGamesPicker() { const p = document.getElementById('gamesPicker'); if (p) p.classList.remove('hidden'); }
 function closeGamesPicker() { const p = document.getElementById('gamesPicker'); if (p) p.classList.add('hidden'); }
 
@@ -1065,7 +1086,7 @@ function home(msg) {
   const se = loadSession();
   let displaced = false; try { displaced = !!se && sessionStorage.getItem('mafia-displaced') === se.code; } catch(e) {}
   app.innerHTML = `
-    <div class="home-head"><div class="coin-balance home-coin-balance" aria-label="Black Coins balance"><span class="black-coin-dot"></span><span>${blackCoinAmount()}</span></div><button type="button" class="more-games-btn" aria-label="More games" title="More games" onclick="if(event.detail>1){event.preventDefault();event.stopPropagation();return;}event.preventDefault();event.stopPropagation();openGamesPicker()" ondblclick="event.preventDefault();event.stopPropagation();location.reload()">+</button><h1>🕵️ MAFIA</h1><button class="profile-trigger ${activeProfile()?.pfp?'has-pfp':''}" aria-label="Player profile" onclick="openProfile()">${esc((activeProfile()?.name||'P').charAt(0).toUpperCase())}${profilePic(activeProfile(),'profile-trigger-pfp')}${frameVisual(FRAME_SET.find(f=>f.id===activeProfile()?.frame)||FRAME_SET[0],'profile-frame-wrap')}</button></div>
+    <div class="home-head"><div class="coin-balance home-coin-balance" aria-label="Black Coins balance"><span class="black-coin-dot"></span><span>${blackCoinAmount()}</span></div><button type="button" id="moreGamesBtn" class="more-games-btn hidden" aria-label="More games" title="More games" onclick="if(event.detail>1){event.preventDefault();event.stopPropagation();return;}event.preventDefault();event.stopPropagation();openGamesPicker()" ondblclick="event.preventDefault();event.stopPropagation();location.reload()">+</button><h1>MAFIA</h1><button type="button" class="home-settings-btn" aria-label="Settings" title="Settings" onclick="openHomeSettings()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></svg></button><button class="profile-trigger ${activeProfile()?.pfp?'has-pfp':''}" aria-label="Player profile" onclick="openProfile()">${esc((activeProfile()?.name||'P').charAt(0).toUpperCase())}${profilePic(activeProfile(),'profile-trigger-pfp')}${frameVisual(FRAME_SET.find(f=>f.id===activeProfile()?.frame)||FRAME_SET[0],'profile-frame-wrap')}</button></div>
     <div id="gamesPicker" class="games-picker hidden" onclick="if(event.target===this)closeGamesPicker()"><div class="games-picker-panel" role="dialog" aria-modal="true" aria-labelledby="gamesPickerTitle" onclick="event.stopPropagation()"><h2 class="games-picker-title" id="gamesPickerTitle">CHOOSE A GAME</h2><button onclick="window.location.href='https://k486924.github.io/Games/'">The Weight of Silence</button><button onclick="window.location.href='https://k486924.github.io/Pvp/'">Pixel Blade</button><button onclick="window.location.href='https://k486924.github.io/Tactical-/'">Tactical Ops</button><button class="gray" onclick="closeGamesPicker()">Cancel</button></div></div>
     <p class="sub">Trust no one.</p>
     <div class="card">
@@ -1094,7 +1115,8 @@ function home(msg) {
   if (keepCd && $('cd')) $('cd').value = keepCd; else if(qrRoom && $('cd')) $('cd').value=qrRoom.toUpperCase().slice(0,5);
   const ht=$('hapticsToggle');if(ht)ht.textContent='📳 Haptics: '+(hapticsEnabled?'On':'Off');
   syncOfflinePlayButton();
-  if(firstRunNeedsName) showFirstRunName(); else if(firstRunFocus) showFirstRunFocus();
+  applyHomeSettings();
+   if(firstRunNeedsName) showFirstRunName(); else if(firstRunFocus) showFirstRunFocus();
 }
 
 function nm() { const n = $('nm').value.trim(); if(!n) { home('Enter a name first'); return null; } const p=activeProfile(); if(p && p.name!==n){p.name=n.slice(0,12);saveProfiles();} return n.slice(0,12); }
@@ -1750,8 +1772,8 @@ const NIGHT_FACTS = [
   '🛡️ The Guard may protect the same player on consecutive nights — but never themselves.',
   '🛡️ If the Doctor and the Guard protect the same target, either one alone stops the kill.',
   '👵 Granny is a trap: every Mafia who picks her dies instead. A Doctor\'s save cannot undo that.',
-  '🕵️ The Detective learns "Mafia" or "not Mafia" — never the exact role.',
-  '🕵️ The Detective cannot investigate themselves.',
+  'The Detective learns "Mafia" or "not Mafia" — never the exact role.',
+  'The Detective cannot investigate themselves.',
   '🧑‍🌾 Civilians have no night action at all. Their only weapon is the daytime vote.',
   '🔪 The Mafia may not target one of their own — the Shapeshifter counts as Mafia.',
   '🔪 If the Mafia split their votes, the target with the most Mafia votes dies. A tie is broken at random.',
@@ -2156,7 +2178,7 @@ function reconnectScreen(msg) {
   rcTries++;
   document.body.className = '';
   app.innerHTML = `
-    <h1>🕵️ MAFIA</h1>
+    <h1>MAFIA</h1>
     <p class="sub">${esc(msg || 'Reconnecting…')}</p>
     <div class="card">
       <p class="muted">Room <b>${esc(se.code)}</b> · attempt ${rcTries}</p>
