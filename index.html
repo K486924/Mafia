@@ -950,6 +950,23 @@ function showPfpCrop(){const modal=document.createElement('div');modal.className
 function cancelPfpCrop(){const el=$('pfpCropModal');if(el)el.remove();pfpCropImage=null;pfpCropPointers.clear();if(pfpCropUrl)URL.revokeObjectURL(pfpCropUrl);pfpCropUrl=null;}
 function savePfpCrop(){if(!pfpCropImage)return;const src=$('pfpCropCanvas'),out=document.createElement('canvas');out.width=out.height=256;const ctx=out.getContext('2d');ctx.drawImage(src,0,0,src.width,src.height,0,0,256,256);const p=activeProfile();if(!p)return;let data=out.toDataURL('image/jpeg',0.72);if(data.length>30000){data=out.toDataURL('image/jpeg',0.55);}if(data.length>30000){const small=document.createElement('canvas');small.width=small.height=192;small.getContext('2d').drawImage(out,0,0,192,192);data=small.toDataURL('image/jpeg',0.58);}if(data.length>30000){alert('That image could not be compressed enough. Please choose another picture.');return;}p.pfp=data;saveProfiles();refreshProfilePictureUI(p);syncProfileToGame(p);cancelPfpCrop();renderProfileModal();}
 function openProfile(){if(!profileReady)return;renderProfileModal();}
+let profileTapTimer=null;
+function handleProfileButtonTap(){
+  if(profileTapTimer){
+    clearTimeout(profileTapTimer);
+    profileTapTimer=null;
+    closeProfile();
+    // A deliberate double tap is a hard page refresh; the service worker
+    // will check for its newest version during the next registration cycle.
+    location.reload();
+    return;
+  }
+  profileTapTimer=setTimeout(()=>{
+    profileTapTimer=null;
+    openProfile();
+  },280);
+}
+
 function closeProfile(){const el=$('profileModal');if(el)el.remove();}
 function renderProfileModal(){const previousPanel=$('profileModal')?.querySelector('.profile-panel'),previousScrollTop=previousPanel?previousPanel.scrollTop:0;closeProfile();const p=activeProfile();if(!p)return;const unlocked=p.unlocked||[],total=ACHIEVEMENTS.length,tab=openProfileTab;const modal=document.createElement('div');modal.className='profile-modal';modal.id='profileModal';modal.innerHTML=`<div class="profile-panel"><div class="topbar"><h2>Player Profile</h2><button class="gray" style="width:auto;margin:0;padding:6px 11px" onclick="closeProfile()">✕</button></div><div class="profile-head"><div class="profile-avatar ${p.pfp?'has-pfp':''}">${esc((p.name||'?').charAt(0).toUpperCase())}${profilePic(p,'profile-pfp')}${frameVisual(FRAME_SET.find(f=>f.id===p.frame)||FRAME_SET[0],'profile-frame-wrap')}</div><div style="min-width:0;flex:1"><h2 style="margin:0">${esc(p.name)}</h2><p class="muted">${p.stats.games||0} matches · ${p.stats.wins||0} wins · ${unlocked.length}/${total} achievements</p><div class="pfp-actions"><button class="gray" onclick="document.getElementById('pfpFileInput').click()">Change PFP</button>${p.pfp?'<button class="gray" onclick="removePfp()">Remove</button>':''}</div><input id="pfpFileInput" type="file" accept="image/*" hidden onchange="startPfpCrop(this)"></div></div><div class="grid"><button class="${tab==='overview'?'sel':''}" onclick="profileTab('overview')">Profiles</button><button class="${tab==='achievements'?'sel':''}" onclick="profileTab('achievements')">Achievements</button><button class="${tab==='frames'?'sel':''}" onclick="profileTab('frames')">Frames</button><button class="${tab==='backup'?'sel':''}" onclick="profileTab('backup')">Import / Export</button></div><div id="profileTabBody">${profileTabHtml(p,tab)}</div></div>`;modal.addEventListener('click',e=>{if(e.target===modal)closeProfile();});document.body.appendChild(modal);const newPanel=modal.querySelector('.profile-panel');if(newPanel)newPanel.scrollTop=previousScrollTop;
  let holdTimer=null,heldRow=null,suppressRowClick=false;
@@ -1213,7 +1230,7 @@ function home(msg) {
   const se = loadSession();
   let displaced = false; try { displaced = !!se && sessionStorage.getItem('mafia-displaced') === se.code; } catch(e) {}
   app.innerHTML = `
-    <div class="home-head"><div class="coin-balance home-coin-balance" aria-label="Black Coins balance"><span class="black-coin-dot"></span><span>${blackCoinAmount()}</span></div><button type="button" id="moreGamesBtn" class="more-games-btn hidden" aria-label="More games" title="More games" onclick="if(event.detail>1){event.preventDefault();event.stopPropagation();return;}event.preventDefault();event.stopPropagation();openGamesPicker()" ondblclick="event.preventDefault();event.stopPropagation();location.reload()">+</button><h1>MAFIA</h1><button type="button" class="home-settings-btn" aria-label="Settings" title="Settings" onclick="openHomeSettings()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></svg></button><button class="profile-trigger ${activeProfile()?.pfp?'has-pfp':''}" aria-label="Player profile" onclick="openProfile()">${esc((activeProfile()?.name||'P').charAt(0).toUpperCase())}${profilePic(activeProfile(),'profile-trigger-pfp')}${frameVisual(FRAME_SET.find(f=>f.id===activeProfile()?.frame)||FRAME_SET[0],'profile-frame-wrap')}</button></div>
+    <div class="home-head"><div class="coin-balance home-coin-balance" aria-label="Black Coins balance"><span class="black-coin-dot"></span><span>${blackCoinAmount()}</span></div><button type="button" id="moreGamesBtn" class="more-games-btn hidden" aria-label="More games" title="More games" onclick="if(event.detail>1){event.preventDefault();event.stopPropagation();return;}event.preventDefault();event.stopPropagation();openGamesPicker()" ondblclick="event.preventDefault();event.stopPropagation();location.reload()">+</button><h1>MAFIA</h1><button type="button" class="home-settings-btn" aria-label="Settings" title="Settings" onclick="openHomeSettings()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></svg></button><button class="profile-trigger ${activeProfile()?.pfp?'has-pfp':''}" aria-label="Player profile" onclick="handleProfileButtonTap()">${esc((activeProfile()?.name||'P').charAt(0).toUpperCase())}${profilePic(activeProfile(),'profile-trigger-pfp')}${frameVisual(FRAME_SET.find(f=>f.id===activeProfile()?.frame)||FRAME_SET[0],'profile-frame-wrap')}</button></div>
     <div id="gamesPicker" class="games-picker hidden" onclick="if(event.target===this)closeGamesPicker()"><div class="games-picker-panel" role="dialog" aria-modal="true" aria-labelledby="gamesPickerTitle" onclick="event.stopPropagation()"><h2 class="games-picker-title" id="gamesPickerTitle">CHOOSE A GAME</h2><button onclick="window.location.href='https://k486924.github.io/Games/'">The Weight of Silence</button><button onclick="window.location.href='https://k486924.github.io/Pvp/'">Pixel Blade</button><button onclick="window.location.href='https://k486924.github.io/Tactical-/'">Tactical Ops</button><button class="gray" onclick="closeGamesPicker()">Cancel</button></div></div>
     <p class="sub home-tagline">Trust no one.</p>
     <div class="card">
@@ -3285,6 +3302,53 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
     });
   });
 }
+
+/* Quiet two-hour asset refresh. No install prompt: updated files are cached
+   by the service worker, then the page reloads once only when files changed. */
+(()=> {
+  const CHECK_KEY='mafia-last-auto-asset-check-v1';
+  const CHECK_INTERVAL=2*60*60*1000;
+  const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+  function askWorker(worker){
+    return new Promise((resolve,reject)=>{
+      if(!worker||!('MessageChannel'in window))return reject(new Error('Service worker unavailable'));
+      const channel=new MessageChannel();
+      const timer=setTimeout(()=>{channel.port1.close();reject(new Error('Asset refresh timed out'));},180000);
+      channel.port1.onmessage=e=>{
+        const data=e.data||{};
+        if(data.type==='refresh-complete'||data.type==='fatal'){
+          clearTimeout(timer);channel.port1.close();
+          if(data.type==='fatal')reject(new Error(data.error||'Asset refresh failed'));
+          else resolve(data);
+        }
+      };
+      worker.postMessage({type:'REFRESH_GAME_ASSETS'},[channel.port2]);
+    });
+  }
+  window.addEventListener('load',async()=>{
+    if(!('serviceWorker'in navigator)||!('MessageChannel'in window)||!navigator.onLine)return;
+    const now=Date.now(),last=Number(localStorage.getItem(CHECK_KEY)||0);
+    if(last&&now-last<CHECK_INTERVAL)return;
+    // Save first so a failed/slow refresh cannot create a reload loop.
+    localStorage.setItem(CHECK_KEY,String(now));
+    try{
+      const reg=await navigator.serviceWorker.ready;
+      await reg.update().catch(()=>{});
+      let worker=navigator.serviceWorker.controller||reg.active;
+      for(let i=0;i<30&&(!worker||worker.state!=='activated');i++){
+        await sleep(200);
+        worker=navigator.serviceWorker.controller||reg.active;
+      }
+      const result=await askWorker(worker);
+      if(result.updated>0){
+        sessionStorage.setItem('mafia-auto-update-reloaded',String(now));
+        location.reload();
+      }
+    }catch(error){
+      console.warn('Mafia automatic asset refresh skipped:',error);
+    }
+  });
+})();
 </script>
 
 <script>
