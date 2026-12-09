@@ -265,7 +265,7 @@ function deductionFor(b,tid){
  const m=M(b),visible=knowledgeFor(b).filter(n=>n.who===tid||n.target===tid),now=G.round;
  let support=0,against=0,proof=null,claims=[],reasons=[];
  visible.forEach(n=>{
-  if(n.kind==='reveal'&&n.target===tid&&n.x&&n.x.role){proof=n.x.role;return;}
+  if(n.kind==='reveal'&&n.target===tid&&n.x&&n.x.role){proof=isM(n.x.role)?'mafia':'clean';return;}
   if(n.kind==='inv'&&n.target===tid&&n.x&&typeof n.x.mafia==='boolean'){proof=n.x.mafia?'mafia':'clean';return;}
   if(n.kind==='chat'&&n.who===tid&&n.x&&n.x.claim){
    claims.push({role:n.x.claim,day:n.day,seq:n.seq});
