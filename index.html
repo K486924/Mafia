@@ -2268,7 +2268,7 @@ function nextNightLine() {
 function startNight() {
   if (G.round > 0) announceGrudge();
   G.phase = 'night'; G.round++;
-  G.players.filter(p=>p.alive&&p.vampHidden&&p.vampRevealRound<=G.round).forEach(p=>{p.vampHidden=false;G.log.push('🩸 '+publicName(p)+' has awakened as a Vampire.');});
+  G.players.filter(p=>p.alive&&p.vampHidden&&p.vampRevealRound<=G.round).forEach(p=>{p.vampHidden=false;G.log.push('⚠️ People of the Town and the Mafia, beware. A monster is among you.');});
   if(G.round>0&&G.round%2===0&&G.vampCarrierId){const carrier=G.players.find(p=>p.id===G.vampCarrierId&&p.alive&&p.role==='vampire'), pool=G.players.filter(p=>p.alive&&!isVamp(p.role));if(carrier&&pool.length){const q=pool[Math.floor(Math.random()*pool.length)];q.vampOriginalRole=q.role;q.role='vampire';q.vampHidden=true;q.vampRevealRound=G.round+2;G.log.push('🩸 Someone has been infected.');}} G.acts = {}; G.votes = {}; G.info = {}; G.chat = []; G.maf = []; G.auto = {}; G.deadline = Date.now() + NIGHT_MS; G.factAt = G.opts.narrator === false ? null : Date.now() + FACT_DELAY;
   const dcs = G.players.filter(p => p.dcAt);
   if (dcs.length) { dcs.forEach(autoResolve); if (nightDone()) return resolveNight(); }
@@ -2302,8 +2302,8 @@ function resolveNight() {
   let msg = ''; const poisonDeaths=[];
   if(doc && G.acts[doc.id] && G.poisoned && G.poisoned[G.acts[doc.id]]) { delete G.poisoned[G.acts[doc.id]]; G.log.push('💉 The Doctor cured a poisoned player.'); }
   Object.entries(G.poisoned||{}).forEach(([id,z])=>{const q=G.players.find(x=>x.id===id&&x.alive);if(!q)return;if(z.sickRound===G.round){const sick='🤒 '+publicName(q)+': "I think I\'m sick."';G.log.push(sick);G.chat.push(sick);G.chatN=(G.chatN||0)+1;if(G.chat.length>30)G.chat.shift();}if(z.deathRound<=G.round){q.alive=false;poisonDeaths.push(q);if(G.matchFacts&&G.matchFacts[z.chefId]){const cf=G.matchFacts[z.chefId];if((G.chefSide[z.chefId]==='Mafia')!==isM(q.role))cf.chefPoisonKills=(cf.chefPoisonKills||0)+1;}delete G.poisoned[id];G.log.push('☠️ '+publicName(q)+' died from the poison.');G.chefExposures.push({chefId:z.chefId,atRound:G.round+2});}});
-  const scap=G.players.find(x=>x.alive&&x.role==='scapegoat'), revived=scap&&G.acts[scap.id]&&G.players.find(x=>x.id===G.acts[scap.id]); if(revived&&!revived.alive){revived.alive=true;revived.gone=false;G.log.push('🕯️ '+publicName(revived)+' has returned from the dead.');scap.role='vampirelord';G.vampLordId=scap.id;G.log.push('🩸 '+publicName(scap)+' has become the Vampire Lord.');}
-  const lord=G.players.find(x=>x.alive&&x.role==='vampirelord'), chosen=lord&&G.acts[lord.id]&&G.players.find(x=>x.id===G.acts[lord.id]&&x.alive); if(chosen){if(lord.vampProgress&&lord.vampProgress.id===chosen.id&&lord.vampProgress.round===G.round-1){chosen.vampOriginalRole=chosen.role;chosen.role='vampire';chosen.vampHidden=true;chosen.vampRevealRound=G.round+2;G.vampCarrierId=G.vampCarrierId||chosen.id;lord.vampProgress=null;G.log.push('🩸 A new Vampire has been created.');}else lord.vampProgress={id:chosen.id,round:G.round};}
+  const scap=G.players.find(x=>x.alive&&x.role==='scapegoat'), revived=scap&&G.acts[scap.id]&&G.players.find(x=>x.id===G.acts[scap.id]); if(revived&&!revived.alive){revived.alive=true;revived.gone=false;G.log.push('🕯️ '+publicName(revived)+' has returned from the dead.');scap.role='vampirelord';G.vampLordId=scap.id;G.log.push('⚠️ People of the Town and the Mafia, beware. A monster is among you.');}
+  const lord=G.players.find(x=>x.alive&&x.role==='vampirelord'), chosen=lord&&G.acts[lord.id]&&G.players.find(x=>x.id===G.acts[lord.id]&&x.alive); if(chosen){if(lord.vampProgress&&lord.vampProgress.id===chosen.id&&lord.vampProgress.round===G.round-1){chosen.vampOriginalRole=chosen.role;chosen.role='vampire';chosen.vampHidden=true;chosen.vampRevealRound=G.round+2;G.vampCarrierId=G.vampCarrierId||chosen.id;lord.vampProgress=null;G.log.push('⚠️ People of the Town and the Mafia, beware. A monster is among you.');}else lord.vampProgress={id:chosen.id,round:G.round};}
   (G.chefExposures||[]).filter(x=>x.atRound<=G.round).forEach(x=>{const c=G.players.find(p=>p.id===x.chefId);if(c)G.log.push('🍽️ The Chef was exposed: '+publicName(c)+'.');}); G.chefExposures=(G.chefExposures||[]).filter(x=>x.atRound>G.round);
   if (tg && tg.role === 'granny') {
     const ks = maf.filter(m => G.acts[m.id] === tid); ks.forEach(k => k.alive = false);
@@ -2312,7 +2312,7 @@ function resolveNight() {
   } else if (saved) {
     msg = poisonDeaths.length ? '🌅 The sun rises. The mafia attack was stopped, but '+poisonDeaths.map(publicName).join(', ')+' died from poison.' : '🌅 The sun rises. The mafia struck, but the victim was protected. Nobody died.';
   } else if (tg) {
-    tg.alive = false; msg = '🌅 The sun rises. ' + publicName(tg) + ' was found dead.' + roleTail(ROLES[tg.role][0]) + (poisonDeaths.some(q=>q.id!==tg.id)?' Also, '+poisonDeaths.filter(q=>q.id!==tg.id).map(publicName).join(', ')+' died from poison.':'');
+    tg.alive = false; msg = '🌅 The sun rises. ' + publicName(tg) + ' was found dead.' + roleTail(ROLES[tg.role][0],tg.role) + (poisonDeaths.some(q=>q.id!==tg.id)?' Also, '+poisonDeaths.filter(q=>q.id!==tg.id).map(publicName).join(', ')+' died from poison.':'');
   } else { msg = noKill ? '🌅 The sun rises. The Mafia held back on the first night. Nobody died.' : '🌅 The sun rises on a quiet night.'; if(poisonDeaths.length)msg+=' '+poisonDeaths.map(publicName).join(', ')+' died from poison.'; }
 
   { const byDoc = doc && tid && G.acts[doc.id] === tid, byGd = gd && tid && G.acts[gd.id] === tid;
@@ -2332,7 +2332,7 @@ function startDiscussion() {
   G.log.push('☀️ Morning discussion begins. Share suspicions and question each other.');
   push();
 }
-const roleTail = r => G.opts.revealDead === false ? '' : ' They were ' + r + '.';   // house rule: reveal role on death
+const roleTail = (r,role) => G.opts.revealDead !== false ? ' They were ' + r + '.' : isM(role) ? ' They were a member of the Mafia faction.' : isVamp(role) ? ' They were a member of the Vampire faction.' : '';   // house rule: reveal role on death
 function ruleLog() {   // one log line listing the house rules that differ from the defaults
   const ch = RULES.flatMap(g => g[1]).filter(r => ruleOn(G.opts, r[0]) !== !!DEFAULT_OPTS[r[0]]).map(r => r[2] + (ruleOn(G.opts, r[0]) ? ' ON' : ' OFF'));
   return ch.length ? ['📏 House rules: ' + ch.join(', ') + '.'] : [];
@@ -2408,16 +2408,18 @@ function execute(t) {   // the town has chosen t
   finishExecute(t);
 }
 function executionNarratorLine(t) {
-  const name = publicName(t), role = ROLES[t.role][0];
-  if (isM(t.role)) return '📜 🎉 ' + name + ' was ' + role.toUpperCase() + '! The town found one of its killers. The vote was right — the town celebrates!';
-  if (t.role === 'jester') return '📜 🤡 ' + name + ' was the JESTER! The town has handed the Jester exactly what they wanted. What a disastrous vote!';
-  return '📜 💔 No… ' + name + ' was innocent. They were ' + role + ', not Mafia. The town has condemned one of its own. The real Mafia are still out there…';
+  const name=publicName(t),role=ROLES[t.role][0],reveal=G.opts.revealDead!==false;
+  if(isM(t.role))return '📜 🎉 '+name+' was a member of the Mafia faction.'+(reveal?' Their role was '+role+'.':' The town has eliminated one of its enemies.');
+  if(isVamp(t.role))return '📜 🩸 '+name+' was a member of the Vampire faction.'+(reveal?' Their role was '+role+'.':' A monster has been uncovered.');
+  if(t.role==='jester')return '📜 🤡 '+name+(reveal?' was the JESTER!':' was an independent player. Their exact role remains hidden.');
+  if(!reveal)return '📜 '+name+' has been eliminated. Their role and faction remain unknown.';
+  return '📜 💔 '+name+' was '+role+', not Mafia. The town has eliminated one of its own. The real Mafia are still out there…';
 }
 function finishExecute(t) {
   tl({k:'exec', round:G.round, name:publicName(t), role:t.role, voters:G.players.filter(x=>G.votes&&G.votes[x.id]===t.id&&x.id!==t.id).map(x=>({name:publicName(x),role:x.role}))});
   if(t.role!=='mafia'&&t.role!=='shapeshifter'){G.players.filter(x=>x.alive&&G.votes&&G.votes[x.id]===t.id).forEach(x=>{if(G.matchFacts[x.id])G.matchFacts[x.id].votedInnocentElimination=true;});}
   t.alive = false; if(isM(t.role)&&G.matchFacts[t.id])G.matchFacts[t.id].mafiaDeaths++; if(t.role==='shapeshifter'&&G.matchFacts[t.id])G.matchFacts[t.id].shifterExposed=true;
-  G.execReveal = {id:'exec_'+G.round+'_'+t.id+'_'+Date.now(), name:publicName(t), role:ROLES[t.role][0], outcome:isM(t.role)?'mafia':t.role==='jester'?'jester':'innocent'}; G.log.push(executionNarratorLine(t));
+  G.execReveal = {id:'exec_'+G.round+'_'+t.id+'_'+Date.now(), name:publicName(t), role:ROLES[t.role][0], outcome:isM(t.role)?'mafia':isVamp(t.role)?'vampire':t.role==='jester'?'jester':'innocent'}; G.log.push(executionNarratorLine(t));
   if (t.role === 'jester') { G.phase = 'over'; G.winner = 'Jester'; G.deadline = null; finalizeMatchFacts('Jester'); return push(); }
   if (!win()) startNight();
 }
