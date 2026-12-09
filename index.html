@@ -57,9 +57,24 @@
   body[data-cheat-theme="barbie"] .chat { background:#fff5fa;border-color:#efbfd5; }
   body[data-cheat-theme="barbie"] .pill { border-color:#e8a8c5; }
   body[data-cheat-theme="barbie"] h1,body[data-cheat-theme="barbie"] .code { text-shadow:0 2px 12px rgba(201,79,138,.18); }
-  body[data-cheat-theme="barbie"]::before,body[data-cheat-theme="barbie"]::after { content:"❀　　 🌸　　　 ✿　　 🌷　　　 ❀　　 🌸";position:fixed;left:-8%;width:116%;height:120vh;top:-115vh;z-index:2;pointer-events:none;white-space:pre-wrap;text-align:center;line-height:24vh;font-size:20px;letter-spacing:8px;opacity:.24;animation:barbiePetalFall 28s linear infinite; }
-  body[data-cheat-theme="barbie"]::after { top:-125vh;left:-2%;font-size:15px;letter-spacing:18px;opacity:.17;animation-duration:38s;animation-delay:-17s; }
-  @keyframes barbiePetalFall { from { transform:translate3d(0,-5vh,0) rotate(-5deg); } to { transform:translate3d(3vw,130vh,0) rotate(12deg); } }
+  /* Visible Barbie florals: layered falling blossoms and petals across the screen. */
+  body[data-cheat-theme="barbie"]::before,
+  body[data-cheat-theme="barbie"]::after {
+    content:"🌸　　　✿　　　❀\\A　　🌷　　　　🌸\\A✿　　　　🌺　　　❀\\A　🌸　　　　　✿";
+    position:fixed;display:block;top:-105vh;left:-4%;width:108%;height:210vh;
+    z-index:4;pointer-events:none;white-space:pre;text-align:center;
+    line-height:19vh;font-size:clamp(19px,4.5vw,30px);letter-spacing:5px;
+    opacity:.48;animation:barbiePetalFall 22s linear infinite;
+  }
+  body[data-cheat-theme="barbie"]::after {
+    content:"✿　　　　　🌸\\A🌺　　　　❀\\A　　　🌷　　　　　✿\\A❀　　　　🌸";
+    top:-115vh;left:3%;font-size:clamp(14px,3.4vw,23px);
+    letter-spacing:10px;opacity:.32;animation-duration:30s;animation-delay:-14s;
+  }
+  @keyframes barbiePetalFall {
+    from { transform:translate3d(-2vw,-8vh,0) rotate(-8deg); }
+    to { transform:translate3d(4vw,18vh,0) rotate(14deg); }
+  }
   body[data-cheat-theme="minimalist"] { background-image:none!important; }
   body[data-cheat-theme="minimalist"] *,body[data-cheat-theme="minimalist"] *::before,body[data-cheat-theme="minimalist"] *::after { animation:none!important;transition:none!important;box-shadow:none!important;text-shadow:none!important; }
   body[data-cheat-theme="minimalist"] .av-frame,body[data-cheat-theme="minimalist"] .frame-particle,body[data-cheat-theme="minimalist"] .profile-frame-wrap { display:none!important; }
