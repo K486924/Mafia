@@ -56,10 +56,11 @@ function responses(G,b,rec){
  if(topic==='poison'){
   const poisoned=G.poisoned&&Object.keys(G.poisoned).map(id=>({id,z:G.poisoned[id],p:G.players.find(x=>x.id===id&&x.alive)})).filter(x=>x.p);
   const target=(rec.t||[]).map(id=>G.players.find(p=>p.id===id)).find(Boolean)|| (poisoned[0]&&poisoned[0].p);
+  const doctorEnabled=!(G.opts&&G.opts.doctor===false)&&hasRole(G,'doctor');
   const doctorAlive=active(G,'doctor');
   if(/\b(sick|poisoned|poison|poisoning)\b/.test(s)){
    if(target&&doctorAlive)out.push(target.name?target.name+' is in danger. If the Doctor acts on them before the poison takes effect, they can still be cured.':'The poisoned player may still be saved. If the Doctor acts on them before the poison takes effect, the poison can be cured.');
-   else if(target&&!doctorAlive)out.push('The poison is a delayed threat. The Doctor cannot cure it now, so we need to identify who benefits from this.');
+   else if(target&&!doctorAlive)out.push(doctorEnabled?'The poison is a delayed threat. A cure may no longer be possible, so we need to identify who benefits from this.':'The poison is a delayed threat. We should identify who benefits from it without guessing who caused it.');
    else if(hasRole(G,'chef'))out.push('The Chef’s poison is delayed. We should track who becomes sick and who benefits, rather than guessing the Chef’s identity.');
    else out.push('We should separate a confirmed poisoning from speculation about who caused it.');
   }
@@ -71,7 +72,7 @@ function responses(G,b,rec){
   if(active(G,'doctor'))out.push('The Doctor can protect one player each night and can cure an active poison by choosing its victim. Self-protection depends on the doctorSelf setting.');
   if(active(G,'guard'))out.push('The Guard can protect another player from the Mafia attack, but cannot protect themself.');
   if(active(G,'hitman')&&G.players.some(p=>p.alive&&p.role==='hitman'&&p.hitmanTown))out.push('A Town-employed Hitman can also block the Mafia attack by protecting the same target, but suffers an injury afterward.');
-  if(!active(G,'doctor')&&!active(G,'guard'))out.push('We should not assume a Doctor or Guard can save anyone unless that role is enabled and still alive.');
+  if(!active(G,'doctor')&&!active(G,'guard')&&(hasRole(G,'doctor')||hasRole(G,'guard')))out.push('There may be no living protection role available tonight.');
  }else if(topic==='investigation'){
   if(active(G,'detective'))out.push('The Detective’s result distinguishes Mafia from non-Mafia; a Chef is specifically identified as the Chef. A player merely claiming an investigation is not the same as a verified result.');
  }else if(topic==='oracle'){
