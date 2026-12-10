@@ -578,6 +578,76 @@ function stage8BotRoam(){
  P.path=bfs(sx,sy,tx,ty);
 }
 
+
+/* ---------- STAGE 9: TIMELINE-DRIVEN ROLE EFFECT ANIMATIONS ---------- */
+const stage9Effects=[];
+const STAGE9_DURATION=1250;
+function stage9Emit(kind,target,owner,publicEvent=false){
+ if(!target)return;
+ stage9Effects.push({kind,target:target.name,owner:owner&&owner.name,publicEvent,start:performance.now(),x:target.x,y:target.y});
+ if(stage9Effects.length>24)stage9Effects.shift();
+}
+const stage9Arrive=arrive;
+arrive=function(e){
+ const before=LOG.length;
+ stage9Arrive(e);
+ const event=LOG.length>before?LOG[LOG.length-1]:null;
+ if(!event||!event.ok||e!==P)return;
+ const target=byName(event.to);
+ if(!target)return;
+ if(e.role==='det')stage9Emit('check',target,e,false);
+ else if(e.role==='chf')stage9Emit('poison',target,e,false);
+ else if(e.role==='doc'||e.role==='grd'||(e.role==='hitman'&&e.hitmanTown))stage9Emit('save',target,e,false);
+ else if(e.role==='vl'||e.role==='vmp')stage9Emit('infection',target,e,false);
+};
+const stage9Dawn=dawn;
+dawn=function(){
+ const attackName=atk,attackTarget=attackName?byName(attackName):null;
+ const protectedAttack=!!(attackTarget&&attackTarget.alive&&(shield.has(attackName)||(!atkX&&prot.has(attackName))));
+ const poisonTargets=new Set(poisons.filter(p=>day===p.d+2).map(p=>p.n));
+ const conversions=conv.slice();
+ stage9Dawn();
+ for(const e of ALL){
+  if(e.alive===false&&e.name===attackName)stage9Emit('kill',e,null,true);
+  else if(e.alive===false&&poisonTargets.has(e.name))stage9Emit('poison',e,null,true);
+ }
+ if(protectedAttack&&attackTarget&&attackTarget.alive&&P.alive&&
+    (P.role==='doc'||P.role==='grd'||(P.role==='hitman'&&P.hitmanTown)))
+  stage9Emit('save',attackTarget,P,false);
+ for(const c of conversions){
+  if(c.v&&c.v.role==='vmp'&&c.by===P)stage9Emit('infection',c.v,P,false);
+ }
+};
+function stage9Draw(cx,cy,now){
+ for(let i=stage9Effects.length-1;i>=0;i--){
+  const e=stage9Effects[i],age=now-e.start;
+  if(age>STAGE9_DURATION){stage9Effects.splice(i,1);continue}
+  if(!e.publicEvent&&e.owner!==P.name)continue;
+  const t=ALL.find(x=>x.name===e.target);if(!t)continue;
+  if(!e.publicEvent&&!vis(t))continue;
+  const x=Math.round(e.x-cx),y=Math.round(e.y-cy)-12;
+  const p=Math.max(0,Math.min(1,age/STAGE9_DURATION)),r=2+p*13;
+  ctx.save();ctx.globalAlpha=1-p;
+  if(e.kind==='kill'){
+   ctx.strokeStyle='#e65b55';ctx.lineWidth=2;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.stroke();
+   ctx.strokeStyle='#ffd2b0';ctx.beginPath();ctx.moveTo(x-6,y-6);ctx.lineTo(x+6,y+6);ctx.moveTo(x+6,y-6);ctx.lineTo(x-6,y+6);ctx.stroke();
+  }else if(e.kind==='save'){
+   ctx.strokeStyle='#62d8e8';ctx.lineWidth=2;ctx.beginPath();ctx.arc(x,y,r,Math.PI,Math.PI*2);ctx.lineTo(x+r,y+5);ctx.lineTo(x,y+11);ctx.lineTo(x-r,y+5);ctx.closePath();ctx.stroke();
+   ctx.fillStyle='#b8f5f4';ctx.fillRect(x-1,y-3,2,7);ctx.fillRect(x-4,y,8,2);
+  }else if(e.kind==='check'){
+   ctx.strokeStyle='#e8c35a';ctx.lineWidth=1;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.stroke();
+   ctx.fillStyle='#fff0a6';ctx.fillRect(x-r,y-1,2*r,2);
+  }else if(e.kind==='poison'){
+   ctx.strokeStyle='#9bd46a';ctx.lineWidth=2;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.stroke();
+   ctx.fillStyle='#b9e77c';for(let k=0;k<3;k++){const ox=Math.sin(p*8+k*2)*r*.55,oy=Math.cos(p*7+k*2)*r*.4;ctx.fillRect(Math.round(x+ox),Math.round(y+oy),2,2)}
+  }else if(e.kind==='infection'){
+   ctx.strokeStyle='#d879d9';ctx.lineWidth=2;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.stroke();
+   ctx.strokeStyle='#f4b5f0';ctx.beginPath();ctx.moveTo(x-r*.65,y);ctx.lineTo(x+r*.65,y);ctx.moveTo(x,y-r*.65);ctx.lineTo(x,y+r*.65);ctx.stroke();
+  }
+  ctx.restore();
+ }
+}
+
 /* ---------- LOOP ---------- */
 function drawE(e){const x=Math.round(e.x-camx),y=Math.round(e.y-camy),s=SH[e.pal][e.d][e.fr];ctx.globalAlpha=e.alive===false?.4:1;
 ctx.fillStyle='rgba(0,0,0,.35)';ctx.fillRect(x-5,y-2,10,3);ctx.fillRect(x-4,y-3,8,1);ctx.fillRect(x-4,y+1,8,1);
@@ -607,6 +677,7 @@ for(const s of SU)if(!inRoom(P,s)){ctx.fillStyle='#0b0705';ctx.fillRect(s.r[0]*T
 ctx.font='bold 5px monospace';ctx.textAlign='center';for(const s of SU){ctx.fillStyle=s===P.suite?'#e8c35a':'#e8dcc0';ctx.fillText(s.n,s.door[0]*T+8-cx,s.door[1]*T+10-cy)}
 ctx.font='bold 6px monospace';ctx.textAlign='center';for(const e of ALL){if(e.alive===false||!vis(e)||(ph=='night'&&e.role=='grd'&&e!==P))continue;const nx=Math.round(e.x-cx),ny=Math.round(e.y-cy)-22;ctx.fillStyle='#000';ctx.fillText(e.name,nx+.5,ny+.5);ctx.fillStyle=e===P?'#e8c35a':'#e8dcc0';ctx.fillText(e.name,nx,ny)}
 stage7DrawOverlays(cx,cy,now);
+stage9Draw(cx,cy,now);
 requestAnimationFrame(frame)}
 requestAnimationFrame(frame);
 </script></body></html>
