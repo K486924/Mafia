@@ -287,12 +287,13 @@ for(const p of poisons.slice()){if(day==p.d+2){const v=byName(p.n),ch=byName(p.b
 for(const x of rez){const v=byName(x.n);if(!v.alive){v.alive=true;x.by.role='vl';x.by.used=false;x.by.aware=true;L.push(v.name+' has returned.')}}
 for(const c of conv)if(c.v.alive&&!shield.has(c.v.name)&&fac(c.v)!='vamp'){convert(c.v,c.by);if(c.by.role=='vl')c.by.used=true;else c.by.next=day+2}
 dawnMsg=L.join('<br>')||'Nobody died tonight.';for(const e of ALL)e.task=null;setPh('dawn',6)}
+Object.assign(ROLE,{shp:{n:'Shapeshifter',c:'#e34b86',h:'A secret Mafia. If voted out, steal another Mafia member’s identity and leave them eliminated.'},jes:{n:'Jester',c:'#ffd93d',h:'Get voted out during the day to win independently.'},hitman:{n:'Hitman',c:'#8294a8',h:'Choose Town or Mafia. A Town Hitman can block one Mafia attack, but dies from the injury the following night.'}});
 ui();
 /* ---------- STAGE 6: PRIVATE ROLE ROOM OBJECTS + DECOYS ---------- */
 /* Cosmetic only. The existing role/action handlers remain authoritative.
    Props are rendered only on the local player's private room view at night. */
 const ROOM_PROP={
- maf:'planning-table',det:'case-board',doc:'medicine-cabinet',chf:'kitchen-counter',
+ maf:'planning-table',shp:'mirror',jes:'joke-shop',hitman:'briefcase',det:'case-board',doc:'medicine-cabinet',chf:'kitchen-counter',
  grd:'lookout-window',ora:'crystal-ball',sgt:'altar',vl:'coffin',vmp:'shuttered-window',
  hitman:'briefcase',shp:'mirror',jdg:'gavel-desk',may:'seal-desk',reb:'poster-wall',
  gra:'armchair',jes:'joke-shop',civ:'plain-desk'
@@ -338,6 +339,89 @@ function drawRoomProp(camX,camY){
  if(['armchair','joke-shop','plain-desk'].includes(type)){box(-18,18,36,2,'#8a765c')}
  else {box(-18,18,36,2,gold)}
 }
+
+/* ---------- STAGE 6: REMAINING ROLE SYSTEMS ---------- */
+function isM(e){return !!e&&(e.role==='maf'||e.role==='shp')}
+function fac(e){return isM(e)?'maf':(e.role==='vl'||e.role==='vmp')?'vamp':'town'}
+function winner(){
+ if(ALL.some(e=>e.role==='vl'&&!e.alive))ALL.forEach(e=>{if(e.role==='vmp')e.alive=false});
+ const a=alive(),m=a.filter(isM).length,v=a.filter(e=>fac(e)==='vamp').length,t=a.length-m-v;
+ return !m&&!v?'Town':!v&&m>=t?'Mafia':!m&&v>=t?'Vampires':!t?(m>=v?'Mafia':'Vampires'):null;
+}
+function deal(){
+ const n=ALL.length,m=Math.max(1,n>>2);
+ const extras=['gra','grd','jdg','may','reb','ora','chf','sgt','hitman','jes'].sort(()=>Math.random()-.5).slice(0,Math.max(0,n-m-3));
+ let rs=Array(m).fill('maf');if(m>=2)rs[1]='shp';
+ rs=rs.concat(['doc','det'],extras);while(rs.length<n)rs.push('civ');rs=rs.slice(0,n);
+ for(let i=rs.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[rs[i],rs[j]]=[rs[j],rs[i]]}
+ if(forceRole){let j=rs.indexOf(forceRole);if(j<0){j=rs.indexOf('civ');if(j<0)j=rs.length-1;rs[j]=forceRole}[rs[0],rs[j]]=[rs[j],rs[0]]}
+ ALL.forEach((e,i)=>{e.role=rs[i];e.alive=true;e.know={};e.aware=true;e.used=false;e.next=0;e.sup=null;e.kills=0;e.inf=null;e.path=[];e.canShift=e.role==='shp';e.hitmanTown=false;e.hitmanMafia=false;e.hitmanChoice=false;e.injuredUntil=0;e.x=(9+3*(i%5))*T+8;e.y=(10+2*(i/5|0))*T+11;e.d=0;e.flip=false;e.task=null});
+ acc={};day=0;chatEl.innerHTML='';const si=[0,1,2,3,4,5,6,7].sort(()=>Math.random()-.5);ALL.forEach((e,i)=>e.suite=SU[si[i]]);judgeUsed=rebelUsed=redo=false;poisons=[];winT='';
+}
+function optsFor(e){
+ if(!e||!e.alive)return null;const r=e.role,a=alive().filter(x=>x!==e),l=x=>x.length?x:null;
+ if(isM(e))return l(a.filter(x=>!isM(x)));if(r==='hitman'&&e.hitmanTown)return l(a);
+ if(r==='doc')return alive();if(r==='det'||r==='grd'||r==='ora')return l(a);
+ if(r==='chf')return poisons.some(p=>p.by===e.name)?null:l(a);
+ if(r==='sgt')return l(ALL.filter(x=>!x.alive&&ELIG.includes(x.role)&&!rez.some(y=>y.n===x.name)));
+ if(r==='vl')return e.used?null:l(a.filter(x=>fac(x)!=='vamp'));
+ if(r==='vmp')return e.aware&&e.next<=day?l(a.filter(x=>fac(x)!=='vamp')):null;return null;
+}
+function choose(n){
+ const t=P.task;if(!t||t.st>1||!P.alive)return false;
+ if(P.role==='ora'){if(t.st>0)return false;const sel=t.sel=t.sel||[],i=sel.indexOf(n);if(i>=0)sel.splice(i,1);else{sel.push(n);if(sel.length>2)sel.shift()}t.tg=sel.length===2?sel[0]:null;t.t2=sel.length===2?sel[1]:null;ov.querySelectorAll('button').forEach(x=>x.classList.toggle('sel',sel.includes(x.dataset.n)));return false}
+ t.tg=n;if(isM(P)){mt=n;for(const b of NPCS)if(b.alive&&isM(b)&&b.task&&b.task.st<2){b.task.tg=n;if(b.task.st===1)b.path=route(b,n)}}if(t.st===1)P.path=route(P,n);
+}
+function night(){
+ LOG=[];atk=null;atkBy=null;atkX=false;rez=[];conv=[];shield=new Set();prot=new Set();mt=null;
+ for(const e of ALL)if(e.role==='hitman'&&!e.hitmanChoice){e.hitmanChoice=true;if(e===P)continue;if(Math.random()<.5){e.role='maf';e.hitmanMafia=true}else e.hitmanTown=true}
+ for(const e of alive()){e.task={tg:null,st:0,rp:0};e.path=homeP(e)}
+ const mafia=NPCS.filter(b=>b.alive&&isM(b));if(mafia.length){mt=pn(alive().filter(e=>!isM(e)));mafia.forEach(b=>b.task.tg=mt)}
+ for(const b of NPCS)if(b.alive){
+  if(b.role==='hitman'&&b.hitmanTown)b.task.tg=pn(alive().filter(e=>e!==b));
+  if(b.role==='doc')b.task.tg=pn(alive());if(b.role==='grd')b.task.tg=pn(alive().filter(e=>e!==b));
+  if(b.role==='ora'){const o=alive().filter(e=>e!==b);b.task.tg=pn(o);b.task.t2=pn(o.filter(e=>e.name!==b.task.tg))}
+  if(['chf','sgt','vl','vmp'].includes(b.role)){const l=optsFor(b);if(l&&(b.role!=='chf'||Math.random()<.7))b.task.tg=pn(l)}
+  if(b.role==='det')b.task.tg=pn(alive().filter(e=>e!==b&&!(e.name in b.know)));
+ }
+ setPh('night',45);say('Night falls. Go to your suite.');
+}
+function arrive(e){
+ const t=e.task&&e.task.tg,v=byName(t),r=e.role;let ok=ph==='night'&&e.alive&&!!v;
+ if(r==='sgt'){ok=ok&&!v.alive&&ELIG.includes(v.role)&&!rez.some(x=>x.n===t);if(ok)rez.push({n:t,by:e})}
+ else{ok=ok&&v.alive;
+  if(ok&&isM(e)){if(isM(v)||atk)ok=false;else{atk=t;atkBy=e;atkX=!inRoom(v,v.suite)}}
+  else if(ok&&r==='hitman'&&e.hitmanTown){prot.add(t);e.injuredUntil=day+1}
+  else if(ok&&r==='doc')prot.add(t);else if(ok&&r==='grd')shield.add(t);
+  else if(ok&&r==='det'){e.know[t]=isM(v);if(e===P){priv=t+' is '+(isM(v)?'Mafia':'not Mafia')+'.';say('Investigation: '+priv)}}
+  else if(ok&&r==='ora'){const k=e.task;if(!k.o1){k.o1=t;k.tg=k.t2;k.more=1}else if(e===P){const same=fac(byName(k.o1))===fac(v);priv=k.o1+' and '+t+(same?' are on the same side.':' are on different sides.');say('Oracle: '+priv)}}
+  else if(ok&&r==='chf'){if(fac(v)==='vamp')ok=false;else{poisons.push({n:t,d:day,by:e.name});if(!e.sup)e.sup=fac(v)==='maf'?'town':'maf'}}
+  else if(ok&&(r==='vl'||r==='vmp'))conv.push({v,by:e})
+ }
+ LOG.push({by:e.name,to:t,ok});
+}
+function dawn(){
+ const L=[],dead=[];
+ if(atk){const v=byName(atk);if(v&&v.role==='gra'){if(atkBy&&atkBy.alive)dead.push(atkBy)}else if(v&&(atkX||!prot.has(atk))&&!shield.has(atk))dead.push(v)}
+ for(const e of ALL)if(e.alive&&e.injuredUntil&&day>=e.injuredUntil){dead.push(e);e.injuredUntil=0;L.push(e.name+' succumbed to their previous injury.')}
+ dead.forEach(v=>{v.alive=false;v.path=[]});if(atk&&dead.some(v=>v.name===atk))L.push(atk+' was found dead.');
+ for(const p of poisons.slice())if(day===p.d+2){const v=byName(p.n),ch=byName(p.by);if(v&&v.alive&&!prot.has(p.n)){v.alive=false;v.path=[];L.push(v.name+' died of poison. The Chef was '+p.by+'.');if(ch&&ch.sup&&fac(v)!==ch.sup&&fac(v)!=='vamp')ch.kills++}poisons.splice(poisons.indexOf(p),1)}
+ for(const x of rez){const v=byName(x.n);if(v&&!v.alive){v.alive=true;x.by.role='vl';x.by.used=false;x.by.aware=true;L.push(v.name+' has returned.')}}
+ for(const c of conv)if(c.v.alive&&!shield.has(c.v.name)&&fac(c.v)!=='vamp'){convert(c.v,c.by);if(c.by.role==='vl')c.by.used=true;else c.by.next=day+2}
+ dawnMsg=L.join('<br>')||'Nobody died tonight.';for(const e of ALL)e.task=null;setPh('dawn',6);
+}
+function tally(){
+ const c={};for(const[v,t]of Object.entries(votes)){const voter=byName(v);if(!voter||!voter.alive||!t)continue;c[t]=(c[t]||0)+(voter.role==='may'?2:1)}
+ const en=Object.entries(c).sort((a,b)=>b[1]-a[1]);let r=en.map(([n,k])=>n+': '+k).join('<br>')||'No votes cast';
+ if(en.length&&(en.length===1||en[0][1]>en[1][1])){
+  const v=byName(en[0][0]);
+  if(v.role==='jes'){v.alive=false;v.path=[];winT='Jester';r+='<br><br><b>'+v.name+' was voted out. The Jester wins!</b>'}
+  else if(v.role==='shp'&&v.canShift){const targets=alive().filter(x=>x!==v&&isM(x));if(targets.length){const stolen=rnd(targets),old=v.name;v.name=stolen.name;stolen.name=old;stolen.alive=false;v.canShift=false;r+='<br><br><b>The Shapeshifter stole '+old+'’s identity. '+old+' was eliminated.</b>'}else{v.alive=false;r+='<br><br><b>'+v.name+' was eliminated.</b>'}}
+  else{v.alive=false;v.path=[];r+='<br><br><b>'+v.name+' was eliminated.</b>'}
+ }else r+='<br><br>No one was eliminated.';
+ results=r;setPh('results',6);
+}
+
 /* ---------- LOOP ---------- */
 function drawE(e){const x=Math.round(e.x-camx),y=Math.round(e.y-camy),s=SH[e.pal][e.d][e.fr];ctx.globalAlpha=e.alive===false?.4:1;
 ctx.fillStyle='rgba(0,0,0,.35)';ctx.fillRect(x-5,y-2,10,3);ctx.fillRect(x-4,y-3,8,1);ctx.fillRect(x-4,y+1,8,1);
