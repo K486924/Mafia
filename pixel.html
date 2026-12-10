@@ -137,7 +137,7 @@ js.addEventListener('pointermove',e=>{if(e.pointerId==jid)jmove(e)});
 const jend=e=>{if(e.pointerId==jid){jid=null;jv={x:0,y:0};kn.style.transform=''}};
 js.addEventListener('pointerup',jend);js.addEventListener('pointercancel',jend);
 const cv=$('cv'),ctx=cv.getContext('2d');let sc=3,VW=0,VH=0,camx=0,camy=0;
-cv.addEventListener('pointerdown',e=>{const wx=e.clientX/sc+camx,wy=e.clientY/sc+camy;if(hitRoomObject(wx,wy)){openNightPicker();return}const [sx,sy]=tileOf(P);P.path=bfs(sx,sy,Math.floor(wx/T),Math.floor(wy/T));tap={x:wx,y:wy,t:0}});
+cv.addEventListener('pointerdown',e=>{const wx=e.clientX/sc+camx,wy=e.clientY/sc+camy;if(stage8RuinHit(wx,wy)){stage8RuinDialog();return}if(hitRoomObject(wx,wy)){openNightPicker();return}const [sx,sy]=tileOf(P);P.path=bfs(sx,sy,Math.floor(wx/T),Math.floor(wy/T));tap={x:wx,y:wy,t:0}});
 function resize(){const w=innerWidth,h=innerHeight;sc=Math.max(3,Math.floor(Math.min(w/200,h/110)));VW=Math.ceil(w/sc);VH=Math.ceil(h/sc);
 cv.width=VW;cv.height=VH;cv.style.width=VW*sc+'px';cv.style.height=VH*sc+'px';ctx.imageSmoothingEnabled=false}
 addEventListener('resize',resize);resize();
@@ -496,6 +496,88 @@ function stage7DrawOverlays(cx,cy,now){
  }
 }
 
+
+/* ---------- STAGE 8: AWAY, RUINED SUITES & LOCAL BOT TAKEOVER ---------- */
+const STAGE8_GRACE=60000;
+let stage8HiddenAt=0,stage8RemoveAtDay=null;
+P.away=false;P.left=false;P.botControlled=false;
+function stage8GoAway(){
+ if(ph==='menu'||ph==='reveal'||ph==='end'||P.left)return;
+ if(!P.away){P.away=true;stage8HiddenAt=Date.now();say('You are away. Your suite is marked BRB.')}
+}
+function stage8Return(){
+ if(!P.away)return;
+ const elapsed=Date.now()-stage8HiddenAt;P.away=false;
+ if(elapsed<STAGE8_GRACE){say('Welcome back. Your away sign was removed.');return}
+ P.left=true;P.botControlled=true;P.path=[];P.task=null;
+ stage8RemoveAtDay=day+1;
+ say('You were away too long. A hotel bot has taken over your seat.');
+ chat('Hotel',P.name+' has left. A hotel attendant is taking over.');
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stage8GoAway();else stage8Return()});
+function stage8RuinHit(wx,wy){
+ if(!P.left||!P.suite)return false;
+ const r=P.suite.r;return wx>=r[0]*T&&wx<=(r[2]+1)*T&&wy>=r[1]*T&&wy<=(r[3]+1)*T;
+}
+function stage8RuinDialog(){
+ show('<h2>Suite condemned</h2><p>This guest has left the hotel. The room was abandoned and sealed. A hotel attendant has taken over their seat.</p><button id="ruinClose">Close</button>','sheet');
+ $('ruinClose').onclick=()=>{ov.className='';ov.innerHTML=''};
+}
+const stage8DrawRoomProp=drawRoomProp;
+drawRoomProp=function(cx,cy){if(P.left&&P.suite)return;stage8DrawRoomProp(cx,cy)};
+function stage8DrawRoomState(cx,cy){
+ if(!P.suite)return;
+ const s=P.suite,r=s.r,x=r[0]*T-cx,y=r[1]*T-cy,w=(r[2]-r[0]+1)*T,h=(r[3]-r[1]+1)*T;
+ if(P.left){
+  // One role-neutral ruin treatment: broken masonry, exposed brick and rubble.
+  ctx.fillStyle='#171311';ctx.fillRect(x,y,w,h);
+  ctx.fillStyle='#49352b';
+  for(let yy=0;yy<h;yy+=7){ctx.fillRect(x, y+yy,w,2);for(let xx=(yy%2?4:0);xx<w;xx+=13)ctx.fillRect(x+xx,y+yy,2,5)}
+  ctx.fillStyle='#716052';
+  for(let i=0;i<18;i++){const rx=x+((i*29+7)%Math.max(1,w-5)),ry=y+((i*17+13)%Math.max(1,h-4));ctx.fillRect(rx,ry,3+(i%4),2+(i%3))}
+  ctx.fillStyle='#0a0706';ctx.fillRect(x+3,y+3,7,3);ctx.fillRect(x+w-12,y+h-7,9,4);
+ }else if(P.away){
+  const dx=s.door[0]*T+8-cx,dy=s.door[1]*T+2-cy;
+  ctx.fillStyle='#d9c58a';ctx.fillRect(dx-8,dy-5,16,7);
+  ctx.fillStyle='#21170f';ctx.font='5px monospace';ctx.textAlign='center';ctx.fillText('BRB',dx,dy);
+ }
+}
+const stage8Night=night;
+night=function(){
+ stage8Night();
+ if(!P.botControlled||!P.alive)return;
+ const options=optsFor(P);if(!options||!options.length)return;
+ const target=options[Math.random()*options.length|0];
+ if(P.role==='ora'){
+  const other=options.filter(n=>n!==target);P.task.tg=target;P.task.t2=other.length?other[Math.random()*other.length|0]:null;
+ }else P.task.tg=target;
+ if(isM(P)){mt=target;for(const b of NPCS)if(b.alive&&isM(b)&&b.task&&b.task.st<2){b.task.tg=target;if(b.task.st===1)b.path=route(b,target)}}
+};
+const stage8BotVotes=botVotes;
+botVotes=function(){
+ stage8BotVotes();
+ if(P.botControlled&&P.alive){
+  let best='',score=-1;
+  for(const e of alive()){if(e===P||(isM(P)&&isM(e)))continue;const v=(acc[e.name]||0)+Math.random()*1.5+(P.know[e.name]===true?9:0)-(P.know[e.name]===false?9:0);if(v>score){score=v;best=e.name}}
+  votes[P.name]=best;
+ }
+};
+const stage8StartDay=startDay;
+startDay=function(){
+ stage8StartDay();
+ if(P.left&&P.botControlled&&P.alive&&stage8RemoveAtDay!==null&&day>=stage8RemoveAtDay){
+  P.alive=false;P.path=[];P.task=null;P.botControlled=false;
+  chat('Hotel',P.name+' was removed from the match after leaving.');
+  say('Your hotel attendant has left the match.');
+ }
+};
+function stage8BotRoam(){
+ if(!P.botControlled||!P.alive||P.path.length)return;
+ const [sx,sy]=tileOf(P);let tx=sx,ty=sy,k=0;
+ do{tx=Math.random()*W|0;ty=Math.random()*H|0;k++}while(k<120&&!walk(tx,ty));
+ P.path=bfs(sx,sy,tx,ty);
+}
+
 /* ---------- LOOP ---------- */
 function drawE(e){const x=Math.round(e.x-camx),y=Math.round(e.y-camy),s=SH[e.pal][e.d][e.fr];ctx.globalAlpha=e.alive===false?.4:1;
 ctx.fillStyle='rgba(0,0,0,.35)';ctx.fillRect(x-5,y-2,10,3);ctx.fillRect(x-4,y-3,8,1);ctx.fillRect(x-4,y+1,8,1);
@@ -504,7 +586,7 @@ let last=performance.now();
 function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;tick(dt);
 let ix=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0),iy=(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0);
 if(!ix&&!iy){ix=jv.x;iy=jv.y}
-if(ix||iy){P.path=[];tap=null;step(P,ix,iy,dt)}else follow(P,dt);
+if(P.botControlled){stage8BotRoam();follow(P,dt)}else if(ix||iy){P.path=[];tap=null;step(P,ix,iy,dt)}else follow(P,dt);
 for(const n of NPCS){if(n.alive===false||ph=='vote'){n.path=[];step(n,0,0,dt);continue}if(!n.path.length){n.wait-=dt;step(n,0,0,dt);if(n.wait<=0&&(ph=='day'||ph=='menu'||ph=='reveal')){const [sx,sy]=tileOf(n);let tx,ty,k=0;do{tx=Math.random()*W|0;ty=Math.random()*H|0}while(!walk(tx,ty)&&++k<200);n.path=bfs(sx,sy,tx,ty);n.wait=1+Math.random()*4}}else follow(n,dt)}
 doorCheck();
 const tx=WP<=VW?(WP-VW)/2:Math.max(0,Math.min(WP-VW,P.x-VW/2)),ty=HP<=VH?(HP-VH)/2:Math.max(0,Math.min(HP-VH,P.y-14-VH/2));
@@ -512,6 +594,7 @@ camx+=(tx-camx)*Math.min(1,dt*9);camy+=(ty-camy)*Math.min(1,dt*9);if(frame.f==nu
 const cx=Math.round(camx),cy=Math.round(camy);camx=cx;camy=cy;
 ctx.fillStyle='#0a0706';ctx.fillRect(0,0,VW,VH);ctx.drawImage(world,-cx,-cy);
 drawRoomProp(cx,cy);
+stage8DrawRoomState(cx,cy);
 if(tap){tap.t+=dt;const a=Math.max(0,1-tap.t),px=Math.round(tap.x-cx),py=Math.round(tap.y-cy),s=Math.floor(tap.t*6)%3+2;ctx.fillStyle='rgba(232,200,100,'+a+')';
 ctx.fillRect(px-s,py,1,1);ctx.fillRect(px+s,py,1,1);ctx.fillRect(px,py-s,1,1);ctx.fillRect(px,py+s,1,1);if(tap.t>1)tap=null}
 const list=statics.map(o=>({y:o.y,o})).concat([P,...NPCS].map(e=>({y:e.y,e}))).sort((a,b)=>a.y-b.y);
