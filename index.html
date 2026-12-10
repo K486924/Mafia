@@ -1372,7 +1372,7 @@ function hostMsg(c, d) {
     const ex = token && G.players.find(p => p.token === token && !p.gone);
     if (ex) {   // reconnect: keep the ORIGINAL id/slot (ex.id stays the old peer id on purpose; votes, acts and the view all key off it)
       const old = ex.conn;
-      ex.conn = c; ex.dcAt = null; if(G.phase==='lobby'){ex.profileCoins=Math.max(0,Math.floor(Number(d.coins)||0));ex.coinBalance=ex.profileCoins;} if(FRAME_SET.some(f=>f.id===d.frame)) ex.frame=d.frame; if(typeof d.pfp==='string') ex.pfp=safePfp(d.pfp);
+      ex.conn = c; ex.dcAt = null; ex.profileCoins=Math.max(0,Math.floor(Number(d.coins)||0));if(G.phase==='lobby'||G.phase==='over')ex.coinBalance=ex.profileCoins; if(FRAME_SET.some(f=>f.id===d.frame)) ex.frame=d.frame; if(typeof d.pfp==='string') ex.pfp=safePfp(d.pfp);
       if (G.auto && G.auto[ex.id]) {   // let them still act this round
         if (G.phase === 'night' && G.acts[ex.id] === null) delete G.acts[ex.id];
         if ((G.phase === 'day' || G.phase === 'retrial') && G.votes[ex.id] === 'skip') delete G.votes[ex.id];
