@@ -137,8 +137,7 @@ js.addEventListener('pointermove',e=>{if(e.pointerId==jid)jmove(e)});
 const jend=e=>{if(e.pointerId==jid){jid=null;jv={x:0,y:0};kn.style.transform=''}};
 js.addEventListener('pointerup',jend);js.addEventListener('pointercancel',jend);
 const cv=$('cv'),ctx=cv.getContext('2d');let sc=3,VW=0,VH=0,camx=0,camy=0;
-cv.addEventListener('pointerdown',e=>{const wx=e.clientX/sc+camx,wy=e.clientY/sc+camy,[sx,sy]=tileOf(P);
-P.path=bfs(sx,sy,Math.floor(wx/T),Math.floor(wy/T));tap={x:wx,y:wy,t:0}});
+cv.addEventListener('pointerdown',e=>{const wx=e.clientX/sc+camx,wy=e.clientY/sc+camy;if(hitRoomObject(wx,wy)){openNightPicker();return}const [sx,sy]=tileOf(P);P.path=bfs(sx,sy,Math.floor(wx/T),Math.floor(wy/T));tap={x:wx,y:wy,t:0}});
 function resize(){const w=innerWidth,h=innerHeight;sc=Math.max(3,Math.floor(Math.min(w/200,h/110)));VW=Math.ceil(w/sc);VH=Math.ceil(h/sc);
 cv.width=VW;cv.height=VH;cv.style.width=VW*sc+'px';cv.style.height=VH*sc+'px';ctx.imageSmoothingEnabled=false}
 addEventListener('resize',resize);resize();
@@ -151,14 +150,16 @@ if(n!=lastDoor){lastDoor=n;$('rn').textContent=n;if(ph=='day'||ph=='menu')say(n)
 const ROLE={civ:{n:'Civilian',c:'#4f86c6',h:'Find the Mafia and vote them out.'},maf:{n:'Mafia',c:'#b3262e',h:'Eliminate the Town without getting caught.'},doc:{n:'Doctor',c:'#2f9e6e',h:'Protect one player each night.'},det:{n:'Detective',c:'#c8a24a',h:'Investigate one player each night.'},gra:{n:'Granny',c:'#8a6fb0',h:'Mafia who attack you at night are shot dead.'},grd:{n:'Guard',c:'#4a9aa8',h:'Each night, stay in one player\'s suite. They cannot be attacked.'},jdg:{n:'Judge',c:'#d08a3c',h:'If a vote ties, you can call another meeting.'},may:{n:'Mayor',c:'#a8445e',h:'Your vote counts as two. Your skip counts as one.'},reb:{n:'Rebel',c:'#6f8f3c',h:'The first time you are voted out, you survive.'},ora:{n:'Oracle',c:'#7a5fd0',h:'Each night, visit two players and learn if they are on the same side.'},chf:{n:'Chef',c:'#d6743a',h:'Poison one player at a time. They die two days later unless cured.'},sgt:{n:'Scapegoat',c:'#9a9a9a',h:'Revive a fallen special role. You become the Vampire Lord.'},vl:{n:'Vampire Lord',c:'#6a1b3a',h:'Convert one living player into a Vampire.'},vmp:{n:'Vampire',c:'#8a2a4a',h:'Infect one player every two days.'}};
 const NAMES=['You','Vincent','Marlowe','Ines','Dante','Odette','Silas','Greta'],ALL=[P,...NPCS],ov=$('ov'),chatEl=$('chat'),ACT=['day','gather','discuss','vote','results','night','dawn'];
 ALL.forEach((e,i)=>{e.name=NAMES[i];e.alive=true;e.role='civ';e.know={}});
-let ph='menu',tm=0,day=0,nightK=0,acc={},votes={},pick={},bp={},priv='',dawnMsg='',results='',winT='',chatT=0,voted=false;
+let ph='menu',tm=0,day=0,nightK=0,acc={},votes={},pick={},bp={},priv='',dawnMsg='',results='',winT='',chatT=0,voted=false,nightObjectOpened=false;
 const alive=()=>ALL.filter(e=>e.alive),byName=n=>ALL.find(e=>e.name==n),rnd=a=>a[Math.random()*a.length|0],pn=a=>(rnd(a)||{}).name;
 const inAsm=e=>{const[x,y]=tileOf(e);return x>=55&&x<=62&&y>=2&&y<=20};
 function chat(w,m){const d=document.createElement('div');d.innerHTML='<b></b> <span></span>';d.firstChild.textContent=w+':';d.lastChild.textContent=m;chatEl.appendChild(d);while(chatEl.children.length>5)chatEl.firstChild.remove()}
 function show(h,c){ov.className='on '+(c||'');ov.innerHTML='<div class="card">'+h+'</div>'}
 const btns=l=>l.map(e=>`<button data-n='${e.name}'>${e.name}</button>`).join('');
 function chooser(f){ov.querySelectorAll('button').forEach(b=>b.onclick=()=>{if(f(b.dataset.n)===false)return;ov.querySelectorAll('button').forEach(x=>x.classList.toggle('sel',x==b))})}
-function setPh(p,d){ph=p;tm=d;ui()}
+function setPh(p,d){ph=p;tm=d;if(p==='night')nightObjectOpened=false;ui()}
+function openNightPicker(){if(ph!=='night'||!P.alive)return;nightObjectOpened=true;ui()}
+function hitRoomObject(wx,wy){if(ph!=='night'||!P.suite||!inRoom(P,P.suite))return false;const x=(P.suite.r[0]+2)*T+8,y=(P.suite.r[1]+3)*T+8;return Math.abs(wx-x)<=23&&Math.abs(wy-y)<=25}
 function deal(){const n=ALL.length;const m=Math.max(1,n>>2),sp=['gra','grd','jdg','may','reb','ora','chf','sgt'].sort(()=>Math.random()-.5).slice(0,Math.max(0,n-m-3));let rs=Array(m).fill('maf').concat(['doc','det'],sp);while(rs.length<n)rs.push('civ');rs.sort(()=>Math.random()-.5);
 if(forceRole){let j=rs.indexOf(forceRole);if(j<0){j=rs.indexOf('civ');if(j<0)j=rs.findIndex(x=>!['maf','doc','det'].includes(x));rs[j]=forceRole}[rs[0],rs[j]]=[rs[j],rs[0]]}
 ALL.forEach((e,i)=>{e.role=rs[i];e.alive=true;e.know={};e.aware=true;e.used=false;e.next=0;e.sup=null;e.kills=0;e.inf=null;e.path=[];e.x=(9+3*(i%5))*T+8;e.y=(10+2*(i/5|0))*T+11;e.d=0;e.flip=false});acc={};day=0;chatEl.innerHTML='';const si=[0,1,2,3,4,5,6,7].sort(()=>Math.random()-.5);ALL.forEach((e,i)=>e.suite=SU[si[i]]);judgeUsed=rebelUsed=redo=false;poisons=[]}
@@ -169,9 +170,11 @@ else if(ph=='reveal'){show(`<div class='rc' id='rc' style='--c:${R.c}'><div clas
 let once=0;const go=()=>{if(!once++)startDay()};$('rc').onclick=()=>{if(!$('rc').classList.contains('open')){$('rc').classList.add('open');setTimeout(go,6000)}};$('ct').onclick=e=>{e.stopPropagation();go()}}
 else if(ph=='vote'){if(!P.alive)return show('<h2>Voting</h2><p>You are a ghost. Watch the vote.</p>','sheet');
 show('<h2>Who is the Mafia?</h2>'+btns(alive().filter(e=>e!==P))+`<button data-n=''>Skip vote</button>`,'sheet');chooser(n=>{if(voted)return false;voted=true;votes[P.name]=n;tm=Math.min(tm,3)})}
-else if(ph=='night'){const opts=optsFor(P);
-if(!opts)return show(`<h2>Night</h2><p>${P.alive?'You sleep. Dawn is coming.':'You are a ghost.'}</p>`,'sheet');
-show(`<h2>Night</h2><p>${{maf:'Choose a target. You will walk to their suite.',doc:'Choose who to protect. You will walk to their suite.',det:'Choose who to investigate. You will walk to their suite.',grd:'Choose who to guard. You will stay in their suite all night.',ora:'Choose two players to compare. You will visit both.',chf:'Choose someone to poison.',sgt:'Choose who to revive. You will visit their suite.',vl:'Choose one player to convert. You can do this once.',vmp:'Choose one player to infect.'}[r]}</p>`+btns(opts),'sheet');chooser(n=>choose(n))}
+else if(ph=='night'){
+if(!nightObjectOpened){show(`<h2>Night</h2><p>Everyone has returned to their private suite. Interact with your room object to continue.</p><button id="interactRoom">Interact with room object</button>`,'sheet');$('interactRoom').onclick=openNightPicker}
+else{const opts=optsFor(P);
+if(!opts)return show(`<h2>Night</h2><p>${P.alive?'This is a harmless decoy. No night action is available.':'You are a ghost.'}</p><button id="closeDecoy">Continue waiting</button>`,'sheet');
+show(`<h2>Night</h2><p>${{maf:'Choose a target. You will walk to their suite.',doc:'Choose who to protect. You will walk to their suite.',det:'Choose who to investigate. You will walk to their suite.',grd:'Choose who to guard. You will stay in their suite all night.',ora:'Choose two players to compare. You will visit both.',chf:'Choose someone to poison.',sgt:'Choose who to revive. You will visit their suite.',vl:'Choose one player to convert. You can do this once.',vmp:'Choose one player to infect.'}[r]||'Choose your night action.'}</p>`+btns(opts),'sheet');chooser(n=>choose(n));$('closeDecoy')?.addEventListener('click',()=>{ov.className='';ov.innerHTML=''})}}
 else if(ph=='results'){show('<h2>Vote result</h2><p>'+results+'</p>');const jc=$('jc');if(jc)jc.onclick=()=>{judgeUsed=true;redo=true;jc.textContent='Meeting called';jc.disabled=true}}
 else if(ph=='dawn'){show(`<h2>Dawn</h2><p>${dawnMsg}</p>${priv?'<p>'+priv+'</p>':''}`);priv=''}
 else if(ph=='end'){const pf={maf:'Mafia',vamp:'Vampires',town:'Town'}[fac(P)];show(`<h2>${winT==pf?'Victory':'Defeat'}</h2><p>${winT} wins.${chefWin()}</p>`+ALL.map(e=>`<p style='color:${ROLE[e.role].c};margin:3px'>${e.name}: ${ROLE[e.role].n}${e.alive?'':' †'}</p>`).join('')+`<button id='pa'>Play again</button>`);$('pa').onclick=()=>{deal();setPh('reveal',0)}}}
@@ -211,7 +214,7 @@ else if(p=='night')dawn();
 else if(p=='dawn'){const w=winner();if(w){winT=w;setPh('end',0)}else startDay()}}
 function tick(dt){nightK+=((ph=='night'||ph=='dawn'?1:0)-nightK)*Math.min(1,dt*2);
 if(ACT.includes(ph)){tm-=dt;if(ph=='gather'&&alive().every(inAsm))tm=Math.min(tm,1);if(tm<=0)next()}
-if(ph=='night'){for(const e of alive())taskStep(e,dt);if(alive().every(e=>e.task&&(ACTR.includes(e.role)&&(e.task.tg||optsFor(e))?e.task.st>=3:inRoom(e,e.suite))))tm=Math.min(tm,4)}
+if(ph=='night'){for(const e of alive())taskStep(e,dt)}
 if(ph=='discuss'){chatT-=dt;if(chatT<=0){chatT=2+Math.random()*1.5;botSay()}}
 $('tmt').textContent=({menu:'',reveal:'Your role',day:'Day '+day+' · Roam',gather:'Meeting · Assembly Room',discuss:'Discussion',vote:'Voting',results:'Result',night:'Night',dawn:'Dawn',end:'Match over'})[ph]+(ACT.includes(ph)?' · '+Math.max(0,Math.ceil(tm))+'s · '+ROLE[dr(P)].n+(ph=='night'&&P.task?' · '+['Going home','To Suite '+(P.task.tg?byName(P.task.tg).suite.n:''),'Returning','Done','Guarding'][P.task.st]:''):'')}
 $('sk').onclick=()=>{if(ACT.includes(ph))next()};
