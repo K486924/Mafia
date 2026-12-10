@@ -15,7 +15,7 @@ canvas{position:fixed;left:0;top:0;image-rendering:pixelated}
 #toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 56px);transform:translateX(-50%);background:#140e0aee;border:2px solid var(--gold);color:var(--ink);padding:6px 12px;font-size:12px;opacity:0;transition:opacity .25s;pointer-events:none;white-space:nowrap}
 #js{position:fixed;left:calc(18px + env(safe-area-inset-left,0px));bottom:calc(22px + env(safe-area-inset-bottom,0px));width:116px;height:116px;border-radius:50%;background:#140e0a88;border:2px solid #c8a24a99;touch-action:none}
 #kn{position:absolute;left:50%;top:50%;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;background:#c8a24acc;border:2px solid #3b2516}
-#toast{z-index:12}
+#toast{z-index:12}#snd{position:fixed;right:10px;top:calc(env(safe-area-inset-top,0px) + 10px);z-index:8;background:#140e0add;border:1px solid var(--gold);color:var(--ink);padding:5px 8px;font:10px monospace;border-radius:3px;}
 #ov{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:#000b;z-index:9;padding:12px;box-sizing:border-box}#ov.on{display:flex}#ov.sheet{align-items:flex-end;background:transparent;pointer-events:none;padding-bottom:calc(12px + env(safe-area-inset-bottom,0px))}
 .card{pointer-events:auto;width:min(92vw,340px);background:#140e0af2;border:2px solid var(--gold);color:var(--ink);padding:14px;text-align:center;font-size:13px;max-height:80vh;overflow:auto;box-sizing:border-box}
 .card h2{margin:4px 0 8px;color:var(--gold);letter-spacing:2px;font-size:17px}.card p{margin:6px 0}
@@ -26,7 +26,7 @@ canvas{position:fixed;left:0;top:0;image-rendering:pixelated}
 #chat{position:fixed;right:10px;bottom:calc(22px + env(safe-area-inset-bottom,0px));max-width:52vw;text-align:right;font-size:11px;color:var(--ink);text-shadow:0 1px 0 #000;pointer-events:none;z-index:10}#chat b{color:var(--gold)}
 </style></head><body>
 <canvas id="cv"></canvas>
-<div id="hud">ERA CORP. · <span id="rn">Main Lobby</span><small>Joystick, WASD or tap to move</small></div>
+<div id="hud">ERA CORP. · <span id="rn">Main Lobby</span><small>Joystick, WASD or tap to move</small></div><button id="snd" aria-label="Toggle sound effects">SFX: ON</button>
 <div id="toast"></div><div id="tm"><span id="tmt"></span><button id="sk">»</button></div><div id="chat"></div><div id="ov"></div>
 <div id="js"><div id="kn"></div></div>
 <script>
@@ -439,6 +439,63 @@ function tally(){
  }
  results=r;setPh('results',6);
 }
+
+/* ---------- STAGE 7: SPEECH, GHOSTS, LIGHTING & SYNTHETIC SFX ---------- */
+const stage7Bubbles=new Map();
+let stage7Audio=null,stage7Sound=true,stage7LastPhase='';
+function stage7Tone(freq,duration=.12,wave='sine',gain=.035){
+ if(!stage7Sound||!stage7Audio)return;
+ try{const c=stage7Audio,o=c.createOscillator(),g=c.createGain();o.type=wave;o.frequency.setValueAtTime(freq,c.currentTime);g.gain.setValueAtTime(.0001,c.currentTime);g.gain.exponentialRampToValueAtTime(gain,c.currentTime+.012);g.gain.exponentialRampToValueAtTime(.0001,c.currentTime+duration);o.connect(g);g.connect(c.destination);o.start();o.stop(c.currentTime+duration+.02)}catch(e){}
+}
+function stage7Unlock(){
+ if(!stage7Audio){const A=window.AudioContext||window.webkitAudioContext;if(A)stage7Audio=new A()}
+ if(stage7Audio&&stage7Audio.state==='suspended')stage7Audio.resume();
+}
+$('snd').onclick=()=>{stage7Sound=!stage7Sound;$('snd').textContent='SFX: '+(stage7Sound?'ON':'OFF');if(stage7Sound){stage7Unlock();stage7Tone(660,.09)}};
+document.addEventListener('pointerdown',stage7Unlock,{once:true,passive:true});
+const stage7Chat=chat;
+chat=function(w,m){
+ stage7Chat(w,m);
+ if(w&&w!=='Hotel')stage7Bubbles.set(w,{text:String(m).slice(0,74),until:performance.now()+4300});
+};
+const stage7SetPh=setPh;
+setPh=function(p,d){
+ const old=ph;stage7SetPh(p,d);
+ if(p!==old){
+  if(p==='night'){stage7Tone(115,.42,'triangle',.045);stage7Tone(173,.32,'sine',.025)}
+  else if(p==='day'){stage7Tone(523,.13);setTimeout(()=>stage7Tone(659,.16),90)}
+  else if(p==='gather'){stage7Tone(180,.22,'triangle');setTimeout(()=>stage7Tone(180,.22,'triangle'),260)}
+  else if(p==='dawn')stage7Tone(330,.18,'sine',.025);
+  else if(p==='end'){stage7Tone(440,.22);setTimeout(()=>stage7Tone(330,.35,'triangle'),180)}
+ }
+};
+function stage7DrawOverlays(cx,cy,now){
+ // Speech bubbles are short-lived, local, and never displayed during private night actions.
+ if(ph!=='night'&&ph!=='reveal'&&ph!=='menu'){
+  for(const e of ALL){
+   const b=stage7Bubbles.get(e.name);if(!b)continue;
+   if(now>b.until){stage7Bubbles.delete(e.name);continue}
+   if(!vis(e))continue;
+   const x=Math.round(e.x-cx),y=Math.round(e.y-cy)-25;
+   const label=b.text.length>25?b.text.slice(0,24)+'…':b.text;
+   ctx.font='6px monospace';const w=Math.min(104,Math.max(30,ctx.measureText(label).width+8));
+   ctx.fillStyle='rgba(12,9,8,.94)';ctx.fillRect(x-w/2,y-10,w,9);
+   ctx.strokeStyle='#c8a24a';ctx.lineWidth=1;ctx.strokeRect(x-w/2+.5,y-9.5,w-1,8);
+   ctx.fillStyle='#f1e7d2';ctx.textAlign='center';ctx.fillText(label,x,y-3, w-6);
+   ctx.fillStyle='#c8a24a';ctx.fillRect(x-1,y-1,2,2);
+  }
+ }
+ // Eliminated guests remain as anonymous, pale-blue ghosts. Their role is never shown.
+ for(const e of ALL){
+  if(e.alive!==false||!vis(e))continue;
+  const x=Math.round(e.x-cx),y=Math.round(e.y-cy)-10;
+  ctx.save();ctx.globalAlpha=.65;ctx.strokeStyle='#8bd8e8';ctx.lineWidth=1;
+  ctx.beginPath();ctx.arc(x,y,7,0,Math.PI*2);ctx.stroke();
+  ctx.fillStyle='#b8edf4';ctx.font='5px monospace';ctx.textAlign='center';ctx.fillText('GHOST',x,y-10);
+  ctx.restore();
+ }
+}
+
 /* ---------- LOOP ---------- */
 function drawE(e){const x=Math.round(e.x-camx),y=Math.round(e.y-camy),s=SH[e.pal][e.d][e.fr];ctx.globalAlpha=e.alive===false?.4:1;
 ctx.fillStyle='rgba(0,0,0,.35)';ctx.fillRect(x-5,y-2,10,3);ctx.fillRect(x-4,y-3,8,1);ctx.fillRect(x-4,y+1,8,1);
@@ -461,9 +518,12 @@ const list=statics.map(o=>({y:o.y,o})).concat([P,...NPCS].map(e=>({y:e.y,e}))).s
 for(const it of list){if(it.o)ctx.drawImage(it.o.s,it.o.x-cx,it.o.dy-cy);else if(vis(it.e))drawE(it.e)}
 ctx.drawImage(dark,-cx,-cy);ctx.globalCompositeOperation='lighter';ctx.drawImage(glow,-cx,-cy);ctx.globalCompositeOperation='source-over';
 if(nightK>.01){ctx.fillStyle='rgba(4,8,38,'+(.42*nightK)+')';ctx.fillRect(0,0,VW,VH)}
+// Stage 7: warm daytime ambience fades into a cool, subdued night palette.
+if(ph==='day'||ph==='gather'||ph==='discuss'||ph==='vote'||ph==='results'){ctx.fillStyle='rgba(255,190,105,.035)';ctx.fillRect(0,0,VW,VH)}
 for(const s of SU)if(!inRoom(P,s)){ctx.fillStyle='#0b0705';ctx.fillRect(s.r[0]*T-cx,s.r[1]*T-cy,(s.r[2]-s.r[0]+1)*T,(s.r[3]-s.r[1]+1)*T)}
 ctx.font='bold 5px monospace';ctx.textAlign='center';for(const s of SU){ctx.fillStyle=s===P.suite?'#e8c35a':'#e8dcc0';ctx.fillText(s.n,s.door[0]*T+8-cx,s.door[1]*T+10-cy)}
 ctx.font='bold 6px monospace';ctx.textAlign='center';for(const e of ALL){if(e.alive===false||!vis(e)||(ph=='night'&&e.role=='grd'&&e!==P))continue;const nx=Math.round(e.x-cx),ny=Math.round(e.y-cy)-22;ctx.fillStyle='#000';ctx.fillText(e.name,nx+.5,ny+.5);ctx.fillStyle=e===P?'#e8c35a':'#e8dcc0';ctx.fillText(e.name,nx,ny)}
+stage7DrawOverlays(cx,cy,now);
 requestAnimationFrame(frame)}
 requestAnimationFrame(frame);
 </script></body></html>
