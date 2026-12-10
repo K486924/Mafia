@@ -411,17 +411,34 @@ function dawn(){
  dawnMsg=L.join('<br>')||'Nobody died tonight.';for(const e of ALL)e.task=null;setPh('dawn',6);
 }
 function tally(){
- const c={};for(const[v,t]of Object.entries(votes)){const voter=byName(v);if(!voter||!voter.alive||!t)continue;c[t]=(c[t]||0)+(voter.role==='may'?2:1)}
- const en=Object.entries(c).sort((a,b)=>b[1]-a[1]);let r=en.map(([n,k])=>n+': '+k).join('<br>')||'No votes cast';
- if(en.length&&(en.length===1||en[0][1]>en[1][1])){
-  const v=byName(en[0][0]);
-  if(v.role==='jes'){v.alive=false;v.path=[];winT='Jester';r+='<br><br><b>'+v.name+' was voted out. The Jester wins!</b>'}
-  else if(v.role==='shp'&&v.canShift){const targets=alive().filter(x=>x!==v&&isM(x));if(targets.length){const stolen=rnd(targets),old=v.name;v.name=stolen.name;stolen.name=old;stolen.alive=false;v.canShift=false;r+='<br><br><b>The Shapeshifter stole '+old+'’s identity. '+old+' was eliminated.</b>'}else{v.alive=false;r+='<br><br><b>'+v.name+' was eliminated.</b>'}}
-  else{v.alive=false;v.path=[];r+='<br><br><b>'+v.name+' was eliminated.</b>'}
- }else r+='<br><br>No one was eliminated.';
+ const c={};let skip=0;
+ const td=!alive().some(e=>fac(e)==='maf')&&alive().some(e=>fac(e)==='vamp');
+ for(const[v,t]of Object.entries(votes)){
+  const voter=byName(v);if(!voter||!voter.alive)continue;
+  if(t)c[t]=(c[t]||0)+(voter.role==='may'?2:1)*(td&&fac(voter)==='town'?2:1);else skip++;
+ }
+ const en=Object.entries(c).concat(skip?[['',skip]]:[]).sort((a,b)=>b[1]-a[1]);
+ let r=Object.entries(c).sort((a,b)=>b[1]-a[1]).map(([n,k])=>n+': '+k).join('<br>')+'<br>Skip: '+skip;
+ const top=en[0],tie=!!(top&&en[1]&&en[0][1]===en[1][1]);
+ if(top&&top[0]!==''&&!tie&&top[1]>skip){
+  const v=byName(top[0]);
+  if(v.role==='reb'&&!rebelUsed){rebelUsed=true;r+='<br><br><b>'+v.name+' was voted out but refuses to leave.</b>'}
+  else if(v.role==='jes'){v.alive=false;v.path=[];winT='Jester';r+='<br><br><b>'+v.name+' was voted out. The Jester wins!</b>'}
+  else if(v.role==='shp'&&v.canShift){
+   const targets=alive().filter(x=>x!==v&&isM(x));
+   if(targets.length){const stolen=rnd(targets),old=v.name;v.name=stolen.name;stolen.name=old;stolen.alive=false;v.canShift=false;r+='<br><br><b>The Shapeshifter stole '+old+'’s identity. '+old+' was eliminated.</b>'}
+   else{v.alive=false;r+='<br><br><b>'+v.name+' was eliminated.</b>'}
+  }else{v.alive=false;v.path=[];r+='<br><br><b>'+v.name+' was eliminated.</b>'}
+ }else{
+  r+='<br><br>No one was eliminated.';
+  const j=alive().find(e=>e.role==='jdg');
+  if(tie&&top&&top[0]!==''&&en[1][0]!==''&&j&&!judgeUsed){
+   if(j===P)r+='<br><button id="jc">Call another meeting</button>';
+   else{judgeUsed=true;redo=true;r+='<br>A new meeting has been called.'}
+  }
+ }
  results=r;setPh('results',6);
 }
-
 /* ---------- LOOP ---------- */
 function drawE(e){const x=Math.round(e.x-camx),y=Math.round(e.y-camy),s=SH[e.pal][e.d][e.fr];ctx.globalAlpha=e.alive===false?.4:1;
 ctx.fillStyle='rgba(0,0,0,.35)';ctx.fillRect(x-5,y-2,10,3);ctx.fillRect(x-4,y-3,8,1);ctx.fillRect(x-4,y+1,8,1);
