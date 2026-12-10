@@ -1,7 +1,7 @@
 /* Mafia offline app-shell cache. Bump CACHE_NAME when changing assets or strategy. */
 'use strict';
 
-const CACHE_NAME = 'mafia-shell-v18';
+const CACHE_NAME = 'mafia-shell-v19';
 const CORE_ASSETS = [
   './',
   './index.html',
