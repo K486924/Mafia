@@ -398,6 +398,14 @@
   .topbar-right{display:flex;align-items:center;justify-content:flex-end;gap:7px;min-width:0}
   .lobby-coin-balance{min-height:29px;padding:3px 9px;font-size:12px}
   .lobby-coin-balance .black-coin-dot{width:12px;height:12px}
+  .game-topbar{display:flex;flex-direction:column;gap:7px;margin-bottom:10px;padding:9px 10px;border:1px solid var(--line);border-radius:10px;background:rgba(20,20,20,.72)}
+  .game-topbar-main{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;min-height:30px}
+  .game-topbar-main .code{justify-self:start;font-size:20px;letter-spacing:4px;min-width:0}
+  .game-topbar-main .tm{justify-self:center;margin:0;padding:0 8px;font-size:16px;white-space:nowrap}
+  .game-sound-toggle{justify-self:end;display:grid;place-items:center;width:34px;height:30px;border:1px solid var(--line);border-radius:7px;color:var(--txt);font-size:16px;cursor:pointer;user-select:none}
+  .game-topbar-meta{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:29px}
+  .game-topbar-meta .pill{max-width:72%;text-align:right;white-space:normal;line-height:1.35}
+  @media(max-width:360px){.game-topbar{padding:8px}.game-topbar-main .code{font-size:18px;letter-spacing:3px}.game-topbar-main .tm{font-size:14px}.game-topbar-meta .pill{font-size:10px;padding:4px 8px}}
   .coin-loan-modal{position:fixed;inset:0;z-index:10060;display:flex;align-items:center;justify-content:center;padding:22px;background:rgba(0,0,0,.84);backdrop-filter:blur(9px)}.coin-loan-panel{width:min(100%,370px);padding:25px 21px;border:1px solid #806c4d;border-radius:17px;background:#171717;color:#eee;text-align:center;box-shadow:0 18px 55px #000b}.coin-loan-panel h2{font:600 25px Georgia,serif;color:#e8d7b8;margin:0 0 12px}.coin-loan-panel p{color:#bdb7ac;font-size:14px;line-height:1.55}.coin-loan-panel .loan-debt{color:#e3c58d;font-size:13px;margin:12px 0 18px}
 </style>
 </head>
@@ -3059,7 +3067,7 @@ function render() {
   const r = v.you.role ? ROLES[v.you.role] : null;
   const pill = { lobby: 'LOBBY', auction:'🎯 HITMAN AUCTION', night: '🌙 NIGHT ' + v.round, discussion:'☀️ DISCUSSION', nomination:'📣 NOMINATIONS', defense:'⚖️ DEFENCE', day: '🗳️ FINAL VOTE', shapeshift: '👤 SHAPESHIFT', judge: '⚖️ JUDGE', rebel: '✊ REBEL', retrial: '⚖️ RETRIAL ' + v.round, over: 'GAME OVER' }[v.phase];
   endAt = v.left != null ? Date.now() + v.left : 0;
-  let t = `<div class="topbar"><div class="code">${v.code}</div><div class="topbar-right"><div class="coin-balance lobby-coin-balance" aria-label="Black Coins balance"><span class="black-coin-dot"></span><span class="coin-value">${blackCoinAmount()}</span></div><span id="tm" class="tm"></span><span onclick="toggleSound()" style="cursor:pointer;padding:4px 8px;user-select:none">${SFX.isEnabled() ? '🔊' : '🔇'}</span><span class="pill">${pill}</span></div></div>`;
+  let t = `<div class="game-topbar"><div class="game-topbar-main"><div class="code">${v.code}</div><span id="tm" class="tm"></span><span class="game-sound-toggle" role="button" aria-label="Toggle audio" onclick="toggleSound()">${SFX.isEnabled() ? '🔊' : '🔇'}</span></div><div class="game-topbar-meta"><div class="coin-balance lobby-coin-balance" aria-label="Black Coins balance"><span class="black-coin-dot"></span><span class="coin-value">${blackCoinAmount()}</span></div><span class="pill">${pill}</span></div></div>`;
   if (r && v.phase !== 'lobby') t += `<div class="card role" data-rt="${roleTheme(v.you.role)}"><span class="em">${r[2]}</span><div><b>${r[0]}</b> ${v.you.alive ? '' : '💀'}<div class="muted">${r[1]}</div></div></div>`;
   if (v.test) t += `<div class="card spec-banner"><b>🧪 Test game</b><div class="muted">Test tools are on for the host. This game does not count towards stats.</div></div>`;
   if (v.spectator) t += `<div class="card spec-banner"><b>👁 Spectator mode</b><div class="muted">You are watching this match. You can read the public chat and the log, but you cannot vote, chat or act.</div></div>`;
