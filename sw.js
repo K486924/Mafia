@@ -1,7 +1,7 @@
 /* Mafia offline app-shell cache. Bump CACHE_NAME when changing assets or strategy. */
 'use strict';
 
-const CACHE_NAME = 'mafia-shell-v16';
+const CACHE_NAME = 'mafia-shell-v17';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -41,7 +41,8 @@ const GAME_ASSETS = [
   './voiclines/jr1.mp3',
   './voiclines/granny1.mp3',
   'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js',
-  'https://cdn.jsdelivr.net/npm/tone@15.1.22/build/Tone.js'
+  'https://cdn.jsdelivr.net/npm/tone@15.1.22/build/Tone.js',
+  'https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js'
 ];
 
 self.addEventListener('install', event => {
@@ -135,7 +136,8 @@ self.addEventListener('fetch', event => {
 
   const url = new URL(request.url);
   const pinnedCdn = url.href === 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js' ||
-                    url.href === 'https://cdn.jsdelivr.net/npm/tone@15.1.22/build/Tone.js';
+                    url.href === 'https://cdn.jsdelivr.net/npm/tone@15.1.22/build/Tone.js' ||
+                    url.href === 'https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js';
 
   if (pinnedCdn) {
     event.respondWith(
