@@ -3109,8 +3109,8 @@ function render() {
     }
     if (v.phase === 'auction') { if(v.you.role==='hitman') h += `<div class="card"><h3>🎯 Choose your contract</h3><button onclick="send({t:'hitmanHire',side:'Civilians'})">Work for Town</button><button onclick="send({t:'hitmanHire',side:'Mafia'})">Work for Mafia</button></div>`; else h += `<div class="card"><h3>🎯 Hitman auction</h3><p>Available: <b>${v.you.coinBalance.toLocaleString('en-IN')} Black Coins</b></p>${v.you.bidNotice?`<p class="muted">${esc(v.you.bidNotice)}</p>`:''}<input id="hitmanBidAmount" type="number" min="0" max="${Math.min(100000,v.you.coinBalance)}" value="0"><button onclick="send({t:'hitmanBid',amount:+document.getElementById('hitmanBidAmount').value||0})">Submit bid</button></div>`; }
     if (v.phase === 'night') {
-      // Mafia chat is independent of the player's own night-action prompt.
-      if (!(v.you.alive && isM(v.you.role))) h += mafHTML(v);
+      // Mafia chat is independent of the player's own night-action prompt, including for living Mafia players.
+      h += mafHTML(v);
 
       if (v.need === 'act' && v.you.role === 'scapegoat') h += `<div class="card"><h3>🐐 Choose a dead special role to revive</h3>`+(v.deadPlayers||[]).filter(x=>x.role&&!['civilian','mafia','shapeshifter','jester'].includes(x.role)).map(x=>`<button onclick="send({t:'scapegoat',target:'${esc(x.id)}'})">Revive ${esc(x.name)} · ${ROLES[x.role][0]}</button>`).join('')+`<button class="gray" onclick="send({t:'scapegoat',target:'skip'})">Wait</button></div>`;
       else if (v.need === 'act' && v.you.role === 'vampirelord') h += `<div class="card"><h3>🩸 Choose the same target on two consecutive nights</h3>`+btns(v,'vampire')+`</div>`;
