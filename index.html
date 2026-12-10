@@ -786,6 +786,8 @@ const HOW_TO_PLAY = [
   { h: '🏆 How to Win', p: '🔪 Mafia win when no good guys are left, or when Mafia are as many as the good guys. 🧑‍🌾 Good guys win when all the Mafia are dead.' },
 ];
 const WHATS_NEW = [
+  { h: '🪙 Black Coin feedback', p: 'Your Black Coin balance now updates immediately when coins are earned or spent. Coin gains trigger a small gold animation and a quiet, muted two-note chime; spending stays silent.' },
+  { h: '💬 Restored night Mafia chat', p: 'Living Mafia and the Shapeshifter can use their private team chat during the night again.' },
   { h: '🖼️ Custom profile pictures', p: 'Choose any image from your gallery and crop it in-game. Drag to position it, pinch or zoom to frame it perfectly, then save it as your player picture. You can change or remove it whenever you like.' },
   { h: '⚡ Instant profile updates', p: 'Your profile picture and equipped frame now update immediately across the home profile button, profile screen and in-game avatars. No page refresh or rejoining needed; multiplayer players receive your latest profile too.' },
   { h: '✨ Animated profile frames', p: 'Frames now have their own visual effects: metallic Bronze and Silver, Crimson embers, Emerald sparks, Violet cosmic dust, Royal gold dust, Obsidian wisps and the special Legend aura. Preview them in the Frames tab.' },
@@ -843,7 +845,7 @@ function showHelp(kind) {
   const how = kind === 'howto', data = how ? HOW_TO_PLAY : WHATS_NEW;
   app.innerHTML = `
     <h1>MAFIA</h1>
-    <p class="sub">${how ? 'Learn the rules' : 'New roles we added'}</p>
+    <p class="sub">${how ? 'Learn the rules' : 'Latest game updates'}</p>
     ${data.map(x => `<div class="card"><h3>${esc(x.h)}</h3><p>${esc(x.p)}</p></div>`).join('')}
     <button class="gray" onclick="home()">← Back to Menu</button>
     ${CREDITS_FOOTER}`;
