@@ -166,8 +166,8 @@ ALL.forEach((e,i)=>{e.role=rs[i];e.alive=true;e.know={};e.aware=true;e.used=fals
 function winner(){const m=alive().filter(e=>e.role=='maf').length;return m==0?'Town':m>=alive().length-m?'Mafia':null}
 function ui(){ov.className='';ov.innerHTML='';const r=P.role,R=ROLE[r];
 if(ph=='menu'){show(`<h2>ERA CORP.<br>LUXURY SUITES</h2><p>You and seven guests. Some of them are Mafia.</p><p><select id='rs' style='width:100%;padding:8px;background:#2b1d14;color:#e8dcc0;border:1px solid #c8a24a;font:inherit'><option value=''>Random role</option>${Object.keys(ROLE).filter(k=>!['vl','vmp'].includes(k)).map(k=>`<option value='${k}'>${ROLE[k].n}</option>`).join('')}</select></p><button id='go'>Start match</button>`);$('go').onclick=()=>{forceRole=$('rs').value;deal();setPh('reveal',0)}}
-else if(ph=='reveal'){show(`<div class='rc' id='rc' style='--c:${R.c}'><div class='hid'>TAP TO REVEAL</div><div class='shw'><h2>${R.n}</h2><p>${R.h}</p><p>Your suite: ${P.suite.n}</p>${r=='maf'?'<p>Team: '+ALL.filter(e=>e.role=='maf').map(e=>e.name).join(', ')+'</p>':''}<button id='ct'>Continue</button></div></div>`);
-let once=0;const go=()=>{if(!once++)startDay()};$('rc').onclick=()=>{if(!$('rc').classList.contains('open')){$('rc').classList.add('open');setTimeout(go,6000)}};$('ct').onclick=e=>{e.stopPropagation();go()}}
+else if(ph=='reveal'){show(`<div class='rc' id='rc' style='--c:${R.c}'><div class='hid'>TAP TO REVEAL</div><div class='shw'><h2>${R.n}</h2><p>${R.h}</p><p>Your suite: ${P.suite.n}</p>${isM(P)?'<p>Team: '+ALL.filter(e=>isM(e)).map(e=>e.name).join(', ')+'</p>':''}${r=='hitman'?'<p>Choose your contract:</p><button id="townHire">Work for Town</button><button id="mafHire">Work for Mafia</button>':''}<button id='ct'>Continue</button></div></div>`);
+let once=0;const go=()=>{if(!once++)startDay()};$('rc').onclick=()=>{if(!$('rc').classList.contains('open')){$('rc').classList.add('open');if(r!=='hitman')setTimeout(go,6000)}};$('ct').onclick=e=>{e.stopPropagation();go()};if(r==='hitman'){$('townHire').onclick=e=>{e.stopPropagation();P.hitmanTown=true;P.hitmanChoice=true;say('You accepted the Town contract.')};$('mafHire').onclick=e=>{e.stopPropagation();P.hitmanMafia=true;P.hitmanChoice=true;P.role='maf';say('You joined the Mafia.')}}}
 else if(ph=='vote'){if(!P.alive)return show('<h2>Voting</h2><p>You are a ghost. Watch the vote.</p>','sheet');
 show('<h2>Who is the Mafia?</h2>'+btns(alive().filter(e=>e!==P))+`<button data-n=''>Skip vote</button>`,'sheet');chooser(n=>{if(voted)return false;voted=true;votes[P.name]=n;tm=Math.min(tm,3)})}
 else if(ph=='night'){
@@ -209,7 +209,7 @@ if(p=='day')gather();
 else if(p=='gather'){seat();setPh('discuss',30);chatT=1;chat('Hotel','Meeting called.')}
 else if(p=='discuss'){votes={};voted=false;botVotes();setPh('vote',20)}
 else if(p=='vote')tally();
-else if(p=='results'){if(redo){redo=false;chatT=1;setPh('discuss',15);chat('Hotel','Another meeting was called.')}else{const w=winner();if(w){winT=w;setPh('end',0)}else night()}}
+else if(p=='results'){if(winT=='Jester'){setPh('end',0)}else if(redo){redo=false;chatT=1;setPh('discuss',15);chat('Hotel','Another meeting was called.')}else{const w=winner();if(w){winT=w;setPh('end',0)}else night()}}
 else if(p=='night')dawn();
 else if(p=='dawn'){const w=winner();if(w){winT=w;setPh('end',0)}else startDay()}}
 function tick(dt){nightK+=((ph=='night'||ph=='dawn'?1:0)-nightK)*Math.min(1,dt*2);
