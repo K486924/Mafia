@@ -598,7 +598,6 @@ arrive=function(e){
  if(e.role==='det')stage9Emit('check',target,e,false);
  else if(e.role==='chf')stage9Emit('poison',target,e,false);
  else if(e.role==='doc'||e.role==='grd'||(e.role==='hitman'&&e.hitmanTown))stage9Emit('save',target,e,false);
- else if(e.role==='vl'||e.role==='vmp')stage9Emit('infection',target,e,false);
 };
 const stage9Dawn=dawn;
 dawn=function(){
@@ -608,12 +607,9 @@ dawn=function(){
  const conversions=conv.slice();
  stage9Dawn();
  for(const e of ALL){
-  if(e.alive===false&&e.name===attackName)stage9Emit('kill',e,null,true);
-  else if(e.alive===false&&poisonTargets.has(e.name))stage9Emit('poison',e,null,true);
+  if(e.alive===false&&poisonTargets.has(e.name)&&dawnMsg.includes(e.name+' died of poison.'))stage9Emit('poison',e,null,true);
+  else if(e.alive===false&&e.name===attackName)stage9Emit('kill',e,null,true);
  }
- if(protectedAttack&&attackTarget&&attackTarget.alive&&P.alive&&
-    (P.role==='doc'||P.role==='grd'||(P.role==='hitman'&&P.hitmanTown)))
-  stage9Emit('save',attackTarget,P,false);
  for(const c of conversions){
   if(c.v&&c.v.role==='vmp'&&c.by===P)stage9Emit('infection',c.v,P,false);
  }
