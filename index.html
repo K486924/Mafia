@@ -1592,7 +1592,7 @@ function voteSnap(stage) {
   })};
 }
 const roleName = r => ROLES[r] ? ROLES[r][0] : 'Unknown';
-const isTownRole = r => !isM(r) && r !== 'jester';
+const isTownRole = r => !isM(r) && !isVamp(r) && r !== 'jester' && r !== 'chef';
 function buildRecap(w) {
   const T = G.timeline || [], by = {}, rounds = [], good = [], tips = [];
   T.forEach(e => { (by[e.round] = by[e.round] || []).push(e); });
@@ -1611,14 +1611,16 @@ function buildRecap(w) {
         const g = {}; e.votes.forEach(v => { (g[v.target] = g[v.target] || []).push(v.voter); });
         const parts = Object.entries(g).sort((a, b) => b[1].length - a[1].length).map(([t, vs]) => `${t} (${vs.length}): ${vs.join(', ')}`);
         lines.push({i:'🗳️', t:`${e.stage}: ${parts.join(' · ')}`});
-      } else if (e.k === 'exec') lines.push({i:'⚖️', t:`${e.name} was voted out. They were ${roleName(e.role)}.`, tone: isM(e.role) ? 'good' : 'bad'});
+      } else if (e.k === 'exec') lines.push({i:'⚖️', t:`${e.name} was voted out. They were ${roleName(e.role)}.`, tone: isM(e.role) || isVamp(e.role) ? 'good' : 'bad'});
     });
     if (ev.some(e => e.k === 'vote') && !ev.some(e => e.k === 'exec')) lines.push({i:'⏭️', t:'Nobody was voted out (skip, tie, or a cancelled execution).'});
     rounds.push({round: r, lines});
   });
   execs.forEach(e => {
     if (isM(e.role)) good.push(`Day ${e.round}: voting out ${e.name} (${roleName(e.role)}) removed a real Mafia.`);
+    else if (isVamp(e.role)) good.push(`Day ${e.round}: voting out ${e.name} (${roleName(e.role)}) removed a member of the Vampire faction.`);
     else if (e.role === 'jester') tips.push(`Day ${e.round}: ${e.name} was the Jester, and voting them out handed them the win. Be wary of players who seem to be fishing for the town's attention.`);
+    else if (e.role === 'chef') tips.push(`Day ${e.round}: ${e.name} was the Chef. Their allegiance depended on whom they poisoned, so they were not an ordinary Town role.`);
     else {
       const mv = e.voters.filter(v => isM(v.role)).map(v => v.name), tv = e.voters.filter(v => isTownRole(v.role)).map(v => v.name);
       let t = `Day ${e.round}: ${e.name} (${roleName(e.role)}) shouldn't have been voted out. They were on the town's side.`;
@@ -1641,10 +1643,10 @@ function buildRecap(w) {
     const gp = G.players.find(x => publicName(x) === g.name);
     if (gp && isM(gp.role)) good.push(`The ghosts' grudge on ${g.name} (Mafia) was right on target. Listen to the dead.`);
   });
-  const townOut = execs.filter(e => isTownRole(e.role)).length, mafOut = execs.filter(e => isM(e.role)).length;
+  const townOut = execs.filter(e => isTownRole(e.role)).length, mafOut = execs.filter(e => isM(e.role)).length, vampOut = execs.filter(e => isVamp(e.role)).length, chefOut = execs.filter(e => e.role === 'chef').length;
   const uniq = a => a.filter((x, i) => a.indexOf(x) === i);
   G.recap = {
-    headline: `${w === 'Jester' ? 'The Jester' : w} won after ${rounds.length} round${rounds.length === 1 ? '' : 's'}. ${mafOut} Mafia and ${townOut} town player${townOut === 1 ? ' was' : 's were'} voted out.`,
+    headline: `${w === 'Jester' ? 'The Jester' : w} won after ${rounds.length} round${rounds.length === 1 ? '' : 's'}. ${mafOut} Mafia, ${townOut} Town, ${vampOut} Vampire${vampOut === 1 ? '' : 's'} and ${chefOut} Chef${chefOut === 1 ? '' : 's'} were voted out.`,
     rounds, good: uniq(good).slice(0, 6),
     tips: uniq(tips).slice(0, 8).length ? uniq(tips).slice(0, 8) : ['Nothing stood out as a clear mistake. Well played!']
   };
