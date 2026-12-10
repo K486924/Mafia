@@ -107,7 +107,8 @@ self.addEventListener('message', event => {
           const newModified=response.headers.get('last-modified');
           const oldLength=oldResponse.headers.get('content-length');
           const newLength=response.headers.get('content-length');
-          if (oldTag && newTag) changed=oldTag!==newTag;
+          if (oldResponse.type === 'opaque' && response.type === 'opaque') changed=false; // These CDN URLs are version-pinned; opaque headers cannot be compared.
+          else if (oldTag && newTag) changed=oldTag!==newTag;
           else if (oldModified && newModified) changed=oldModified!==newModified || oldLength!==newLength;
           else changed=true;
         }
