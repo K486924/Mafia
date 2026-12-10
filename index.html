@@ -2972,7 +2972,6 @@ function showVictorySplash(winner, matchId) {
   const color = winner === 'Mafia' ? '#B94A50' : winner === 'Jester' ? '#A78BCB' : winner === 'Vampires' ? '#B73B63' : '#75B987';
   const splash = document.createElement('div'); splash.id = 'victorySplash'; splash.setAttribute('role','button'); splash.setAttribute('aria-label','Victory screen. Tap to dismiss.');
   splash.innerHTML = `<div class="victory-inner" style="--victory-color:${color}"><div class="victory-kicker">THE GAME HAS ENDED</div><div class="victory-title">${title}</div><div class="victory-rule"></div></div>`;
-  splash.addEventListener('pointerdown', dismissVictorySplash);
   document.body.appendChild(splash);
   if (audioFile) {
     const audio = new Audio('./audio/' + audioFile); audio.preload = 'auto'; audio.volume = 1; victoryAudio = audio;
@@ -2986,7 +2985,7 @@ function dismissVictorySplash() {
   if (splash) { clearTimeout(victorySplashTimer); splash.classList.add('fade-out'); setTimeout(()=>{if(splash.isConnected)splash.remove();},340); }
   fadeVictoryAudio();
 }
-document.addEventListener('pointerdown',()=>{if(victoryAudio) dismissVictorySplash();},true);
+document.addEventListener('pointerdown',()=>{if($('victorySplash')) dismissVictorySplash();},true);
 
 
 /* Focused decision overlays: the existing host-authoritative actions stay unchanged. */
