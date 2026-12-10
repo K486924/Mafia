@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Era Corp. Luxury Suites: Stage 5</title>
+<meta name="claude:search" content="A 2D pixel-art noir luxury hotel you can explore (lobby, lounge, corridor, eight suites and an assembly room) using a joystick, keyboard or tap-to-move. Early playable stage of Era Corp. Luxury Suites, a Mafia social-deduction game. Dark wood, bronze trim and warm lamp lighting, like a top-down RPG or Among Us style map.">
+<style>
+:root{--bg:#0a0706;--gold:#c8a24a;--ink:#e8dcc0;color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0a0706;--gold:#c8a24a;--ink:#e8dcc0}}
+:root[data-theme="dark"]{--bg:#0a0706;--gold:#c8a24a;--ink:#e8dcc0}
+html,body{height:100%;margin:0;background:var(--bg);overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;font-family:"Courier New",monospace}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+canvas{position:fixed;left:0;top:0;image-rendering:pixelated}
+#hud{text-transform:uppercase;position:fixed;left:10px;top:calc(env(safe-area-inset-top,0px) + 8px);color:var(--gold);font-size:12px;letter-spacing:2px;text-shadow:0 1px 0 #000;pointer-events:none}
+#hud small{text-transform:none;display:block;color:var(--ink);opacity:.6;letter-spacing:0;margin-top:3px}
+#toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 56px);transform:translateX(-50%);background:#140e0aee;border:2px solid var(--gold);color:var(--ink);padding:6px 12px;font-size:12px;opacity:0;transition:opacity .25s;pointer-events:none;white-space:nowrap}
+#js{position:fixed;left:calc(18px + env(safe-area-inset-left,0px));bottom:calc(22px + env(safe-area-inset-bottom,0px));width:116px;height:116px;border-radius:50%;background:#140e0a88;border:2px solid #c8a24a99;touch-action:none}
+#kn{position:absolute;left:50%;top:50%;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;background:#c8a24acc;border:2px solid #3b2516}
+#toast{z-index:12}
+#ov{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:#000b;z-index:9;padding:12px;box-sizing:border-box}#ov.on{display:flex}#ov.sheet{align-items:flex-end;background:transparent;pointer-events:none;padding-bottom:calc(12px + env(safe-area-inset-bottom,0px))}
+.card{pointer-events:auto;width:min(92vw,340px);background:#140e0af2;border:2px solid var(--gold);color:var(--ink);padding:14px;text-align:center;font-size:13px;max-height:80vh;overflow:auto;box-sizing:border-box}
+.card h2{margin:4px 0 8px;color:var(--gold);letter-spacing:2px;font-size:17px}.card p{margin:6px 0}
+.card button{display:block;width:100%;margin:5px 0;padding:10px;background:#2b1d14;color:var(--ink);border:1px solid var(--gold);font:inherit;font-size:13px}.card button.sel{background:var(--gold);color:#140e0a}
+.rc{position:relative;height:300px;background:#f4efe4;color:#1a1210;display:flex;align-items:center;justify-content:center;cursor:pointer;background-image:linear-gradient(135deg,var(--c) 0 14%,transparent 14%),linear-gradient(315deg,var(--c) 0 14%,transparent 14%)}
+.rc .shw{display:none;padding:10px}.rc.open{background:radial-gradient(circle at 50% 60%,var(--c),#0d0907 85%);color:#f4efe4}.rc.open .hid{display:none}.rc.open .shw{display:block}.rc .hid{font-weight:bold;letter-spacing:3px}
+#tm{position:fixed;right:10px;top:calc(env(safe-area-inset-top,0px) + 8px);max-width:48vw;color:var(--gold);font-size:11px;text-align:right;text-shadow:0 1px 0 #000;z-index:10}#tm button{background:#140e0acc;color:var(--ink);border:1px solid var(--gold);font:inherit;padding:2px 8px;margin-left:4px}
+#chat{position:fixed;right:10px;bottom:calc(22px + env(safe-area-inset-bottom,0px));max-width:52vw;text-align:right;font-size:11px;color:var(--ink);text-shadow:0 1px 0 #000;pointer-events:none;z-index:10}#chat b{color:var(--gold)}
+</style></head><body>
+<canvas id="cv"></canvas>
+<div id="hud">ERA CORP. · <span id="rn">Main Lobby</span><small>Joystick, WASD or tap to move</small></div>
+<div id="toast"></div><div id="tm"><span id="tmt"></span><button id="sk">»</button></div><div id="chat"></div><div id="ov"></div>
+<div id="js"><div id="kn"></div></div>
+<script>
+const T=16,W=64,H=32,WP=W*T,HP=H*T,SP=62;
+const $=i=>document.getElementById(i);
+const mk=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
+const R=(c,x,y,w,h,col)=>{c.fillStyle=col;c.fillRect(x,y,w,h)};
+const hs=(a,b)=>{let h=(a*374761393+b*668265263)>>>0;h=((h^(h>>>13))*1274126177)>>>0;return((h^(h>>>16))>>>0)%1000/1000};
+/* ---------- MAP ---------- */
+const g=[],cp=[];for(let y=0;y<H;y++){g.push(Array(W).fill('#'));cp.push(Array(W).fill(0))}
+const rect=(x1,y1,x2,y2,c)=>{for(let y=y1;y<=y2;y++)for(let x=x1;x<=x2;x++)g[y][x]=c};
+const rugs=(x1,y1,x2,y2)=>{for(let y=y1;y<=y2;y++)for(let x=x1;x<=x2;x++)cp[y][x]=1};
+rect(1,2,28,18,'.');
+[2,5,8,11,18,21,24,27].forEach(x=>g[1][x]='W');
+rect(9,20,20,30,'.');rect(30,9,53,12,'.');rect(55,2,62,20,'.');
+[[29,10],[29,11],[14,19],[15,19],[54,10],[54,11]].forEach(([x,y])=>g[y][x]='D');
+const ROOMS=[[2,2,11,7,'Reception'],[0,0,29,19,'Main Lobby'],[9,20,20,30,'Lounge'],[30,9,53,12,'Corridor'],[54,2,62,20,'Assembly Room']];
+for(let k=0;k<4;k++)for(const top of[1,0]){const sx=31+6*k,y0=top?1:14,y1=top?7:20,by=top?1:18;
+rect(sx,y0,sx+4,y1,'.');g[top?8:13][sx+2]='D';rect(sx,by,sx+1,by+2,'B');g[by][sx+3]='T';g[by][sx+4]='L';rugs(sx+1,top?4:15,sx+4,top?6:17);ROOMS.push([sx,y0,sx+4,y1,'Suite '+(101+k+(top?0:4))])}
+rugs(31,10,52,11);
+rugs(11,22,18,28);rect(10,23,10,26,'S');rect(19,23,19,26,'S');rect(12,24,12,25,'T');rect(17,24,17,25,'T');rect(11,29,18,29,'R');
+g[21][10]='P';g[21][19]='P';g[21][12]='L';g[21][17]='L';
+rugs(56,3,61,19);rect(57,3,60,3,'R');rect(58,9,59,12,'T');
+[[56,2],[61,2],[56,20],[61,20]].forEach(([x,y])=>g[y][x]='L');[[56,6],[61,6],[56,15],[61,15]].forEach(([x,y])=>g[y][x]='O');
+rugs(6,5,23,15);rugs(13,16,16,18);
+rect(3,3,9,3,'R');rect(9,4,9,5,'R');
+rect(20,3,25,3,'S');rect(22,5,23,5,'T');
+rect(2,13,2,16,'S');rect(4,14,4,15,'T');rect(27,13,27,16,'S');rect(25,14,25,15,'T');
+[[1,2],[28,2],[1,18],[28,18]].forEach(([x,y])=>g[y][x]='P');
+[[10,2],[19,2],[1,9],[28,9]].forEach(([x,y])=>g[y][x]='L');
+[[7,8],[22,8],[7,13],[22,13]].forEach(([x,y])=>g[y][x]='O');
+const SOL='#WRSTPOLB';
+const solid=(x,y)=>x<0||y<0||x>=W||y>=H||SOL.includes(g[y][x]);
+const walk=(x,y)=>!solid(x,y);
+/* ---------- WORLD TEXTURE ---------- */
+const world=mk(WP,HP),wc=world.getContext('2d');
+const WOOD=['#3b2516','#432a19','#35210f','#3f2817'];
+for(let b=0;b<HP/4;b++){const off=(b*11)%32;for(let x=-off;x<WP;x+=32){const id=hs(b,((x+off)/32)|0),x0=Math.max(0,x),x1=Math.min(WP,x+32);
+R(wc,x0,b*4,x1-x0,3,WOOD[(id*4)|0]);R(wc,x0,b*4+3,x1-x0,1,'#1f130a');if(x>=0)R(wc,x,b*4,1,4,'#1f130a');R(wc,x0+((id*997)%24|0)+2,b*4+1,3,1,'#4f3421')}}
+const isW=c=>c=='#'||c=='W'||c=='D';
+function carpet(x,y,tx,ty){R(wc,x,y,T,T,'#4f1620');const n=(a,b)=>(cp[ty+b]||[])[tx+a];
+if(!n(0,-1))R(wc,x,y,T,2,'#b08a3a');if(!n(0,1))R(wc,x,y+14,T,2,'#b08a3a');if(!n(-1,0))R(wc,x,y,2,T,'#b08a3a');if(!n(1,0))R(wc,x+14,y,2,T,'#b08a3a');
+if((tx+ty)%2==0){R(wc,x+7,y+4,2,8,'#6a1d2a');R(wc,x+4,y+7,8,2,'#6a1d2a')}R(wc,x+2,y+2,1,1,'#5d1a26');R(wc,x+13,y+13,1,1,'#5d1a26')}
+for(let ty=0;ty<H;ty++)for(let tx=0;tx<W;tx++){const x=tx*T,y=ty*T,c=g[ty][tx];if(cp[ty][tx])carpet(x,y,tx,ty);
+if(c=='D'){R(wc,x,y,T,T,'#b08a3a');R(wc,x+1,y+1,14,14,'#5a3a1e');R(wc,x+3,y+3,10,10,'#6b4626');R(wc,x+3,y+3,10,1,'#7d5530');R(wc,x+11,y+8,2,2,'#e6c35a')}
+else if(isW(c)){const below=(g[ty+1]||[])[tx],face=below&&!isW(below);
+if(face){R(wc,x,y,T,T,'#2f2418');for(let k=0;k<T;k+=4)R(wc,x+k,y,1,10,'#271d13');R(wc,x,y+10,T,6,'#1d130c');R(wc,x,y+10,T,1,'#b08a3a');R(wc,x,y+15,T,1,'#0e0805');
+if(c=='W'){R(wc,x+2,y+1,12,9,'#b08a3a');R(wc,x+3,y+2,10,7,'#14203a');R(wc,x+3,y+2,10,3,'#1c2d52');R(wc,x+10,y+3,2,2,'#c9d6ef');R(wc,x+7,y+2,1,7,'#b08a3a')}}
+else{R(wc,x,y,T,T,'#120c08');R(wc,x,y,T,1,'#2a1d14');R(wc,x,y+8,T,1,'#1a120c')}}
+else if(c=='R'){R(wc,x,y,T,T,'#5b3a1f');if(g[ty-1][tx]!='R')R(wc,x,y,T,2,'#8a5a2e');if(g[ty+1][tx]!='R'){R(wc,x,y+10,T,2,'#b08a3a');R(wc,x,y+12,T,4,'#2b1a0e')}R(wc,x+3,y+4,1,1,'#7a4c26')}
+else if(c=='S'){R(wc,x,y,T,T,'#6a1f2b');if(g[ty-1][tx]!='S')R(wc,x,y,T,5,'#4a1520');R(wc,x+15,y+5,1,11,'#3d1019');R(wc,x+2,y+7,3,1,'#8a2c3b');R(wc,x,y+15,T,1,'#2a0b11')}
+else if(c=='T'){R(wc,x,y,T,T,'#4a2d17');R(wc,x+1,y+1,14,14,'#5e3a1d');R(wc,x,y,T,1,'#b08a3a');R(wc,x+7,y+6,2,4,'#e8dcc0');R(wc,x+7,y+4,2,2,'#ffb347')}
+else if(c=='B'){const hd=g[ty-1][tx]!='B';R(wc,x,y,T,T,'#6a1f2b');if(hd){R(wc,x,y,T,5,'#3b2516');R(wc,x+2,y+5,12,5,'#efe8d6');R(wc,x+2,y+9,12,1,'#cfc7b6')}else R(wc,x,y+8,T,1,'#4d1620');if(g[ty+1][tx]!='B')R(wc,x,y+14,T,2,'#2a190d');if(g[ty][tx-1]!='B')R(wc,x,y,1,T,'#2a190d');if(g[ty][tx+1]!='B')R(wc,x+15,y,1,T,'#2a190d')}}
+/* tall objects, depth sorted with characters */
+const SPR={P:mk(16,24),O:mk(16,30),L:mk(16,30)};
+{let q=SPR.P.getContext('2d');R(q,3,15,10,2,'#8a5a2e');R(q,4,17,8,7,'#6a3a1c');R(q,5,4,6,11,'#2c5a2e');R(q,2,7,5,6,'#3b7a3a');R(q,9,6,5,7,'#3b7a3a');R(q,6,1,4,6,'#4a8c46');
+q=SPR.O.getContext('2d');R(q,2,0,12,30,'#cfc7b6');R(q,2,0,3,30,'#e8e0cf');R(q,11,0,3,30,'#9c9484');R(q,1,0,14,3,'#b08a3a');R(q,1,27,14,3,'#b08a3a');
+q=SPR.L.getContext('2d');R(q,7,10,2,18,'#b08a3a');R(q,4,27,8,3,'#b08a3a');R(q,3,2,10,9,'#e6a84a');R(q,5,4,6,5,'#ffe3a0');R(q,3,2,10,1,'#b08a3a')}
+const statics=[];for(let ty=0;ty<H;ty++)for(let tx=0;tx<W;tx++){const s=SPR[g[ty][tx]];if(s)statics.push({y:(ty+1)*T,s,x:tx*T,dy:(ty+1)*T-s.height})}
+/* ---------- LIGHTING ---------- */
+const LIGHTS=[[10.5,2.5,90],[19.5,2.5,90],[1.5,9.5,80],[28.5,9.5,80],[15,10,150],[15,17,80],[6,4,70],[22.5,5,80],[3,15,60],[26,15,60],[15,25,110],[11,22,60],[18,22,60],[33,10.5,70],[40,10.5,70],[47,10.5,70],[52,10.5,70],[58.5,11,130],[56.5,3,70],[61.5,3,70],[56.5,19,70],[61.5,19,70]].map(([x,y,r])=>[x*T,y*T,r]);
+for(let k=0;k<4;k++)for(const top of[1,0])LIGHTS.push([(31+6*k+2.5)*T,(top?4.5:17.5)*T,75]);
+const dark=mk(WP,HP),glow=mk(WP,HP);
+{const a=dark.getContext('2d'),b=glow.getContext('2d');R(a,0,0,WP,HP,'rgba(8,5,14,0.7)');a.globalCompositeOperation='destination-out';
+for(const [x,y,r] of LIGHTS){let q=a.createRadialGradient(x,y,2,x,y,r);q.addColorStop(0,'rgba(0,0,0,.9)');q.addColorStop(1,'rgba(0,0,0,0)');a.fillStyle=q;a.beginPath();a.arc(x,y,r,0,7);a.fill();
+q=b.createRadialGradient(x,y,2,x,y,r);q.addColorStop(0,'rgba(255,165,70,.2)');q.addColorStop(1,'rgba(255,165,70,0)');b.fillStyle=q;b.beginPath();b.arc(x,y,r,0,7);b.fill()}}
+/* ---------- CHARACTERS ---------- */
+const PALS=[{skin:'#e0b48c',hair:'#1a1210',suit:'#1d2233',suit2:'#161a28',pants:'#12141f',acc:'#c8a24a'},
+{skin:'#c68b62',hair:'#2a1a10',suit:'#4a1a24',suit2:'#38121b',pants:'#1a1014',acc:'#e0d6b0'},
+{skin:'#f0c8a0',hair:'#8a5a2a',suit:'#1f3a2e',suit2:'#172b22',pants:'#101a16',acc:'#b08a3a'},
+{skin:'#8a5a3c',hair:'#0e0a0a',suit:'#3a3a42',suit2:'#2c2c33',pants:'#16161a',acc:'#a03030'}];
+function mkSprite(p,d,f){const c=mk(12,20),q=c.getContext('2d'),r=(x,y,w,h,col)=>R(q,x,y,w,h,col),lh=f==1?3:4,rh=f==2?3:4;
+if(d<2){r(3,16,3,lh,p.pants);r(6,16,3,rh,p.pants);r(3,15+lh,3,1,'#0b0a0a');r(6,15+rh,3,1,'#0b0a0a');
+r(3,9,6,7,p.suit);r(1,9,2,6,p.suit2);r(9,9,2,6,p.suit2);r(1,15,2,1,p.skin);r(9,15,2,1,p.skin);
+if(d==0){r(5,9,2,2,'#e8e2d4');r(5,11,2,4,p.acc)}
+r(3,2,6,7,p.skin);r(2,0,8,4,p.hair);r(2,4,1,3,p.hair);r(9,4,1,3,p.hair);
+if(d==0){r(4,6,1,1,'#111');r(7,6,1,1,'#111')}else r(2,0,8,8,p.hair)}
+else{const a=f==1?1:f==2?-1:0;r(4-a,16,3,rh,p.pants);r(5+a,16,3,lh,p.pants);r(4-a,15+rh,3,1,'#0b0a0a');r(5+a,15+lh,3,1,'#0b0a0a');
+r(3,9,6,7,p.suit);r(5-a,10,2,5,p.suit2);r(5-a,15,2,1,p.skin);r(3,2,6,7,p.skin);r(2,0,7,4,p.hair);r(2,3,3,5,p.hair);r(7,6,1,1,'#111');r(9,6,1,1,p.skin)}
+return c}
+const SH=PALS.map(p=>[0,1,2].map(d=>[0,1,2].map(f=>mkSprite(p,d,f))));
+const SEQ=[0,1,0,2];
+const mkE=(x,y,pal)=>({x,y,pal,d:0,fr:0,at:0,flip:false,moving:false,path:[],wait:Math.random()*2,stuck:0});
+const P=mkE(15*T+8,12*T+11,0);
+const NPCS=[mkE(8*T+8,6*T+11,1),mkE(20*T+8,8*T+11,2),mkE(12*T+8,14*T+11,3),mkE(34*T+8,10*T+11,2),mkE(15*T+8,24*T+11,1),mkE(40*T+8,10*T+11,3),mkE(10*T+8,5*T+11,2)];
+/* ---------- MOVEMENT + COLLISION ---------- */
+function hit(x,y){const x0=Math.floor((x-4)/T),x1=Math.floor((x+3.99)/T),y0=Math.floor((y-5)/T),y1=Math.floor((y-.01)/T);
+for(let a=x0;a<=x1;a++)for(let b=y0;b<=y1;b++)if(solid(a,b))return true;return false}
+function step(e,vx,vy,dt){const ox=e.x,oy=e.y;
+if(vx||vy){const l=Math.hypot(vx,vy),dx=vx/l*SP*dt,dy=vy/l*SP*dt;if(!hit(e.x+dx,e.y))e.x+=dx;if(!hit(e.x,e.y+dy))e.y+=dy;
+if(Math.abs(vx)>=Math.abs(vy)){e.d=2;e.flip=vx<0}else e.d=vy>0?0:1}
+e.moving=e.x!=ox||e.y!=oy;e.at+=e.moving?dt*8:0;e.fr=e.moving?SEQ[Math.floor(e.at)%4]:0;return e.moving}
+function bfs(sx,sy,tx,ty){const N=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]],q=[[sx,sy]],prev=new Map([[sx+sy*W,-1]]);let best=[sx,sy],bd=1e9;
+while(q.length){const [x,y]=q.shift(),d=Math.abs(x-tx)+Math.abs(y-ty);if(d<bd){bd=d;best=[x,y]}if(!d)break;
+for(const [dx,dy] of N){const nx=x+dx,ny=y+dy;if(!walk(nx,ny)||prev.has(nx+ny*W))continue;if(dx&&dy&&(!walk(x+dx,y)||!walk(x,y+dy)))continue;prev.set(nx+ny*W,x+y*W);q.push([nx,ny])}}
+const out=[];let c=best[0]+best[1]*W;while(c!=-1){out.push([(c%W)*T+8,((c/W)|0)*T+11]);c=prev.get(c)}return out.reverse().slice(1)}
+const tileOf=e=>[Math.floor(e.x/T),Math.floor((e.y-1)/T)];
+function follow(e,dt){if(!e.path.length)return step(e,0,0,dt);const [tx,ty]=e.path[0],dx=tx-e.x,dy=ty-e.y,d=Math.hypot(dx,dy);
+if(d<2){e.path.shift();return step(e,0,0,dt)}const m=step(e,dx,dy,dt);e.stuck=m?0:e.stuck+dt;if(e.stuck>.5){e.path=[];e.stuck=0}return m}
+/* ---------- INPUT ---------- */
+const keys={};addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=1});addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=0});
+const js=$('js'),kn=$('kn');let jv={x:0,y:0},jid=null,tap=null;
+function jmove(e){const r=js.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;let dx=e.clientX-cx,dy=e.clientY-cy;const m=Math.hypot(dx,dy),RR=r.width/2-14;
+if(m>RR){dx=dx/m*RR;dy=dy/m*RR}kn.style.transform=`translate(${dx}px,${dy}px)`;
+if(Math.hypot(dx,dy)/RR<.25)jv={x:0,y:0};else{const a=Math.round(Math.atan2(dy,dx)/(Math.PI/4))*Math.PI/4;jv={x:Math.round(Math.cos(a)*100)/100,y:Math.round(Math.sin(a)*100)/100}}}
+js.addEventListener('pointerdown',e=>{jid=e.pointerId;js.setPointerCapture(jid);jmove(e);e.preventDefault()});
+js.addEventListener('pointermove',e=>{if(e.pointerId==jid)jmove(e)});
+const jend=e=>{if(e.pointerId==jid){jid=null;jv={x:0,y:0};kn.style.transform=''}};
+js.addEventListener('pointerup',jend);js.addEventListener('pointercancel',jend);
+const cv=$('cv'),ctx=cv.getContext('2d');let sc=3,VW=0,VH=0,camx=0,camy=0;
+cv.addEventListener('pointerdown',e=>{const wx=e.clientX/sc+camx,wy=e.clientY/sc+camy,[sx,sy]=tileOf(P);
+P.path=bfs(sx,sy,Math.floor(wx/T),Math.floor(wy/T));tap={x:wx,y:wy,t:0}});
+function resize(){const w=innerWidth,h=innerHeight;sc=Math.max(3,Math.floor(Math.min(w/200,h/110)));VW=Math.ceil(w/sc);VH=Math.ceil(h/sc);
+cv.width=VW;cv.height=VH;cv.style.width=VW*sc+'px';cv.style.height=VH*sc+'px';ctx.imageSmoothingEnabled=false}
+addEventListener('resize',resize);resize();
+/* ---------- TOAST ---------- */
+const toast=$('toast');let tt=0,lastDoor='';
+function say(t){toast.textContent=t;toast.style.opacity=1;clearTimeout(tt);tt=setTimeout(()=>toast.style.opacity=0,1800)}
+function doorCheck(){const [x,y]=tileOf(P),r=ROOMS.find(a=>x>=a[0]&&x<=a[2]&&y>=a[1]&&y<=a[3]),n=r?r[4]:lastDoor;
+if(n!=lastDoor){lastDoor=n;$('rn').textContent=n;if(ph=='day'||ph=='menu')say(n)}}
+/* ---------- MATCH ENGINE ---------- */
+const ROLE={civ:{n:'Civilian',c:'#4f86c6',h:'Find the Mafia and vote them out.'},maf:{n:'Mafia',c:'#b3262e',h:'Eliminate the Town without getting caught.'},doc:{n:'Doctor',c:'#2f9e6e',h:'Protect one player each night.'},det:{n:'Detective',c:'#c8a24a',h:'Investigate one player each night.'},gra:{n:'Granny',c:'#8a6fb0',h:'Mafia who attack you at night are shot dead.'},grd:{n:'Guard',c:'#4a9aa8',h:'Each night, stay in one player\'s suite. They cannot be attacked.'},jdg:{n:'Judge',c:'#d08a3c',h:'If a vote ties, you can call another meeting.'},may:{n:'Mayor',c:'#a8445e',h:'Your vote counts as two. Your skip counts as one.'},reb:{n:'Rebel',c:'#6f8f3c',h:'The first time you are voted out, you survive.'},ora:{n:'Oracle',c:'#7a5fd0',h:'Each night, visit two players and learn if they are on the same side.'},chf:{n:'Chef',c:'#d6743a',h:'Poison one player at a time. They die two days later unless cured.'},sgt:{n:'Scapegoat',c:'#9a9a9a',h:'Revive a fallen special role. You become the Vampire Lord.'},vl:{n:'Vampire Lord',c:'#6a1b3a',h:'Convert one living player into a Vampire.'},vmp:{n:'Vampire',c:'#8a2a4a',h:'Infect one player every two days.'}};
+const NAMES=['You','Vincent','Marlowe','Ines','Dante','Odette','Silas','Greta'],ALL=[P,...NPCS],ov=$('ov'),chatEl=$('chat'),ACT=['day','gather','discuss','vote','results','night','dawn'];
+ALL.forEach((e,i)=>{e.name=NAMES[i];e.alive=true;e.role='civ';e.know={}});
+let ph='menu',tm=0,day=0,nightK=0,acc={},votes={},pick={},bp={},priv='',dawnMsg='',results='',winT='',chatT=0,voted=false;
+const alive=()=>ALL.filter(e=>e.alive),byName=n=>ALL.find(e=>e.name==n),rnd=a=>a[Math.random()*a.length|0],pn=a=>(rnd(a)||{}).name;
+const inAsm=e=>{const[x,y]=tileOf(e);return x>=55&&x<=62&&y>=2&&y<=20};
+function chat(w,m){const d=document.createElement('div');d.innerHTML='<b></b> <span></span>';d.firstChild.textContent=w+':';d.lastChild.textContent=m;chatEl.appendChild(d);while(chatEl.children.length>5)chatEl.firstChild.remove()}
+function show(h,c){ov.className='on '+(c||'');ov.innerHTML='<div class="card">'+h+'</div>'}
+const btns=l=>l.map(e=>`<button data-n='${e.name}'>${e.name}</button>`).join('');
+function chooser(f){ov.querySelectorAll('button').forEach(b=>b.onclick=()=>{if(f(b.dataset.n)===false)return;ov.querySelectorAll('button').forEach(x=>x.classList.toggle('sel',x==b))})}
+function setPh(p,d){ph=p;tm=d;ui()}
+function deal(){const n=ALL.length;const m=Math.max(1,n>>2),sp=['gra','grd','jdg','may','reb','ora','chf','sgt'].sort(()=>Math.random()-.5).slice(0,Math.max(0,n-m-3));let rs=Array(m).fill('maf').concat(['doc','det'],sp);while(rs.length<n)rs.push('civ');rs.sort(()=>Math.random()-.5);
+if(forceRole){let j=rs.indexOf(forceRole);if(j<0){j=rs.indexOf('civ');if(j<0)j=rs.findIndex(x=>!['maf','doc','det'].includes(x));rs[j]=forceRole}[rs[0],rs[j]]=[rs[j],rs[0]]}
+ALL.forEach((e,i)=>{e.role=rs[i];e.alive=true;e.know={};e.aware=true;e.used=false;e.next=0;e.sup=null;e.kills=0;e.inf=null;e.path=[];e.x=(9+3*(i%5))*T+8;e.y=(10+2*(i/5|0))*T+11;e.d=0;e.flip=false});acc={};day=0;chatEl.innerHTML='';const si=[0,1,2,3,4,5,6,7].sort(()=>Math.random()-.5);ALL.forEach((e,i)=>e.suite=SU[si[i]]);judgeUsed=rebelUsed=redo=false;poisons=[]}
+function winner(){const m=alive().filter(e=>e.role=='maf').length;return m==0?'Town':m>=alive().length-m?'Mafia':null}
+function ui(){ov.className='';ov.innerHTML='';const r=P.role,R=ROLE[r];
+if(ph=='menu'){show(`<h2>ERA CORP.<br>LUXURY SUITES</h2><p>You and seven guests. Some of them are Mafia.</p><p><select id='rs' style='width:100%;padding:8px;background:#2b1d14;color:#e8dcc0;border:1px solid #c8a24a;font:inherit'><option value=''>Random role</option>${Object.keys(ROLE).filter(k=>!['vl','vmp'].includes(k)).map(k=>`<option value='${k}'>${ROLE[k].n}</option>`).join('')}</select></p><button id='go'>Start match</button>`);$('go').onclick=()=>{forceRole=$('rs').value;deal();setPh('reveal',0)}}
+else if(ph=='reveal'){show(`<div class='rc' id='rc' style='--c:${R.c}'><div class='hid'>TAP TO REVEAL</div><div class='shw'><h2>${R.n}</h2><p>${R.h}</p><p>Your suite: ${P.suite.n}</p>${r=='maf'?'<p>Team: '+ALL.filter(e=>e.role=='maf').map(e=>e.name).join(', ')+'</p>':''}<button id='ct'>Continue</button></div></div>`);
+let once=0;const go=()=>{if(!once++)startDay()};$('rc').onclick=()=>{if(!$('rc').classList.contains('open')){$('rc').classList.add('open');setTimeout(go,6000)}};$('ct').onclick=e=>{e.stopPropagation();go()}}
+else if(ph=='vote'){if(!P.alive)return show('<h2>Voting</h2><p>You are a ghost. Watch the vote.</p>','sheet');
+show('<h2>Who is the Mafia?</h2>'+btns(alive().filter(e=>e!==P))+`<button data-n=''>Skip vote</button>`,'sheet');chooser(n=>{if(voted)return false;voted=true;votes[P.name]=n;tm=Math.min(tm,3)})}
+else if(ph=='night'){const opts=optsFor(P);
+if(!opts)return show(`<h2>Night</h2><p>${P.alive?'You sleep. Dawn is coming.':'You are a ghost.'}</p>`,'sheet');
+show(`<h2>Night</h2><p>${{maf:'Choose a target. You will walk to their suite.',doc:'Choose who to protect. You will walk to their suite.',det:'Choose who to investigate. You will walk to their suite.',grd:'Choose who to guard. You will stay in their suite all night.',ora:'Choose two players to compare. You will visit both.',chf:'Choose someone to poison.',sgt:'Choose who to revive. You will visit their suite.',vl:'Choose one player to convert. You can do this once.',vmp:'Choose one player to infect.'}[r]}</p>`+btns(opts),'sheet');chooser(n=>choose(n))}
+else if(ph=='results'){show('<h2>Vote result</h2><p>'+results+'</p>');const jc=$('jc');if(jc)jc.onclick=()=>{judgeUsed=true;redo=true;jc.textContent='Meeting called';jc.disabled=true}}
+else if(ph=='dawn'){show(`<h2>Dawn</h2><p>${dawnMsg}</p>${priv?'<p>'+priv+'</p>':''}`);priv=''}
+else if(ph=='end'){const pf={maf:'Mafia',vamp:'Vampires',town:'Town'}[fac(P)];show(`<h2>${winT==pf?'Victory':'Defeat'}</h2><p>${winT} wins.${chefWin()}</p>`+ALL.map(e=>`<p style='color:${ROLE[e.role].c};margin:3px'>${e.name}: ${ROLE[e.role].n}${e.alive?'':' †'}</p>`).join('')+`<button id='pa'>Play again</button>`);$('pa').onclick=()=>{deal();setPh('reveal',0)}}}
+function startDay(){day++;votes={};setPh('day',day==1?30:40);say('Day '+day);
+for(const e of ALL)if(e.role=='vmp'&&!e.aware&&e.alive&&day>=e.inf+2){e.aware=true;if(e===P)say('You have become a Vampire.')}
+if(alive().some(e=>e.role=='doc'))for(const p of poisons)if(day==p.d+2&&byName(p.n).alive)chat(p.n,'I feel sick.')}
+function gather(){setPh('gather',25);say('Meeting: head to the Assembly Room');let i=0;for(const e of alive()){const sx=56+i%6,sy=17+(i/6|0);e.spot=[sx*T+8,sy*T+11];i++;if(e!==P){const[a,b]=tileOf(e);e.path=bfs(a,b,sx,sy)}}}
+function seat(){for(const e of alive()){if(!inAsm(e)&&e.spot){e.x=e.spot[0];e.y=e.spot[1]}e.path=[]}}
+function botSay(){const b=rnd(NPCS.filter(n=>n.alive));if(!b)return;const t=rnd(alive().filter(e=>e!==b&&!(b.role=='maf'&&e.role=='maf')));if(!t)return;const r=Math.random(),m=Object.keys(b.know).find(k=>b.know[k]&&byName(k).alive);
+if(b.role=='det'&&m&&r<.6){acc[m]=(acc[m]||0)+3;return chat(b.name,`I investigated ${m}. ${m} is Mafia.`)}
+if(r<.4){acc[t.name]=(acc[t.name]||0)+1;chat(b.name,`I think ${t.name} is acting suspicious.`)}
+else if(r<.6)chat(b.name,'I stayed around the lobby most of the day.');
+else if(r<.8){acc[t.name]=(acc[t.name]||0)+.5;chat(b.name,`${t.name}, where were you earlier?`)}
+else{acc[t.name]=(acc[t.name]||0)-.5;chat(b.name,`I trust ${t.name}.`)}}
+function botVotes(){for(const b of NPCS){if(!b.alive)continue;let best='',bs=.6;for(const e of alive()){if(e===b||(b.role=='maf'&&e.role=='maf'))continue;let s=(acc[e.name]||0)+Math.random()*1.5+(b.know[e.name]===true?9:0)-(b.know[e.name]===false?9:0);if(s>bs){bs=s;best=e.name}}votes[b.name]=best}}
+function tally(){const c={};for(const[v,t] of Object.entries(votes))if(t&&byName(v).alive)c[t]=(c[t]||0)+1;
+const en=Object.entries(c).sort((a,b)=>b[1]-a[1]);let r=en.map(([n,k])=>n+': '+k).join('<br>')||'No votes cast';
+if(en.length&&(en.length==1||en[0][1]>en[1][1])){const v=byName(en[0][0]);v.alive=false;v.path=[];r+='<br><br><b>'+v.name+' was eliminated.</b>'}else r+='<br><br>No one was eliminated.';
+results=r;setPh('results',6)}
+function night(){bp={};pick={};for(const b of NPCS){if(!b.alive)continue;
+if(b.role=='maf')bp.maf=bp.maf||pn(alive().filter(e=>e.role!='maf'));
+if(b.role=='doc')bp.doc=pn(alive());
+if(b.role=='det')bp.det=pn(alive().filter(e=>e!==b&&!(e.name in b.know)))}
+setPh('night',14);say('Night falls')}
+function dawn(){const doc=alive().find(e=>e.role=='doc'),det=alive().find(e=>e.role=='det');
+if(det){const dp=det===P?pick.det:bp.det,v=dp&&byName(dp);if(v){det.know[dp]=v.role=='maf';if(det===P)priv=dp+' is '+(v.role=='maf'?'Mafia':'not Mafia')+'.'}}
+const t=(P.alive&&P.role=='maf'&&pick.maf)||bp.maf||pn(alive().filter(e=>e.role!='maf')),pr=doc?(doc===P?pick.doc:bp.doc):null;
+dawnMsg='Nobody died tonight.';if(t&&t!==pr){const v=byName(t);v.alive=false;v.path=[];dawnMsg=v.name+' was found dead.'}
+setPh('dawn',6)}
+function next(){const p=ph;
+if(p=='day')gather();
+else if(p=='gather'){seat();setPh('discuss',30);chatT=1;chat('Hotel','Meeting called.')}
+else if(p=='discuss'){votes={};voted=false;botVotes();setPh('vote',20)}
+else if(p=='vote')tally();
+else if(p=='results'){if(redo){redo=false;chatT=1;setPh('discuss',15);chat('Hotel','Another meeting was called.')}else{const w=winner();if(w){winT=w;setPh('end',0)}else night()}}
+else if(p=='night')dawn();
+else if(p=='dawn'){const w=winner();if(w){winT=w;setPh('end',0)}else startDay()}}
+function tick(dt){nightK+=((ph=='night'||ph=='dawn'?1:0)-nightK)*Math.min(1,dt*2);
+if(ACT.includes(ph)){tm-=dt;if(ph=='gather'&&alive().every(inAsm))tm=Math.min(tm,1);if(tm<=0)next()}
+if(ph=='night'){for(const e of alive())taskStep(e,dt);if(alive().every(e=>e.task&&(ACTR.includes(e.role)&&(e.task.tg||optsFor(e))?e.task.st>=3:inRoom(e,e.suite))))tm=Math.min(tm,4)}
+if(ph=='discuss'){chatT-=dt;if(chatT<=0){chatT=2+Math.random()*1.5;botSay()}}
+$('tmt').textContent=({menu:'',reveal:'Your role',day:'Day '+day+' · Roam',gather:'Meeting · Assembly Room',discuss:'Discussion',vote:'Voting',results:'Result',night:'Night',dawn:'Dawn',end:'Match over'})[ph]+(ACT.includes(ph)?' · '+Math.max(0,Math.ceil(tm))+'s · '+ROLE[dr(P)].n+(ph=='night'&&P.task?' · '+['Going home','To Suite '+(P.task.tg?byName(P.task.tg).suite.n:''),'Returning','Done','Guarding'][P.task.st]:''):'')}
+$('sk').onclick=()=>{if(ACT.includes(ph))next()};
+/* ---------- PHYSICAL ACTIONS (Stage 4) ---------- */
+const SU=[];for(let k=0;k<4;k++)for(const top of[1,0]){const sx=31+6*k;SU[k+(top?0:4)]={n:101+k+(top?0:4),r:[sx,top?1:14,sx+4,top?7:20],door:[sx+2,top?8:13],home:[sx+2,top?5:16],visit:[sx+3,top?5:16]}}
+let LOG=[],atk=null,atkBy=null,atkX=false,rez=[],conv=[],poisons=[],forceRole='',shield=new Set(),judgeUsed=false,rebelUsed=false,redo=false,prot=new Set(),mt=null;const ACTR=['maf','doc','det','grd','ora','chf','sgt','vl','vmp'],ELIG=['gra','grd','jdg','may','reb','doc','det','ora','chf'];
+const inRoom=(e,s)=>{const[x,y]=tileOf(e);return x>=s.r[0]&&x<=s.r[2]&&y>=s.r[1]&&y<=s.r[3]};
+const vis=e=>{const a=SU.find(s=>inRoom(e,s));return!a||inRoom(P,a)};
+const goTo=(e,p)=>{const[a,b]=tileOf(e);return bfs(a,b,p[0],p[1])},homeP=e=>goTo(e,e.suite.home),route=(e,n)=>goTo(e,byName(n).suite.visit);
+function tally(){const c={};let skip=0;const td=!alive().some(e=>fac(e)=='maf')&&alive().some(e=>fac(e)=='vamp');for(const[v,t] of Object.entries(votes)){const vr=byName(v);if(!vr.alive)continue;if(t)c[t]=(c[t]||0)+(vr.role=='may'?2:1)*(td&&fac(vr)=='town'?2:1);else skip++}
+const en=Object.entries(c).sort((a,b)=>b[1]-a[1]);let r=en.map(([n,k])=>n+': '+k).join('<br>')+(en.length?'<br>':'')+'Skip: '+skip;
+const top=en[0],tie=en.length>1&&en[0][1]==en[1][1];
+if(top&&!tie&&top[1]>skip){const v=byName(top[0]);if(v.role=='reb'&&!rebelUsed){rebelUsed=true;r+='<br><br><b>'+v.name+' was voted out but refuses to leave.</b>'}else{v.alive=false;v.path=[];r+='<br><br><b>'+v.name+' was eliminated.</b>'}}
+else{r+='<br><br>No one was eliminated.';const j=alive().find(e=>e.role=='jdg');if(tie&&j&&!judgeUsed){if(j===P)r+=`<br><button id='jc'>Call another meeting</button>`;else{judgeUsed=true;redo=true;r+='<br>A new meeting has been called.'}}}
+results=r;setPh('results',6)}
+function choose(n){const t=P.task;if(!t||t.st>1||!P.alive)return false;
+if(P.role=='ora'){if(t.st>0)return false;const s=t.sel=t.sel||[],i=s.indexOf(n);if(i>=0)s.splice(i,1);else{s.push(n);if(s.length>2)s.shift()}t.tg=s.length==2?s[0]:null;t.t2=s.length==2?s[1]:null;ov.querySelectorAll('button').forEach(x=>x.classList.toggle('sel',s.includes(x.dataset.n)));return false}
+t.tg=n;
+if(P.role=='maf'){mt=n;for(const b of NPCS)if(b.alive&&b.role=='maf'&&b.task&&b.task.st<2){b.task.tg=n;if(b.task.st==1)b.path=route(b,n)}}
+if(t.st==1)P.path=route(P,n)}
+function night(){LOG=[];atk=null;atkBy=null;atkX=false;rez=[];conv=[];shield=new Set();prot=new Set();mt=null;
+for(const e of alive()){e.task={tg:null,st:0,rp:0};e.path=homeP(e)}
+const mb=NPCS.filter(b=>b.alive&&b.role=='maf');if(mb.length){mt=pn(alive().filter(e=>e.role!='maf'));mb.forEach(b=>b.task.tg=mt)}
+for(const b of NPCS)if(b.alive){if(b.role=='doc')b.task.tg=pn(alive());if(b.role=='grd')b.task.tg=pn(alive().filter(e=>e!==b));
+if(b.role=='ora'){const o=alive().filter(e=>e!==b);b.task.tg=pn(o);b.task.t2=pn(o.filter(e=>e.name!=b.task.tg))}
+if(['chf','sgt','vl','vmp'].includes(b.role)){const l=optsFor(b);if(l&&(b.role!='chf'||Math.random()<.7))b.task.tg=pn(l)}if(b.role=='det')b.task.tg=pn(alive().filter(e=>e!==b&&!(e.name in b.know)))}
+setPh('night',45);say('Night falls. Go to your suite.')}
+function taskStep(e,dt){const t=e.task;if(!t)return;t.rp-=dt;const repath=p=>{if(!e.path.length&&t.rp<=0){t.rp=.5;e.path=p()}};
+if(t.st==0){if(inRoom(e,e.suite)){if(t.tg){t.st=1;e.path=route(e,t.tg)}}else repath(()=>homeP(e))}
+else if(t.st==1){if(inRoom(e,byName(t.tg).suite)){arrive(e);if(t.more){t.more=0;e.path=route(e,t.tg)}else{t.st=e.role=='grd'?4:2;e.path=e.role=='grd'?[]:homeP(e)}}else repath(()=>route(e,t.tg))}
+else if(t.st==2){if(inRoom(e,e.suite))t.st=3;else repath(()=>homeP(e))}}
+function arrive(e){const t=e.task.tg,v=byName(t);let ok=ph=='night'&&e.alive&&v&&v.alive;
+if(ok&&e.role=='maf'){if(v.role=='maf'||atk)ok=false;else{atk=t;atkBy=e}}
+else if(ok&&e.role=='doc')prot.add(t);
+else if(ok&&e.role=='grd')shield.add(t);
+else if(ok&&e.role=='det'){e.know[t]=v.role=='maf';if(e===P){priv=t+' is '+(v.role=='maf'?'Mafia':'not Mafia')+'.';say('Investigation: '+priv)}}
+LOG.push({by:e.name,to:t,ok,kind:e.role=='maf'&&ok&&!inRoom(v,v.suite)?'explosive':'visit'})}
+function dawn(){dawnMsg='Nobody died tonight.';
+const dead=[];if(atk){const v=byName(atk);if(v.role=='gra'){if(atkBy.alive)dead.push(atkBy)}else if(!prot.has(atk)&&!shield.has(atk))dead.push(v)}
+if(dead.length){dead.forEach(v=>{v.alive=false;v.path=[]});dawnMsg=dead.map(v=>v.name).join(' and ')+(dead.length>1?' were':' was')+' found dead.'}
+for(const e of ALL)e.task=null;setPh('dawn',6)}
+/* ---------- SPECIAL ROLES (Stage 5) ---------- */
+function fac(e){return e.role=='maf'?'maf':(e.role=='vl'||e.role=='vmp')?'vamp':'town'}
+const dr=e=>e.role=='vmp'&&!e.aware?e.shown:e.role;
+function winner(){if(ALL.some(e=>e.role=='vl'&&!e.alive))ALL.forEach(e=>{if(e.role=='vmp')e.alive=false});const a=alive(),M=a.filter(e=>fac(e)=='maf').length,V=a.filter(e=>fac(e)=='vamp').length,Tn=a.length-M-V;
+return!M&&!V?'Town':!V&&M>=Tn?'Mafia':!M&&V>=Tn?'Vampires':!Tn?(M>=V?'Mafia':'Vampires'):null}
+function chefWin(){const c=ALL.find(e=>e.role=='chf');return c&&c.sup&&c.kills>0&&({maf:'Mafia',town:'Town'}[c.sup]==winT)?' The Chef wins too.':''}
+function optsFor(e){if(!e.alive)return null;const r=e.role,a=alive().filter(x=>x!==e),l=x=>x.length?x:null;
+if(r=='maf')return l(a.filter(x=>x.role!='maf'));if(r=='doc')return alive();if(r=='det'||r=='grd'||r=='ora')return l(a);
+if(r=='chf')return poisons.some(p=>p.by==e.name)?null:l(a);
+if(r=='sgt')return l(ALL.filter(x=>!x.alive&&ELIG.includes(x.role)&&!rez.some(y=>y.n==x.name)));
+if(r=='vl')return e.used?null:l(a.filter(x=>fac(x)!='vamp'));
+if(r=='vmp')return e.aware&&e.next<=day?l(a.filter(x=>fac(x)!='vamp')):null;return null}
+function convert(v,by){v.shown=v.role;v.role='vmp';v.aware=false;v.inf=day;v.next=day+2;v.by=by.name}
+function arrive(e){const t=e.task.tg,v=byName(t),r=e.role;let ok=ph=='night'&&e.alive&&!!v;
+if(r=='sgt'){ok=ok&&!v.alive&&ELIG.includes(v.role)&&!rez.some(x=>x.n==t);if(ok)rez.push({n:t,by:e})}
+else{ok=ok&&v.alive;
+if(ok&&r=='maf'){if(v.role=='maf'||atk)ok=false;else{atk=t;atkBy=e;atkX=!inRoom(v,v.suite)}}
+else if(ok&&r=='doc')prot.add(t);
+else if(ok&&r=='grd')shield.add(t);
+else if(ok&&r=='det'){e.know[t]=v.role=='maf';if(e===P){priv=t+' is '+(v.role=='maf'?'Mafia':'not Mafia')+'.';say('Investigation: '+priv)}}
+else if(ok&&r=='ora'){const k=e.task;if(!k.o1){k.o1=t;k.tg=k.t2;k.more=1}else{const same=fac(byName(k.o1))==fac(v);if(e===P){priv=k.o1+' and '+t+(same?' are on the same side.':' are on different sides.');say('Oracle: '+priv)}}}
+else if(ok&&r=='chf'){if(fac(v)=='vamp')ok=false;else{poisons.push({n:t,d:day,by:e.name});if(!e.sup)e.sup=fac(v)=='maf'?'town':'maf'}}
+else if(ok&&(r=='vl'||r=='vmp'))conv.push({v,by:e})}
+LOG.push({by:e.name,to:t,ok})}
+function dawn(){const L=[],dead=[];
+if(atk){const v=byName(atk);if(v.role=='gra'){if(atkBy.alive)dead.push(atkBy)}else if((atkX||!prot.has(atk))&&!shield.has(atk))dead.push(v)}
+dead.forEach(v=>{v.alive=false;v.path=[]});if(dead.length)L.push(dead.map(v=>v.name).join(' and ')+(dead.length>1?' were':' was')+' found dead.');
+for(const p of poisons.slice()){if(day==p.d+2){const v=byName(p.n),ch=byName(p.by);if(v.alive&&!prot.has(p.n)){v.alive=false;v.path=[];L.push(v.name+' died of poison. The Chef was '+p.by+'.');if(ch.sup&&fac(v)!=ch.sup&&fac(v)!='vamp')ch.kills++}poisons.splice(poisons.indexOf(p),1)}}
+for(const x of rez){const v=byName(x.n);if(!v.alive){v.alive=true;x.by.role='vl';x.by.used=false;x.by.aware=true;L.push(v.name+' has returned.')}}
+for(const c of conv)if(c.v.alive&&!shield.has(c.v.name)&&fac(c.v)!='vamp'){convert(c.v,c.by);if(c.by.role=='vl')c.by.used=true;else c.by.next=day+2}
+dawnMsg=L.join('<br>')||'Nobody died tonight.';for(const e of ALL)e.task=null;setPh('dawn',6)}
+ui();
+/* ---------- LOOP ---------- */
+function drawE(e){const x=Math.round(e.x-camx),y=Math.round(e.y-camy),s=SH[e.pal][e.d][e.fr];ctx.globalAlpha=e.alive===false?.4:1;
+ctx.fillStyle='rgba(0,0,0,.35)';ctx.fillRect(x-5,y-2,10,3);ctx.fillRect(x-4,y-3,8,1);ctx.fillRect(x-4,y+1,8,1);
+if(e.flip){ctx.save();ctx.translate(x,0);ctx.scale(-1,1);ctx.drawImage(s,-6,y-19);ctx.restore()}else ctx.drawImage(s,x-6,y-19);ctx.globalAlpha=1}
+let last=performance.now();
+function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;tick(dt);
+let ix=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0),iy=(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0);
+if(!ix&&!iy){ix=jv.x;iy=jv.y}
+if(ix||iy){P.path=[];tap=null;step(P,ix,iy,dt)}else follow(P,dt);
+for(const n of NPCS){if(n.alive===false||ph=='vote'){n.path=[];step(n,0,0,dt);continue}if(!n.path.length){n.wait-=dt;step(n,0,0,dt);if(n.wait<=0&&(ph=='day'||ph=='menu'||ph=='reveal')){const [sx,sy]=tileOf(n);let tx,ty,k=0;do{tx=Math.random()*W|0;ty=Math.random()*H|0}while(!walk(tx,ty)&&++k<200);n.path=bfs(sx,sy,tx,ty);n.wait=1+Math.random()*4}}else follow(n,dt)}
+doorCheck();
+const tx=WP<=VW?(WP-VW)/2:Math.max(0,Math.min(WP-VW,P.x-VW/2)),ty=HP<=VH?(HP-VH)/2:Math.max(0,Math.min(HP-VH,P.y-14-VH/2));
+camx+=(tx-camx)*Math.min(1,dt*9);camy+=(ty-camy)*Math.min(1,dt*9);if(frame.f==null){camx=tx;camy=ty;frame.f=1}
+const cx=Math.round(camx),cy=Math.round(camy);camx=cx;camy=cy;
+ctx.fillStyle='#0a0706';ctx.fillRect(0,0,VW,VH);ctx.drawImage(world,-cx,-cy);
+if(tap){tap.t+=dt;const a=Math.max(0,1-tap.t),px=Math.round(tap.x-cx),py=Math.round(tap.y-cy),s=Math.floor(tap.t*6)%3+2;ctx.fillStyle='rgba(232,200,100,'+a+')';
+ctx.fillRect(px-s,py,1,1);ctx.fillRect(px+s,py,1,1);ctx.fillRect(px,py-s,1,1);ctx.fillRect(px,py+s,1,1);if(tap.t>1)tap=null}
+const list=statics.map(o=>({y:o.y,o})).concat([P,...NPCS].map(e=>({y:e.y,e}))).sort((a,b)=>a.y-b.y);
+for(const it of list){if(it.o)ctx.drawImage(it.o.s,it.o.x-cx,it.o.dy-cy);else if(vis(it.e))drawE(it.e)}
+ctx.drawImage(dark,-cx,-cy);ctx.globalCompositeOperation='lighter';ctx.drawImage(glow,-cx,-cy);ctx.globalCompositeOperation='source-over';
+if(nightK>.01){ctx.fillStyle='rgba(4,8,38,'+(.42*nightK)+')';ctx.fillRect(0,0,VW,VH)}
+for(const s of SU)if(!inRoom(P,s)){ctx.fillStyle='#0b0705';ctx.fillRect(s.r[0]*T-cx,s.r[1]*T-cy,(s.r[2]-s.r[0]+1)*T,(s.r[3]-s.r[1]+1)*T)}
+ctx.font='bold 5px monospace';ctx.textAlign='center';for(const s of SU){ctx.fillStyle=s===P.suite?'#e8c35a':'#e8dcc0';ctx.fillText(s.n,s.door[0]*T+8-cx,s.door[1]*T+10-cy)}
+ctx.font='bold 6px monospace';ctx.textAlign='center';for(const e of ALL){if(e.alive===false||!vis(e)||(ph=='night'&&e.role=='grd'&&e!==P))continue;const nx=Math.round(e.x-cx),ny=Math.round(e.y-cy)-22;ctx.fillStyle='#000';ctx.fillText(e.name,nx+.5,ny+.5);ctx.fillStyle=e===P?'#e8c35a':'#e8dcc0';ctx.fillText(e.name,nx,ny)}
+requestAnimationFrame(frame)}
+requestAnimationFrame(frame);
+</script></body></html>
