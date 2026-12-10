@@ -3315,6 +3315,16 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
   const CHECK_KEY='mafia-last-auto-asset-check-v1';
   const CHECK_INTERVAL=2*60*60*1000;
   const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+  async function waitForActiveWorker(reg,timeoutMs=15000){
+    const end=Date.now()+timeoutMs;
+    while(Date.now()<end){
+      const installing=reg.installing,active=reg.active;
+      if(active&&active.state==='activated'&&(!installing||installing.state==='activated'||installing.state==='redundant'))return active;
+      await sleep(200);
+    }
+    const active=reg.active;
+    return active&&active.state==='activated'?active:navigator.serviceWorker.controller;
+  }
   function askWorker(worker){
     return new Promise((resolve,reject)=>{
       if(!worker||!('MessageChannel'in window))return reject(new Error('Service worker unavailable'));
@@ -3342,11 +3352,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
     try{
       const reg=await navigator.serviceWorker.ready;
       await reg.update().catch(()=>{});
-      let worker=navigator.serviceWorker.controller||reg.active;
-      for(let i=0;i<30&&(!worker||worker.state!=='activated');i++){
-        await sleep(200);
-        worker=navigator.serviceWorker.controller||reg.active;
-      }
+      const worker=await waitForActiveWorker(reg,20000);
       const result=await askWorker(worker);
       if(result.updated>0&&(!result.failed||!result.failed.length)){
         location.reload();
@@ -3362,6 +3368,17 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
 /* One-tap installation of game assets into this site's offline browser storage. */
 (()=>{
   let overlay=null,worker=null;
+  const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+  async function waitForActiveWorker(reg,timeoutMs=15000){
+    const end=Date.now()+timeoutMs;
+    while(Date.now()<end){
+      const installing=reg.installing,active=reg.active;
+      if(active&&active.state==='activated'&&(!installing||installing.state==='activated'||installing.state==='redundant'))return active;
+      await sleep(200);
+    }
+    const active=reg.active;
+    return active&&active.state==='activated'?active:navigator.serviceWorker.controller;
+  }
   const ask=(type,onMessage,timeoutMs)=>{
     return new Promise((resolve,reject)=>{
       if(!worker)return reject(new Error('Offline storage is not ready yet.'));
@@ -3423,18 +3440,13 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
     if(!('serviceWorker'in navigator)||!('MessageChannel'in window))return;
     try{
       const registration=await navigator.serviceWorker.ready;
-      worker=navigator.serviceWorker.controller||registration.active;
+      worker=await waitForActiveWorker(registration,15000);
       if(!worker)return;
       let status;
       try{status=await ask('GET_GAME_ASSET_STATUS',null,4000);}
       catch(firstError){
-        const previous=worker;
         await registration.update().catch(()=>{});
-        for(let attempt=0;attempt<24;attempt++){
-          await new Promise(resolve=>setTimeout(resolve,250));
-          if(registration.active&&registration.active!==previous&&registration.active.state==='activated'){worker=registration.active;break;}
-        }
-        worker=navigator.serviceWorker.controller||registration.active;
+        worker=await waitForActiveWorker(registration,20000);
         status=await ask('GET_GAME_ASSET_STATUS',null,6000);
       }
       if(status.missing&&status.missing.length){
