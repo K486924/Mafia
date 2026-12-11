@@ -2107,7 +2107,6 @@ function resolveNight() {
     else if (tg) tl({k:'night', round:G.round, out:'killed', victim:publicName(tg), role:tg.role});
     else tl({k:'night', round:G.round, out:'quiet'}); }
   if(hitmanKilled)msg+=(msg?' ':'')+'Also, '+publicName(hitmanTarget)+' was found dead.'+roleTail(ROLES[hitmanTarget.role][0],hitmanTarget.role);
-  if(hitmanKilled)msg+=(msg?' ':'')+'Also, '+publicName(hitmanTarget)+' was found dead.'+roleTail(ROLES[hitmanTarget.role][0],hitmanTarget.role);
   G.log.push(msg); G.acts = {}; G.votes = {}; G.nominations = {}; G.candidates = []; G.auto = {};
   settleHitmanContracts();
   if (!win()) startDiscussion();
