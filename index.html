@@ -1973,8 +1973,8 @@ function start() {
   for (let i = roles.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [roles[i], roles[j]] = [roles[j], roles[i]]; }
   if (G.testMode && G.testRole && OPTIONAL_ROLES.includes(G.testRole) && G.opts[G.testRole]) { const tj = roles.indexOf(G.testRole); if (tj > 0) [roles[0], roles[tj]] = [roles[tj], roles[0]]; }   // test mode: host gets a role only when it is enabled and present in this lineup
   const entryFee=G.testMode?(code==='LOCAL'?1:0):2; G.players.forEach(p=>{const balance=Number.isFinite(+p.profileCoins)?Math.max(0,Math.floor(+p.profileCoins)):Math.max(0,Math.floor(Number(p.coinBalance)||0));p.coinBalance=Math.max(0,balance-entryFee);});
-  G.players.forEach((p, i) => { p.role = roles[i]; p.alive = true; p.displayName = p.name; p.canShift = p.role === 'shapeshifter'; p.judgeUsed = p.rebelUsed = p.oracleUsed = false; p.vampProgress = null; p.vampAttempts = 0; p.vampHidden = false; p.vampOriginalRole = null; p.vampRevealRound = 0; p.hitmanTown = false; p.injured = false; });
-  G.chefMarkedId = null; G.detectiveIntel = []; G.chefSide = {}; G.poisoned = {}; G.chefExposures = []; G.chefPoisonedRound = null; G.gamePool = 0; G.vampInfections = []; G.vampCarrierId = null; G.hitmanBids = {Civilians:{},Mafia:{}}; G.hitmanEmployer = null; G.hitmanPayouts = {}; G.hitmanContracts = []; G.hitmanNextKillRound = 3; G.hitmanWinnerId = null; G.vampLordId = null; G.scapegoatId = G.players.find(p=>p.role==='scapegoat')?.id || null;
+  G.players.forEach((p, i) => { p.role = roles[i]; p.alive = true; p.displayName = p.name; p.canShift = p.role === 'shapeshifter'; p.judgeUsed = p.rebelUsed = p.oracleUsed = false; p.vampProgress = null; p.vampAttempts = 0; p.vampHidden = false; p.vampOriginalRole = null; p.vampRevealRound = 0; p.injured = false; });
+  G.chefMarkedId = null; G.detectiveIntel = []; G.chefSide = {}; G.poisoned = {}; G.chefExposures = []; G.chefPoisonedRound = null; G.gamePool = 0; G.vampInfections = []; G.vampCarrierId = null; G.hitmanPayouts = {}; G.hitmanContracts = []; G.hitmanNextKillRound = 3; G.hitmanWinnerId = null; G.vampLordId = null; G.scapegoatId = G.players.find(p=>p.role==='scapegoat')?.id || null;
   G.ssId = G.judgeId = G.rebelId = G.tieIds = null; G.silenced = {}; G.bidNotice = {};
   G.round = 0; G.winner = null; G.shifterReveal = null; G.botMind = {}; G.matchId = 'm_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,7); G.matchFacts = {}; G.players.forEach(p=>G.matchFacts[p.id]={role:p.role,kills:0,doctorSaves:0,selfSaves:0,guardSaves:0,detectiveFinds:0,protectedTargets:[],attacked:false,mafiaDeaths:0,nominations:0,votersAgainstIds:[],shifterSwap:false,shifterExposed:false,judgeMafiaElim:false,rebelSurvived:false,grannyKill:false,doctorOtherSave:false,noblesse:false,protectedUnique:0,votedInnocentElimination:false}); G.voteHistory = []; G.ghostPredictions = {}; G.nominations = {}; G.candidates = []; G.timeline = []; G.recap = null; G.ghostVotes = {}; G.markedId = null; G.whisper = null; G.log = ['The game begins.'].concat(ruleLog()); G.chat = []; G.ghost = []; G.maf = []; G.factHist = []; G.factAt = null;
   if (G.players.some(p => p.role === 'hitman')) G.log.push('🎯 An independent Hitman is among you. Town and Mafia may send private contracts, but the Hitman serves no faction.');
@@ -2072,9 +2072,7 @@ function resolveNight() {
   const tg = G.players.find(p => p.id === tid);
   const doc = G.players.find(p => p.alive && p.role === 'doctor');
   const gd = G.players.find(p => p.alive && p.role === 'guard');
-  const townHitman=G.players.find(p=>p.alive&&p.role==='hitman'&&p.hitmanTown), hitmanBlock=!!(townHitman&&tid&&G.acts[townHitman.id]===tid);
-  const saved = (doc && tid && G.acts[doc.id] === tid) || (gd && tid && G.acts[gd.id] === tid) || hitmanBlock;
-  if(hitmanBlock)townHitman.injured=true;
+  const saved = (doc && tid && G.acts[doc.id] === tid) || (gd && tid && G.acts[gd.id] === tid);
   if(tid){const tf=G.matchFacts[tid];if(tf)tf.attacked=true;}
   G.attackSignal=tid?{round:G.round,targetId:tid}:null;
   if(saved&&tid&&!(tg&&tg.role==='granny')){if(doc&&G.acts[doc.id]===tid){const df=G.matchFacts[doc.id];if(df){df.doctorSaves++;df.protectedTargets.push(tid);df.protectedUnique=new Set(df.protectedTargets).size;if(tid===doc.id)df.selfSaves++;else df.doctorOtherSave=true;}}if(gd&&G.acts[gd.id]===tid){const gf=G.matchFacts[gd.id];if(gf){gf.guardSaves++;gf.protectedTargets.push(tid);gf.protectedUnique=new Set(gf.protectedTargets).size;}}}
@@ -3193,7 +3191,7 @@ function hitmanPanelHTML(v){
         if (oraSel.length === 2) h += `<button class="act" onclick="oraGo()">🔮 Reveal</button>`;
         h += `<button class="gray" onclick="send({t:'oraclePass'})">Not tonight</button>`;
       }
-      else if (v.need === 'act') h += `<p style="margin-top:8px">${isM(v.you.role)?'Choose a victim':v.you.role==='doctor'?'Choose who to save':v.you.role==='guard'||(v.you.role==='hitman'&&v.you.hitmanTown)?'Choose who to protect':'Choose who to investigate'}:</p>` + btns(v, 'act');
+      else if (v.need === 'act' && v.you.role !== 'hitman') h += `<p style="margin-top:8px">${isM(v.you.role)?'Choose a victim':v.you.role==='doctor'?'Choose who to save':v.you.role==='guard'?'Choose who to protect':'Choose who to investigate'}:</p>` + btns(v, 'act');
       else if (v.you.alive && v.need === null) h += '<p class="muted" style="margin-top:8px">Waiting for others... 😴</p>';
     }
      if (v.phase==='discussion' && v.you.alive && v.you.role==='chef') { h += `<div class="card"><h3>🍽️ Chef's kitchen</h3><p>${v.chefSide ? 'Your allegiance is locked to '+esc(v.chefSide)+'.' : 'Your first successful poisoning decides your allegiance: poison Town to support Mafia, or poison Mafia to support Town.'} Vampires and the Vampire Lord are immune. Your allegiance cannot change.</p>`; if(v.chefPoisonedRound!==v.round) h += `<p>Choose one eligible player to poison, or serve everyone safely.</p>`+btns(v,'chefPoison')+`<button class="gray" onclick="send({t:'chefPoison',target:'skip'})">No poison</button>`; else h += `<p class="muted">Your kitchen is closed for today.</p>`; h += `</div>`; }
