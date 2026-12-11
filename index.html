@@ -804,7 +804,7 @@ const HOW_TO_PLAY = [
   { h: '🐐 Scapegoat', c: 'Bring a town-friend back… Lose humanity.', p: 'At night, you may sacrifice yourself to revive an eligible Vote-bonked or Bonked special-role player. The target must still be available to revive. If the revival succeeds, that player returns with their faction and you become the Vampire Lord. If there is no valid target, the sacrifice does not happen.' },
   { h: '🩸 Vampire Lord', c: 'Bonking people makes them LIKE YOU… OR… like you? 👀', p: 'The Scapegoat becomes the Vampire Lord after a successful revival. Choose up to two different living targets to infect, one choice per night. Each target becomes a Vampire after two nights if still alive. The attempt is spent when you choose; if the target gets Bonked or Vote-bonked before turning, you do not get the attempt back. If the Vampire Lord gets Bonked or Vote-bonked, the Vampire faction is destroyed.' },
   { h: '🧛 Vampire', c: 'Bonk others to have more vampire friends!', p: 'Choose up to two different living targets to infect, one choice per night. A target becomes a Vampire after the next night if still alive. The attempt is spent when you choose; if the target gets Bonked or Vote-bonked before turning, you do not get the attempt back. Converted players lose their old role abilities.' },
-  { h: '🎯 Hitman', c: 'No allegiance. Just a price.', p: 'You are an independent contract killer and never join Town or Mafia. Living Town and Mafia players can privately send you a target and an offer. Accepting a contract immediately pays you half; the other half is paid when that target is eliminated by anyone, including a vote. Rejecting a request refunds the full offer. You can personally kill only your accepted target, and only once every three nights. Survive until the game ends to achieve your independent win.' },
+  { h: '🎯 Hitman', c: 'No allegiance. Just a price.', p: 'You are an independent contract killer and never join Town or Mafia. Living Town and Mafia players can privately send you a target and an offer. Accepting a contract immediately pays you half; the other half is paid when that target is eliminated by anyone, including a vote. Rejecting a request refunds the full offer. You can personally kill only your accepted target, and only once every three nights. If you are still alive when Town, Mafia or Vampires win, you win alongside that faction. You do not win if eliminated first or if the Jester ends the game.' },
   { h: '🤡 Jester', c: 'People Vote-bonk you? YOU WIN!', p: 'You win immediately if the Town Vote-bonks you during the day. You are an independent role: you do not need Town, Mafia or Vampires to win. Make people suspicious of you, but do not make your plan too obvious.' },
   { h: '🏆 How does each team win?', c: 'Your team wins when its win rule happens. Simple.', p: 'Town wins when no Mafia and no Vampires remain. Mafia wins when the number of Mafia players is equal to or greater than everyone outside the Mafia. Vampires win when every living player is a Vampire. Jester wins immediately when Vote-bonked during the day. Chef wins personally only when their chosen faction wins and their poison Bonks at least one opposing-faction player.' },
   { h: '🧠 How to stay alive', c: 'Watch people. Remember lies. Do not trust loud mouth.', p: 'Notice who starts accusations, who changes votes, who protects whom and whether stories stay consistent. A confident speech is not proof. Share useful information without making yourself an easy target.' },
@@ -815,7 +815,7 @@ const WHATS_NEW = [
   { h: '🍳 NEW ROLE — Chef', p: 'The Chef chooses an allegiance through their first successful poison: poisoning a Town player supports Mafia; poisoning a Mafia player supports Town. Poison takes time to act, can be cured by the Doctor, and cannot harm Vampires. The Chef wins only with their chosen faction if their poison eliminates an enemy.' },
   { h: '🐐 NEW ROLE — Scapegoat', p: 'The Scapegoat can sacrifice themselves to resurrect an eligible eliminated special-role player. If the resurrection succeeds, the Scapegoat transforms into the Vampire Lord. If no valid target exists, the sacrifice is not consumed.' },
   { h: '🩸 NEW ROLE — Vampire Lord & Vampire faction', p: 'The Vampire Lord can create a vampire. Infection can spread from the new vampire over time. Converted players lose their former role abilities; if the Vampire Lord dies, the Vampire faction loses.' },
-  { h: '🎯 UPDATED ROLE — Hitman', p: 'The Hitman is now independent. Town and Mafia can privately offer payment for a target. Half is paid on acceptance and the other half when the target is eliminated by anyone. The Hitman can personally kill the contracted target once every three nights.' },
+  { h: '🎯 UPDATED ROLE — Hitman', p: 'The Hitman is now independent. Town and Mafia can privately offer payment for a target. Half is paid on acceptance and the other half when the target is eliminated by anyone. The Hitman can personally kill the contracted target once every three nights. The Hitman wins alongside whichever faction wins, provided the Hitman is still alive when the faction victory occurs.' },
   { h: '🪙 Black Coins', p: 'Your Black Coin balance now updates immediately when coins are earned or spent. Coin gains trigger a small gold animation and a quiet, muted two-note chime; spending stays silent.' }
 ];
 const CREDITS_FOOTER = `<footer class="game-credits"><div>An original game by K486924</div><small>© 2026 K486924 · All rights reserved</small></footer>`;
@@ -1127,7 +1127,7 @@ const ROLE_INSTRUCTIONS = {
   oracle: 'Once per game at night, choose two different living players. You will learn whether they belong to the same faction or different factions. This does not reveal their exact roles — compare the result with what you already know.',
   chef: 'You are the Chef. Choose whether to support Town or Mafia, and remember that changing your allegiance costs you that night’s poisoning opportunity. Each day, choose whether to poison one player’s meal. Poison takes time to become fatal, and the Doctor may be able to cure it.',
   scapegoat: 'You are the Scapegoat. At night, you may sacrifice yourself to bring back one eliminated special-role player, provided that role can legally return. If the resurrection succeeds, you transform into the Vampire Lord and begin a new faction.',
-  hitman: 'You are an independent Hitman. Town and Mafia can privately send you contracts naming a target and an amount. Accepting pays you half immediately; the rest is paid when the target is eliminated by anyone. You can kill only your accepted target, once every three nights. Reject requests you do not want. Survive until the game ends to win independently.'
+  hitman: 'You are an independent Hitman. Town and Mafia can privately send you contracts naming a target and an amount. Accepting pays you half immediately; the rest is paid when the target is eliminated by anyone. You can kill only your accepted target, once every three nights. Reject requests you do not want. You win alongside Town, Mafia or Vampires if you are still alive when that faction wins. A Jester victory does not count.'
 };
 const ROLE_ACCENTS={civilian:'#54D477',mafia:'#E05252',shapeshifter:'#E34B86',doctor:'#42CDE0',detective:'#64748B',granny:'#F4A38C',guard:'#3B82F6',judge:'#A9744F',mayor:'#8B5CF6',rebel:'#FF7A1A',oracle:'#B6E03A',jester:'#FFD93D',chef:'#D6A85F',scapegoat:'#7137A8',hitman:'#8294A8',vampirelord:'#8F243F',vampire:'#B73B63'};
 function roleCardSvg(role,back=false){
@@ -1765,7 +1765,7 @@ function hitmanRequestAllowed(p){
   const faction=playerFaction(p),eligible=faction==='Civilians'||faction==='Mafia'||isM(p.role);
   return eligible&&(['discussion','nomination','defense','day','retrial'].includes(G.phase)||(G.phase==='night'&&(faction==='Mafia'||isM(p.role))));
 }
-function recordHitmanSurvival(){const h=G.players.find(p=>p.role==='hitman'&&p.alive);if(h&&!G.hitmanWinnerId){G.hitmanWinnerId=h.id;G.log.push('🎯 The Hitman survived the game and achieved an independent victory.');}}
+function recordHitmanSurvival(){const h=G.players.find(p=>p.role==='hitman'&&p.alive);if(h){G.hitmanWinnerId=h.id;if(G.matchFacts&&G.matchFacts[h.id])G.matchFacts[h.id].hitmanSurvived=true;G.log.push('🎯 The Hitman survived and wins alongside the faction that prevailed.');}}
 function act(p, d) {
   if(d.t==='cheat'){handleCheat(p,d,false);return;}
   if(d.t==='hitmanRequest'&&hitmanRequestAllowed(p)&&p.alive&&p.role!=='hitman'){
@@ -2205,7 +2205,7 @@ function finishExecute(t) {
   if(t.role!=='mafia'&&t.role!=='shapeshifter'){G.players.filter(x=>x.alive&&G.votes&&G.votes[x.id]===t.id).forEach(x=>{if(G.matchFacts[x.id])G.matchFacts[x.id].votedInnocentElimination=true;});}
   t.alive = false; settleHitmanContracts(); if(isM(t.role)&&G.matchFacts[t.id])G.matchFacts[t.id].mafiaDeaths++; if(t.role==='shapeshifter'&&G.matchFacts[t.id])G.matchFacts[t.id].shifterExposed=true;
   G.execReveal = {id:'exec_'+G.round+'_'+t.id+'_'+Date.now(), name:publicName(t), role:ROLES[t.role][0], outcome:isM(t.role)?'mafia':isVamp(t.role)?'vampire':t.role==='jester'?'jester':'innocent'}; G.log.push(executionNarratorLine(t));
-  if (t.role === 'jester') { settleHitmanContracts(); recordHitmanSurvival(); G.phase = 'over'; G.winner = 'Jester'; G.deadline = null; finalizeMatchFacts('Jester'); return push(); }
+  if (t.role === 'jester') { settleHitmanContracts(); G.phase = 'over'; G.winner = 'Jester'; G.deadline = null; finalizeMatchFacts('Jester'); return push(); }
   if (!win()) startNight();
 }
 function judgeResponse(call) {
@@ -2254,7 +2254,7 @@ function shiftTimeout() {   // shapeshifter didn't pick (or left): dies normally
 function finalizeMatchFacts(w) {
   try { buildRecap(w); } catch(e) { G.recap = null; }
   const alive=G.players.filter(p=>p.alive);
-  G.players.forEach(p=>{const f=G.matchFacts&&G.matchFacts[p.id];if(!f)return;f.mafiaWin=w==='Mafia';f.winner=w;f.chefRounds=G.round;f.aliveAtEnd=!!p.alive;f.noblesse=p.role==='guard'&&f.guardSaves>0&&(f.votersAgainstIds||[]).length>0;f.shifterExposed=!!f.shifterExposed;f.lastFactionAlive=p.role!=='jester'&&p.alive&&playerFaction(p)!==null&&alive.filter(x=>playerFaction(x)===playerFaction(p)).length===1;f.votersAgainst=(f.votersAgainstIds||[]).length;f.mafiaDeaths=G.players.filter(x=>isM(x.role)&&!x.alive).length;f.everyoneVotedAgainst=G.players.filter(x=>x.id!==p.id).every(x=>(f.votersAgainstIds||[]).includes(x.id));});
+  G.players.forEach(p=>{const f=G.matchFacts&&G.matchFacts[p.id];if(!f)return;f.mafiaWin=w==='Mafia';f.winner=w;f.hitmanSurvived=p.role==='hitman'&&!!p.alive&&w!=='Jester';f.hitmanWon=f.hitmanSurvived;f.chefRounds=G.round;f.aliveAtEnd=!!p.alive;f.noblesse=p.role==='guard'&&f.guardSaves>0&&(f.votersAgainstIds||[]).length>0;f.shifterExposed=!!f.shifterExposed;f.lastFactionAlive=p.role!=='jester'&&p.alive&&playerFaction(p)!==null&&alive.filter(x=>playerFaction(x)===playerFaction(p)).length===1;f.votersAgainst=(f.votersAgainstIds||[]).length;f.mafiaDeaths=G.players.filter(x=>isM(x.role)&&!x.alive).length;f.everyoneVotedAgainst=G.players.filter(x=>x.id!==p.id).every(x=>(f.votersAgainstIds||[]).includes(x.id));});
 }
 function win() {
   settleHitmanContracts();
@@ -2419,7 +2419,7 @@ function rcLeave() { clearTimeout(rcTimer); clearTimeout(claimTimer); clearSessi
 function reconnect() { noResume = false; rcTries = 0; rcStart = Date.now(); rcRetry(); }
 
 /* --- RENDER UI --- */
-const winText = w => ({ Civilians:'The Civilians win!', Mafia:'The Mafia win!', Jester:'The Jester wins!', Vampires:'The Vampires win!' }[w] || (w + ' wins!'));
+const winText = (w, hitmanSurvived=false) => ({ Civilians:'The Civilians win!', Mafia:'The Mafia win!', Jester:'The Jester wins!', Vampires:'The Vampires win!' }[w] || (w + ' wins!')) + (hitmanSurvived ? ' The Hitman also wins, having survived until this faction victory!' : '');
 const INVITE_URL = 'https://k486924.github.io/Mafia/';
 let hapticsEnabled=true;try{hapticsEnabled=localStorage.getItem('mafia-haptics')!=='off';}catch(e){}
 function toggleHaptics(){hapticsEnabled=!hapticsEnabled;try{localStorage.setItem('mafia-haptics',hapticsEnabled?'on':'off');}catch(e){}const b=$('hapticsToggle');if(b)b.textContent='📳 Haptics: '+(hapticsEnabled?'On':'Off');}
@@ -3114,7 +3114,7 @@ function hitmanPanelHTML(v){
     }
     if (v.info && infoRound !== v.round) { infoRound = v.round; say('🔍 ' + v.info, 'info'); }
     if (v.whisper && whisperSeen !== v.whisper) { whisperSeen = v.whisper; say('👻 The ghosts whisper to you: ' + v.whisper, 'info'); }
-    if (v.phase === 'over' && !overShown) { overShown = true; say('🏆 ' + winText(v.winner), 'phase'); }
+    if (v.phase === 'over' && !overShown) { overShown = true; say('🏆 ' + winText(v.winner,!!(v.matchFacts&&v.matchFacts.hitmanSurvived)), 'phase'); }
   }
 
   /* top */
@@ -3171,7 +3171,7 @@ function hitmanPanelHTML(v){
     h += v.host ? `<button style="margin-top:16px" onclick="start()">Start Game</button>` : '<p class="muted" style="margin-top:16px">Waiting for host...</p>';
   } else {
     if (v.phase === 'over') {
-      h += `<div class="card win">🏆 ${winText(v.winner)}</div>`;
+      h += `<div class="card win">🏆 ${winText(v.winner,!!(v.matchFacts&&v.matchFacts.hitmanSurvived))}</div>`;
       h += recapHTML(v.recap);
       h += `<div class="card"><h3>📜 Match recap</h3><p class="muted">Final roles and the public voting record.</p>${v.players.map(p=>`<div class="credit-row"><span>${esc(p.name)}</span><span>${p.role ? ROLES[p.role][0] : 'Unknown'}</span></div>`).join('')}</div>`;
       if (v.voteHistory && v.voteHistory.length) h += `<div class="card"><h3>🗳️ Voting history</h3>${v.voteHistory.map(r=>`<p class="section-h">Round ${r.round}</p>${r.stage ? `<p class="muted">${esc(r.stage)}</p>` : ''}${r.votes.map(x=>`<div class="credit-row"><span>${esc(x.name)}</span><span>${esc(x.target)}</span></div>`).join('')}`).join('')}</div>`;
