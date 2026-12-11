@@ -753,7 +753,7 @@ ROLES.rebel = ['Rebel', 'Once per game: refuse your own execution. You lose your
 ROLES.oracle = ['Oracle', 'Once per game at night: learn whether two players are in the same faction.', '🔮'];
 ROLES.chef = ['Chef', 'Poison one Town- or Mafia-aligned player each day. Your first successful poisoning locks you to the opposing faction.', '🍽️'];
 ROLES.scapegoat = ['Scapegoat', 'At night, sacrifice yourself to revive an eliminated special-role player. If they return, you become the Vampire Lord.', '🐐'];
-ROLES.hitman = ['Hitman', 'Town and Mafia bid for your service at match start. Choose which side to work for.', '🎯'];
+ROLES.hitman = ['Hitman', 'An independent contract killer. Accept private paid requests and eliminate your contracted target. You can kill once every three nights.', '🎯'];
 ROLES.vampirelord = ['Vampire Lord', 'Lead the Vampire faction. Choose up to two targets; each becomes a Vampire after two nights if still alive. Your death destroys the Vampire faction.', '🩸'];
 ROLES.vampire = ['Vampire', 'Choose up to two players to infect. Each target becomes a Vampire the following day if still alive.', '🦇'];
 const ACTIVE_ROLES = ['mafia', 'shapeshifter', 'doctor', 'guard', 'detective', 'oracle', 'scapegoat', 'vampirelord', 'vampire', 'hitman'];
@@ -783,7 +783,7 @@ const RULES = [
 const RULE_KEYS = RULES.flatMap(g => g[1].map(r => r[0]));
 const RULE_PRESETS = { classic: {}, chill: { noNight1: true, time: 120 }, hardcore: { ghostMafia: false, ghostGrudge: false, revealDead: false, voteDots: false, narrator: false, doctorSelf: false, time: 60 } };
 const ruleOn = (o, k) => DEFAULT_OPTS[k] ? o[k] !== false : o[k] === true;
-const needsAct = p => p.alive && ACTIVE_ROLES.includes(p.role) && !(p.role === 'oracle' && p.oracleUsed) && !(['vampirelord','vampire'].includes(p.role) && (p.vampAttempts||0) >= 2);
+const needsAct = p => p.alive && ACTIVE_ROLES.includes(p.role) && (p.role !== 'hitman' || (!!(G && G.hitmanContracts && G.hitmanContracts.some(c=>c.status==='accepted'&&c.hitmanId===p.id&&G.players.some(t=>t.id===c.targetId&&t.alive))) && G.round >= (G.hitmanNextKillRound||3))) && !(p.role === 'oracle' && p.oracleUsed) && !(['vampirelord','vampire'].includes(p.role) && (p.vampAttempts||0) >= 2);
 const HOW_TO_PLAY = [
   { h: '🪨 What is this game?', c: 'Bad guys hide. Good guys hunt. EVERYBODY LIES.', p: 'Mafia is a hidden-team game. The Mafia know their teammates, but the Town does not know who the Mafia are. Other roles may have their own team or personal win condition. Talk, watch behaviour, use your abilities and vote carefully.' },
   { h: '🌙 Night time', c: 'Lights out. Sneaky people do sneaky things.', p: 'Players with night abilities get private prompts. Mafia choose a player to Bonk. Doctor and Guard can protect. Detective investigates. Vampires choose who to infect. Some abilities trigger automatically. If you have a night action, make your choice before the timer ends or your action may be skipped.' },
@@ -804,7 +804,7 @@ const HOW_TO_PLAY = [
   { h: '🐐 Scapegoat', c: 'Bring a town-friend back… Lose humanity.', p: 'At night, you may sacrifice yourself to revive an eligible Vote-bonked or Bonked special-role player. The target must still be available to revive. If the revival succeeds, that player returns with their faction and you become the Vampire Lord. If there is no valid target, the sacrifice does not happen.' },
   { h: '🩸 Vampire Lord', c: 'Bonking people makes them LIKE YOU… OR… like you? 👀', p: 'The Scapegoat becomes the Vampire Lord after a successful revival. Choose up to two different living targets to infect, one choice per night. Each target becomes a Vampire after two nights if still alive. The attempt is spent when you choose; if the target gets Bonked or Vote-bonked before turning, you do not get the attempt back. If the Vampire Lord gets Bonked or Vote-bonked, the Vampire faction is destroyed.' },
   { h: '🧛 Vampire', c: 'Bonk others to have more vampire friends!', p: 'Choose up to two different living targets to infect, one choice per night. A target becomes a Vampire after the next night if still alive. The attempt is spent when you choose; if the target gets Bonked or Vote-bonked before turning, you do not get the attempt back. Converted players lose their old role abilities.' },
-  { h: '🎯 Hitman', c: 'CHOOSE BETWEEN Bonking and vote-bonking or… Just Bonking… Work for Town or Mafia!', p: 'At the start of the match, Town and Mafia compete to hire you. You choose which side to serve. If you join Town, you can protect one player from the Mafia Bonk at night. If you block a Bonk, you survive that night but get Bonked by your injuries the following day. If you join Mafia, you become a Mafia member.' },
+  { h: '🎯 Hitman', c: 'No allegiance. Just a price.', p: 'You are an independent contract killer and never join Town or Mafia. Living Town and Mafia players can privately send you a target and an offer. Accepting a contract immediately pays you half; the other half is paid when that target is eliminated by anyone, including a vote. Rejecting a request refunds the full offer. You can personally kill only your accepted target, and only once every three nights. Survive until the game ends to achieve your independent win.' },
   { h: '🤡 Jester', c: 'People Vote-bonk you? YOU WIN!', p: 'You win immediately if the Town Vote-bonks you during the day. You are an independent role: you do not need Town, Mafia or Vampires to win. Make people suspicious of you, but do not make your plan too obvious.' },
   { h: '🏆 How does each team win?', c: 'Your team wins when its win rule happens. Simple.', p: 'Town wins when no Mafia and no Vampires remain. Mafia wins when the number of Mafia players is equal to or greater than everyone outside the Mafia. Vampires win when every living player is a Vampire. Jester wins immediately when Vote-bonked during the day. Chef wins personally only when their chosen faction wins and their poison Bonks at least one opposing-faction player.' },
   { h: '🧠 How to stay alive', c: 'Watch people. Remember lies. Do not trust loud mouth.', p: 'Notice who starts accusations, who changes votes, who protects whom and whether stories stay consistent. A confident speech is not proof. Share useful information without making yourself an easy target.' },
@@ -815,7 +815,7 @@ const WHATS_NEW = [
   { h: '🍳 NEW ROLE — Chef', p: 'The Chef chooses an allegiance through their first successful poison: poisoning a Town player supports Mafia; poisoning a Mafia player supports Town. Poison takes time to act, can be cured by the Doctor, and cannot harm Vampires. The Chef wins only with their chosen faction if their poison eliminates an enemy.' },
   { h: '🐐 NEW ROLE — Scapegoat', p: 'The Scapegoat can sacrifice themselves to resurrect an eligible eliminated special-role player. If the resurrection succeeds, the Scapegoat transforms into the Vampire Lord. If no valid target exists, the sacrifice is not consumed.' },
   { h: '🩸 NEW ROLE — Vampire Lord & Vampire faction', p: 'The Vampire Lord can create a vampire. Infection can spread from the new vampire over time. Converted players lose their former role abilities; if the Vampire Lord dies, the Vampire faction loses.' },
-  { h: '🎯 NEW ROLE — Hitman', p: 'Town and Mafia bid to recruit the Hitman. The Hitman chooses which side to join. On the Town side, the Hitman coordinates with the Detective and can take a hit while protecting a target; on the Mafia side, they join the Mafia.' },
+  { h: '🎯 UPDATED ROLE — Hitman', p: 'The Hitman is now independent. Town and Mafia can privately offer payment for a target. Half is paid on acceptance and the other half when the target is eliminated by anyone. The Hitman can personally kill the contracted target once every three nights.' },
   { h: '🪙 Black Coins', p: 'Your Black Coin balance now updates immediately when coins are earned or spent. Coin gains trigger a small gold animation and a quiet, muted two-note chime; spending stays silent.' }
 ];
 const CREDITS_FOOTER = `<footer class="game-credits"><div>An original game by K486924</div><small>© 2026 K486924 · All rights reserved</small></footer>`;
@@ -1078,7 +1078,7 @@ let lastHandover = true, hostGen = 0, snapStr = null, snapSeq = 0, claimTimer = 
 let hostLossHandled = false;
 
 const isM = r => r === 'mafia' || r === 'shapeshifter';
-const playerFaction = p => !p ? null : p.role === 'chef' ? ((G.chefSide && G.chefSide[p.id]) || null) : isM(p.role) ? 'Mafia' : isVamp(p.role) ? 'Vampires' : p.role === 'jester' ? 'Jester' : 'Civilians';
+const playerFaction = p => !p || p.role === 'hitman' ? null : p.role === 'chef' ? ((G.chefSide && G.chefSide[p.id]) || null) : isM(p.role) ? 'Mafia' : isVamp(p.role) ? 'Vampires' : p.role === 'jester' ? 'Jester' : 'Civilians';
 const publicName = p => p.displayName || p.name;
 function esc(s) { return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 
@@ -1127,7 +1127,7 @@ const ROLE_INSTRUCTIONS = {
   oracle: 'Once per game at night, choose two different living players. You will learn whether they belong to the same faction or different factions. This does not reveal their exact roles — compare the result with what you already know.',
   chef: 'You are the Chef. Choose whether to support Town or Mafia, and remember that changing your allegiance costs you that night’s poisoning opportunity. Each day, choose whether to poison one player’s meal. Poison takes time to become fatal, and the Doctor may be able to cure it.',
   scapegoat: 'You are the Scapegoat. At night, you may sacrifice yourself to bring back one eliminated special-role player, provided that role can legally return. If the resurrection succeeds, you transform into the Vampire Lord and begin a new faction.',
-  hitman: 'You are the Hitman. At the beginning of the match, Town and Mafia bid for your service. After the auction, you decide which side to work for. Your employer determines the information and duties you receive.'
+  hitman: 'You are an independent Hitman. Town and Mafia can privately send you contracts naming a target and an amount. Accepting pays you half immediately; the rest is paid when the target is eliminated by anyone. You can kill only your accepted target, once every three nights. Reject requests you do not want. Survive until the game ends to win independently.'
 };
 const ROLE_ACCENTS={civilian:'#54D477',mafia:'#E05252',shapeshifter:'#E34B86',doctor:'#42CDE0',detective:'#64748B',granny:'#F4A38C',guard:'#3B82F6',judge:'#A9744F',mayor:'#8B5CF6',rebel:'#FF7A1A',oracle:'#B6E03A',jester:'#FFD93D',chef:'#D6A85F',scapegoat:'#7137A8',hitman:'#8294A8',vampirelord:'#8F243F',vampire:'#B73B63'};
 function roleCardSvg(role,back=false){
@@ -1603,7 +1603,7 @@ function voteSnap(stage) {
   })};
 }
 const roleName = r => ROLES[r] ? ROLES[r][0] : 'Unknown';
-const isTownRole = r => !isM(r) && !isVamp(r) && r !== 'jester' && r !== 'chef';
+const isTownRole = r => !isM(r) && !isVamp(r) && r !== 'jester' && r !== 'chef' && r !== 'hitman';
 function buildRecap(w) {
   const T = G.timeline || [], by = {}, rounds = [], good = [], tips = [];
   T.forEach(e => { (by[e.round] = by[e.round] || []).push(e); });
@@ -1739,8 +1739,49 @@ function send(d) {
   if (isHost) act(G.players[0], d); else if (hostConn) { try { hostConn.send(d); } catch(e) {} } }
 
 /* --- GAME ACTIONS --- */
+function hitmanContractStatus(c){return ({pending:'Awaiting Hitman',accepted:'Accepted · awaiting elimination',completed:'Completed · paid in full',rejected:'Rejected · refunded',expired:'Target unavailable · refunded',failed:'Contract failed · escrow refunded'})[c.status]||c.status;}
+function settleHitmanContracts(){
+  if(!G||!Array.isArray(G.hitmanContracts))return;
+  const hit=G.players.find(x=>x.role==='hitman');
+  G.hitmanContracts.forEach(c=>{
+    const sender=G.players.find(x=>x.id===c.fromId),target=G.players.find(x=>x.id===c.targetId);
+    if(c.status==='pending'&&(!target||!target.alive||!hit||!hit.alive)){
+      if(sender)sender.coinBalance=Math.max(0,Math.floor(Number(sender.coinBalance)||0)+c.amount);
+      if(G.matchFacts&&G.matchFacts[c.fromId])G.matchFacts[c.fromId].coinDelta=(G.matchFacts[c.fromId].coinDelta||0)+c.amount;
+      c.status='expired';
+    }else if(c.status==='accepted'&&target&&!target.alive){
+      const due=Math.max(0,c.amount-(c.firstPaid||0));
+      if(hit){hit.coinBalance=Math.max(0,Math.floor(Number(hit.coinBalance)||0)+due);G.hitmanPayouts=G.hitmanPayouts||{};G.hitmanPayouts[hit.id]=(G.hitmanPayouts[hit.id]||0)+due;if(G.matchFacts&&G.matchFacts[hit.id])G.matchFacts[hit.id].coinDelta=(G.matchFacts[hit.id].coinDelta||0)+due;}
+      c.status='completed';c.completedRound=G.round;
+    }else if(c.status==='accepted'&&(!hit||!hit.alive)){
+      const due=Math.max(0,c.amount-(c.firstPaid||0));
+      if(sender)sender.coinBalance=Math.max(0,Math.floor(Number(sender.coinBalance)||0)+due);
+      if(G.matchFacts&&G.matchFacts[c.fromId])G.matchFacts[c.fromId].coinDelta=(G.matchFacts[c.fromId].coinDelta||0)+due;
+      c.status='failed';
+    }
+  });
+}
+function hitmanRequestAllowed(p){
+  const faction=playerFaction(p),eligible=faction==='Civilians'||faction==='Mafia'||isM(p.role);
+  return eligible&&(['discussion','nomination','defense','day','retrial'].includes(G.phase)||(G.phase==='night'&&(faction==='Mafia'||isM(p.role))));
+}
+function recordHitmanSurvival(){const h=G.players.find(p=>p.role==='hitman'&&p.alive);if(h&&!G.hitmanWinnerId){G.hitmanWinnerId=h.id;G.log.push('🎯 The Hitman survived the game and achieved an independent victory.');}}
 function act(p, d) {
   if(d.t==='cheat'){handleCheat(p,d,false);return;}
+  if(d.t==='hitmanRequest'&&hitmanRequestAllowed(p)&&p.alive&&p.role!=='hitman'){
+    const hit=G.players.find(x=>x.alive&&x.role==='hitman'),target=G.players.find(x=>x.id===d.target&&x.alive),amount=Math.floor(Number(d.amount));
+    if(!hit||!target||target===p||target===hit||!Number.isFinite(amount)||amount<2||amount>100000||amount>Math.max(0,Math.floor(Number(p.coinBalance)||0)))return;
+    p.coinBalance-=amount;if(G.matchFacts&&G.matchFacts[p.id])G.matchFacts[p.id].coinDelta=(G.matchFacts[p.id].coinDelta||0)-amount;
+    G.hitmanContracts=G.hitmanContracts||[];G.hitmanContracts.push({id:'hc_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,7),fromId:p.id,targetId:target.id,amount,status:'pending',createdRound:G.round});
+    push();return;
+  }
+  if(d.t==='hitmanDecision'&&G.phase!=='lobby'&&G.phase!=='over'&&p.alive&&p.role==='hitman'){
+    const contract=(G.hitmanContracts||[]).find(x=>x.id===d.id&&x.status==='pending');if(!contract)return;
+    const target=G.players.find(x=>x.id===contract.targetId&&x.alive),active=(G.hitmanContracts||[]).some(x=>x.status==='accepted');
+    if(d.accept){if(!target||active)return;contract.status='accepted';contract.hitmanId=p.id;contract.firstPaid=Math.floor(contract.amount/2);p.coinBalance=Math.max(0,Math.floor(Number(p.coinBalance)||0)+contract.firstPaid);G.hitmanPayouts=G.hitmanPayouts||{};G.hitmanPayouts[p.id]=(G.hitmanPayouts[p.id]||0)+contract.firstPaid;if(G.matchFacts&&G.matchFacts[p.id])G.matchFacts[p.id].coinDelta=(G.matchFacts[p.id].coinDelta||0)+contract.firstPaid;G.info[p.id]='Contract accepted: eliminate '+publicName(target)+'. Your next eligible hit is Night '+Math.max(G.round,G.hitmanNextKillRound||3)+'.';}
+    else{const sender=G.players.find(x=>x.id===contract.fromId);if(sender)sender.coinBalance=Math.max(0,Math.floor(Number(sender.coinBalance)||0)+contract.amount);if(G.matchFacts&&G.matchFacts[contract.fromId])G.matchFacts[contract.fromId].coinDelta=(G.matchFacts[contract.fromId].coinDelta||0)+contract.amount;contract.status='rejected';}
+    push();return;
+  }
   if (d.t === 'preset' && G.phase === 'lobby' && p === G.players[0]) {
     const chosen = Array.isArray(d.roles) ? d.roles.filter(r => OPTIONAL_ROLES.includes(r)) : [];
     OPTIONAL_ROLES.forEach(r => { G.opts[r] = chosen.includes(r); });
@@ -1853,16 +1894,14 @@ function act(p, d) {
      if(d.target==='skip'){G.chefPoisonedRound=G.round;G.log.push('🍽️ The Chef served a harmless meal.');push();return;}
      const t=G.players.find(x=>x.id===d.target&&x.alive&&x.id!==p.id);if(!t||G.poisoned[t.id])return;
      if(isVamp(t.role)){G.info[p.id]='Your poison had no effect. Vampires are immune.';push();return;}
-     if(t.role==='jester'||t.role==='chef'||(t.role==='hitman'&&!t.hitmanTown)){G.info[p.id]='That target is not Town- or Mafia-aligned.';push();return;}
+     if(t.role==='jester'||t.role==='chef'||t.role==='hitman'){G.info[p.id]='That target is not Town- or Mafia-aligned.';push();return;}
      const support=isM(t.role)?'Civilians':'Mafia';if(G.chefSide[p.id]&&G.chefSide[p.id]!==support){G.info[p.id]='Your allegiance is locked to '+G.chefSide[p.id]+'.';push();return;}
      G.chefSide[p.id]=support;if(G.matchFacts&&G.matchFacts[p.id])G.matchFacts[p.id].chefSide=support;
      G.poisoned[t.id]={chefId:p.id,sickRound:G.round+2,deathRound:G.round+3};G.chefPoisonedRound=G.round;G.log.push('🍽️ A meal has been poisoned.');push();return;
    }
   if (d.t === 'scapegoat' && G.phase === 'night' && needsAct(p) && p.role === 'scapegoat' && p.id===G.scapegoatId && !(p.id in G.acts)) { if(d.target==='skip'){G.acts[p.id]=null;if(nightDone())resolveNight();else push();return;} const t=G.players.find(x=>x.id===d.target&&!x.alive&&!x.gone&&x.role&&x.role!=='civilian'); if(!t||G.players.some(x=>x.alive&&x.role===t.role))return; G.acts[p.id]=t.id; if(nightDone())resolveNight();else push(); return; }
   if (d.t === 'vampire' && G.phase === 'night' && needsAct(p) && ['vampirelord','vampire'].includes(p.role) && (p.role!=='vampirelord'||(p.id===G.vampLordId&&G.scapegoatId)) && !(p.id in G.acts)) { const t=G.players.find(x=>x.id===d.target&&x.alive&&!isVamp(x.role)&&x.id!==p.id); if(!t)return; G.vampInfections=G.vampInfections||[]; if(G.vampInfections.some(x=>x.targetId===t.id))return; p.vampAttempts=(p.vampAttempts||0)+1; G.vampInfections.push({sourceId:p.id,targetId:t.id,sourceRole:p.role,dueRound:G.round+(p.role==='vampirelord'?2:1)}); G.acts[p.id]=t.id; if(nightDone())resolveNight();else push(); return; }
-  if (d.t === 'hitmanBid' && G.phase === 'auction' && p.alive && p.role!=='hitman') { const side=isM(p.role)?'Mafia':'Civilians'; const amount=Number(d.amount); if(!Number.isFinite(amount))return; const bid=Math.max(0,Math.min(100000,Math.floor(amount))); const previous=Math.max(0,Math.floor(Number((G.hitmanBids[side]||{})[p.id])||0)); const available=Math.max(0,Math.floor(Number(p.coinBalance)||0))+previous; G.bidNotice=G.bidNotice||{}; if(bid>available){G.bidNotice[p.id]='Insufficient Black Coins. Available: '+available.toLocaleString('en-IN')+'.';push();return;} p.coinBalance=available-bid; if(bid>0)G.hitmanBids[side][p.id]=bid; else delete G.hitmanBids[side][p.id]; /* Bidder identity and faction are private; never publish auction activity. */ G.bidNotice[p.id]=bid?'Bid reserved: '+bid.toLocaleString('en-IN')+' Black Coins.':'Bid cleared.'; push(); return; }
-  if (d.t === 'hitmanHire' && G.phase === 'auction' && p.alive && p.role==='hitman' && ['Mafia','Civilians'].includes(d.side)) { G.hitmanEmployer=d.side; push(); return; }
-  if (d.t === 'oracle' && G.phase === 'night' && needsAct(p) && p.role === 'oracle' && !(p.id in G.acts)) {
+   if (d.t === 'oracle' && G.phase === 'night' && needsAct(p) && p.role === 'oracle' && !(p.id in G.acts)) {
     const a = G.players.find(x => x.id === d.a && x.alive), b = G.players.find(x => x.id === d.b && x.alive);
     if (!a || !b || a === b) return;
     p.oracleUsed = true; G.acts[p.id] = a.id;
@@ -1880,6 +1919,7 @@ function act(p, d) {
   if (d.t === 'act' && G.phase === 'night' && needsAct(p) && p.role !== 'oracle' && !(p.id in G.acts)) {
     const t = G.players.find(x => x.id === d.target && x.alive);
     if (!t) return;
+     if(p.role==='hitman'){const contract=(G.hitmanContracts||[]).find(x=>x.status==='accepted'&&x.hitmanId===p.id);if(!contract||contract.targetId!==t.id||G.round<(G.hitmanNextKillRound||3))return;G.acts[p.id]=t.id;G.hitmanNextKillRound=G.round+3;if(nightDone())resolveNight();else push();return;}
     if (p.role === 'guard' && t === p) return;
     if (['chef','scapegoat','vampirelord','vampire'].includes(p.role)) return;
     if (p.role === 'doctor' && t === p && G.opts.doctorSelf === false) return;
@@ -1895,7 +1935,7 @@ function act(p, d) {
     if (!t) return;
     tl({k:'exec', round:G.round, name:p.displayName, role:'shapeshifter', voters:G.players.filter(x=>G.votes&&G.votes[x.id]===p.id).map(x=>({name:publicName(x),role:x.role}))}); const shifterRealName=p.displayName, stolenIdentity=t.displayName; const tmp = p.displayName; p.displayName = t.displayName; t.displayName = tmp;   // swap names
     const sf=G.matchFacts[p.id]; if(sf)sf.shifterSwap=true;
-    t.alive = false; p.canShift = false; if(G.matchFacts[t.id])G.matchFacts[t.id].mafiaDeaths++; G.shifterReveal={playerId:p.id,stolenFromId:t.id,shifterName:p.displayName,stolenName:stolenIdentity,originalName:shifterRealName};                                            // once per game
+     t.alive = false; settleHitmanContracts(); p.canShift = false; if(G.matchFacts[t.id])G.matchFacts[t.id].mafiaDeaths++; G.shifterReveal={playerId:p.id,stolenFromId:t.id,shifterName:p.displayName,stolenName:stolenIdentity,originalName:shifterRealName};                                            // once per game
     G.ssId = null; G.deadline = null;
     G.execReveal = {id:'exec_'+G.round+'_'+p.id+'_'+Date.now(), name:shifterRealName, role:'Mafia', outcome:'mafia'}; G.log.push('📜 🎉 ' + shifterRealName + ' was MAFIA! The town found one of its killers. The vote was right — the town celebrates!');
     if (!win()) startNight();
@@ -1934,10 +1974,11 @@ function start() {
   if (G.testMode && G.testRole && OPTIONAL_ROLES.includes(G.testRole) && G.opts[G.testRole]) { const tj = roles.indexOf(G.testRole); if (tj > 0) [roles[0], roles[tj]] = [roles[tj], roles[0]]; }   // test mode: host gets a role only when it is enabled and present in this lineup
   const entryFee=G.testMode?(code==='LOCAL'?1:0):2; G.players.forEach(p=>{const balance=Number.isFinite(+p.profileCoins)?Math.max(0,Math.floor(+p.profileCoins)):Math.max(0,Math.floor(Number(p.coinBalance)||0));p.coinBalance=Math.max(0,balance-entryFee);});
   G.players.forEach((p, i) => { p.role = roles[i]; p.alive = true; p.displayName = p.name; p.canShift = p.role === 'shapeshifter'; p.judgeUsed = p.rebelUsed = p.oracleUsed = false; p.vampProgress = null; p.vampAttempts = 0; p.vampHidden = false; p.vampOriginalRole = null; p.vampRevealRound = 0; p.hitmanTown = false; p.injured = false; });
-  G.chefMarkedId = null; G.detectiveIntel = []; G.chefSide = {}; G.poisoned = {}; G.chefExposures = []; G.chefPoisonedRound = null; G.gamePool = 0; G.vampInfections = []; G.vampCarrierId = null; G.hitmanBids = {Civilians:{},Mafia:{}}; G.hitmanEmployer = null; G.hitmanPayouts = {}; G.vampLordId = null; G.scapegoatId = G.players.find(p=>p.role==='scapegoat')?.id || null;
+  G.chefMarkedId = null; G.detectiveIntel = []; G.chefSide = {}; G.poisoned = {}; G.chefExposures = []; G.chefPoisonedRound = null; G.gamePool = 0; G.vampInfections = []; G.vampCarrierId = null; G.hitmanBids = {Civilians:{},Mafia:{}}; G.hitmanEmployer = null; G.hitmanPayouts = {}; G.hitmanContracts = []; G.hitmanNextKillRound = 3; G.hitmanWinnerId = null; G.vampLordId = null; G.scapegoatId = G.players.find(p=>p.role==='scapegoat')?.id || null;
   G.ssId = G.judgeId = G.rebelId = G.tieIds = null; G.silenced = {}; G.bidNotice = {};
   G.round = 0; G.winner = null; G.shifterReveal = null; G.botMind = {}; G.matchId = 'm_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,7); G.matchFacts = {}; G.players.forEach(p=>G.matchFacts[p.id]={role:p.role,kills:0,doctorSaves:0,selfSaves:0,guardSaves:0,detectiveFinds:0,protectedTargets:[],attacked:false,mafiaDeaths:0,nominations:0,votersAgainstIds:[],shifterSwap:false,shifterExposed:false,judgeMafiaElim:false,rebelSurvived:false,grannyKill:false,doctorOtherSave:false,noblesse:false,protectedUnique:0,votedInnocentElimination:false}); G.voteHistory = []; G.ghostPredictions = {}; G.nominations = {}; G.candidates = []; G.timeline = []; G.recap = null; G.ghostVotes = {}; G.markedId = null; G.whisper = null; G.log = ['The game begins.'].concat(ruleLog()); G.chat = []; G.ghost = []; G.maf = []; G.factHist = []; G.factAt = null;
-  if (G.players.some(p => p.role === 'hitman')) { G.phase = 'auction'; G.deadline = Date.now() + 10000; G.log.push('🎯 Town and Mafia have 10 seconds to bid for the Hitman.'); push(); } else startNight();
+  if (G.players.some(p => p.role === 'hitman')) G.log.push('🎯 An independent Hitman is among you. Town and Mafia may send private contracts, but the Hitman serves no faction.');
+  startNight();
 }
 
 const FACT_DELAY = 5000;   // narrator line appears 5s into the night
@@ -2021,6 +2062,7 @@ const nightDone = () => G.players.filter(needsAct).every(p => p.id in G.acts);
 
 function resolveNight() {
   const maf = G.players.filter(p => p.alive && isM(p.role)), cnt = {};
+  const hitman=G.players.find(p=>p.alive&&p.role==='hitman'),hitmanContract=(G.hitmanContracts||[]).find(x=>x.status==='accepted'&&hitman&&x.hitmanId===hitman.id),hitmanTarget=hitman&&G.acts[hitman.id]?G.players.find(x=>x.id===G.acts[hitman.id]):null;
   maf.forEach(m => { const t = G.acts[m.id]; if (t) cnt[t] = (cnt[t] || 0) + 1; });
   const vals = Object.values(cnt);
   const top = vals.length ? Math.max(...vals) : 0;
@@ -2043,6 +2085,7 @@ function resolveNight() {
 
   let msg = ''; const poisonDeaths=[];
   if(doc && G.acts[doc.id] && G.poisoned && G.poisoned[G.acts[doc.id]]) { delete G.poisoned[G.acts[doc.id]]; G.log.push('💉 The Doctor cured a poisoned player.'); }
+  let hitmanKilled=false;if(hitmanContract&&hitmanTarget&&hitmanTarget.alive&&hitmanTarget.id===hitmanContract.targetId){hitmanTarget.alive=false;hitmanKilled=true;if(G.matchFacts&&G.matchFacts[hitman.id])G.matchFacts[hitman.id].kills++;}
   Object.entries(G.poisoned||{}).forEach(([id,z])=>{const q=G.players.find(x=>x.id===id&&x.alive);if(!q){delete G.poisoned[id];return;}if(isVamp(q.role)){delete G.poisoned[id];G.log.push('🍽️ The poison had no effect.');return;}if(z.sickRound===G.round){const sick='🤒 '+publicName(q)+': "I think I\'m sick."';G.log.push(sick);G.chat.push(sick);G.chatN=(G.chatN||0)+1;if(G.chat.length>30)G.chat.shift();}if(z.deathRound<=G.round){q.alive=false;poisonDeaths.push(q);if(G.matchFacts&&G.matchFacts[z.chefId]){const cf=G.matchFacts[z.chefId];if((G.chefSide[z.chefId]==='Mafia')!==isM(q.role))cf.chefPoisonKills=(cf.chefPoisonKills||0)+1;}delete G.poisoned[id];G.log.push('☠️ '+publicName(q)+' died from the poison.');G.chefExposures.push({chefId:z.chefId,atRound:G.round+2});}});
   const scap=G.players.find(x=>x.alive&&x.role==='scapegoat'&&x.id===G.scapegoatId), revived=scap&&G.acts[scap.id]&&G.players.find(x=>x.id===G.acts[scap.id]); let createdLordThisNight=false; if(revived&&!revived.alive){revived.alive=true;revived.gone=false;G.log.push('🕯️ '+publicName(revived)+' has returned from the dead.');scap.role='vampirelord';G.vampLordId=scap.id;createdLordThisNight=true;if(G.poisoned&&G.poisoned[scap.id]){delete G.poisoned[scap.id];G.log.push('🍽️ The poison had no effect.');}G.log.push('⚠️ People of the Town and the Mafia, beware. A monster is among you.');}
   const pendingVamps=G.vampInfections||[]; G.vampInfections=[]; pendingVamps.forEach(inf=>{if(inf.dueRound>G.round){G.vampInfections.push(inf);return;} const target=G.players.find(x=>x.id===inf.targetId&&x.alive); if(!target)return; if(inf.sourceRole==='vampirelord'&&(!G.vampLordId||!G.players.some(x=>x.id===G.vampLordId&&x.alive&&x.role==='vampirelord')))return; if(isVamp(target.role))return; target.vampOriginalRole=target.role; target.role='vampire'; target.vampAttempts=0; target.vampHidden=false; target.vampRevealRound=0; if(G.poisoned&&G.poisoned[target.id]){delete G.poisoned[target.id];G.log.push('🍽️ The poison had no effect.');} G.log.push('⚠️ People of the Town and the Mafia, beware. A monster is among you.');});
@@ -2063,7 +2106,10 @@ function resolveNight() {
     else if (saved) tl({k:'night', round:G.round, out:'saved', victim:publicName(tg), role:tg.role, by:[byDoc ? 'the Doctor' : null, byGd ? 'the Guard' : null].filter(Boolean).join(' and ')});
     else if (tg) tl({k:'night', round:G.round, out:'killed', victim:publicName(tg), role:tg.role});
     else tl({k:'night', round:G.round, out:'quiet'}); }
+  if(hitmanKilled)msg+=(msg?' ':'')+'Also, '+publicName(hitmanTarget)+' was found dead.'+roleTail(ROLES[hitmanTarget.role][0],hitmanTarget.role);
+  if(hitmanKilled)msg+=(msg?' ':'')+'Also, '+publicName(hitmanTarget)+' was found dead.'+roleTail(ROLES[hitmanTarget.role][0],hitmanTarget.role);
   G.log.push(msg); G.acts = {}; G.votes = {}; G.nominations = {}; G.candidates = []; G.auto = {};
+  settleHitmanContracts();
   if (!win()) startDiscussion();
 }
 
@@ -2160,9 +2206,9 @@ function executionNarratorLine(t) {
 function finishExecute(t) {
   tl({k:'exec', round:G.round, name:publicName(t), role:t.role, voters:G.players.filter(x=>G.votes&&G.votes[x.id]===t.id&&x.id!==t.id).map(x=>({name:publicName(x),role:x.role}))});
   if(t.role!=='mafia'&&t.role!=='shapeshifter'){G.players.filter(x=>x.alive&&G.votes&&G.votes[x.id]===t.id).forEach(x=>{if(G.matchFacts[x.id])G.matchFacts[x.id].votedInnocentElimination=true;});}
-  t.alive = false; if(isM(t.role)&&G.matchFacts[t.id])G.matchFacts[t.id].mafiaDeaths++; if(t.role==='shapeshifter'&&G.matchFacts[t.id])G.matchFacts[t.id].shifterExposed=true;
+  t.alive = false; settleHitmanContracts(); if(isM(t.role)&&G.matchFacts[t.id])G.matchFacts[t.id].mafiaDeaths++; if(t.role==='shapeshifter'&&G.matchFacts[t.id])G.matchFacts[t.id].shifterExposed=true;
   G.execReveal = {id:'exec_'+G.round+'_'+t.id+'_'+Date.now(), name:publicName(t), role:ROLES[t.role][0], outcome:isM(t.role)?'mafia':isVamp(t.role)?'vampire':t.role==='jester'?'jester':'innocent'}; G.log.push(executionNarratorLine(t));
-  if (t.role === 'jester') { G.phase = 'over'; G.winner = 'Jester'; G.deadline = null; finalizeMatchFacts('Jester'); return push(); }
+  if (t.role === 'jester') { settleHitmanContracts(); recordHitmanSurvival(); G.phase = 'over'; G.winner = 'Jester'; G.deadline = null; finalizeMatchFacts('Jester'); return push(); }
   if (!win()) startNight();
 }
 function judgeResponse(call) {
@@ -2214,11 +2260,12 @@ function finalizeMatchFacts(w) {
   G.players.forEach(p=>{const f=G.matchFacts&&G.matchFacts[p.id];if(!f)return;f.mafiaWin=w==='Mafia';f.winner=w;f.chefRounds=G.round;f.aliveAtEnd=!!p.alive;f.noblesse=p.role==='guard'&&f.guardSaves>0&&(f.votersAgainstIds||[]).length>0;f.shifterExposed=!!f.shifterExposed;f.lastFactionAlive=p.role!=='jester'&&p.alive&&playerFaction(p)!==null&&alive.filter(x=>playerFaction(x)===playerFaction(p)).length===1;f.votersAgainst=(f.votersAgainstIds||[]).length;f.mafiaDeaths=G.players.filter(x=>isM(x.role)&&!x.alive).length;f.everyoneVotedAgainst=G.players.filter(x=>x.id!==p.id).every(x=>(f.votersAgainstIds||[]).includes(x.id));});
 }
 function win() {
+  settleHitmanContracts();
   const a = G.players.filter(p => p.alive), m = a.filter(p => isM(p.role)).length, v = a.filter(p=>isVamp(p.role)).length;
   if(G.vampLordId && !G.players.some(p=>p.alive&&p.id===G.vampLordId)){G.players.filter(p=>p.alive&&p.role==='vampire').forEach(p=>p.alive=false);}
   const aliveNow=G.players.filter(p=>p.alive), vampNow=aliveNow.filter(p=>isVamp(p.role)).length, mafiaNow=aliveNow.filter(p=>isM(p.role)).length;
   const w = (vampNow && vampNow === aliveNow.length) ? 'Vampires' : (mafiaNow===0 && vampNow===0 ? 'Civilians' : (mafiaNow >= aliveNow.length-mafiaNow ? 'Mafia' : null));
-  if (w) { G.phase = 'over'; G.winner = w; G.deadline = null; finalizeMatchFacts(w); push(); return true; }
+  if (w) { recordHitmanSurvival(); G.phase = 'over'; G.winner = w; G.deadline = null; finalizeMatchFacts(w); push(); return true; }
   return false;
 }
 
@@ -2241,19 +2288,17 @@ const prompted = p => (G.phase === 'shapeshift' && p.id === G.ssId) || (G.phase 
 const hid = p => ['shapeshift', 'judge', 'rebel'].includes(G.phase) && !prompted(p);   // everyone else just sees 'counting votes'
 function view(p) {
   return {
-    hitmanBids: p.role==='hitman' ? (G.hitmanBids||{}) : {}, chefMarkedId:G.chefMarkedId||null, chefSide:G.chefSide&&G.chefSide[p.id]||null, chefPoisonedRound:G.chefPoisonedRound||null, deadPlayers:p.role==='scapegoat'?G.players.filter(x=>!x.alive&&!x.gone&&x.role&&x.role!=='civilian'&&!G.players.some(y=>y.alive&&y.role===x.role)).map(x=>({id:x.id,name:publicName(x),role:x.role})):[],
+    hitmanAvailable:G.players.some(x=>x.alive&&x.role==='hitman'), hitmanInbox:p.role==='hitman'?(G.hitmanContracts||[]).filter(x=>x.status==='pending').map(x=>({id:x.id,from:publicName(G.players.find(y=>y.id===x.fromId)||{name:'Unknown'}),target:publicName(G.players.find(y=>y.id===x.targetId)||{name:'Unknown'}),amount:x.amount})):[], hitmanActive:p.role==='hitman'?((G.hitmanContracts||[]).filter(x=>x.status==='accepted'&&x.hitmanId===p.id).map(x=>({...x,target:publicName(G.players.find(y=>y.id===x.targetId)||{name:'Unknown'})}))[0]||null):null, hitmanMine:(G.hitmanContracts||[]).filter(x=>x.fromId===p.id).map(x=>({target:publicName(G.players.find(y=>y.id===x.targetId)||{name:'Unknown'}),amount:x.amount,status:hitmanContractStatus(x)})), hitmanReadyRound:G.hitmanNextKillRound||3, hitmanNeed:G.phase==='night'&&p.role==='hitman'&&needsAct(p)&&!(p.id in G.acts), chefMarkedId:G.chefMarkedId||null, chefSide:G.chefSide&&G.chefSide[p.id]||null, chefPoisonedRound:G.chefPoisonedRound||null, deadPlayers:p.role==='scapegoat'?G.players.filter(x=>!x.alive&&!x.gone&&x.role&&x.role!=='civilian'&&!G.players.some(y=>y.alive&&y.role===x.role)).map(x=>({id:x.id,name:publicName(x),role:x.role})):[],
     gen: G.hostGen || 0, hostChanges: G.hostChanges || 0, botCount: G.players.filter(x => x.bot).length, omniscient:!!(G.omniscient&&G.omniscient[p.id]), targetedRound: G.attackSignal&&G.attackSignal.targetId===p.id?G.attackSignal.round:null, succ: G.opts.handover === false ? [] : succession().map(x => x.id), specN: (G.spectators || []).filter(x => x.conn || x.bot).length, ghostVote: (!p.alive && p.role) ? ((G.ghostVotes || {})[p.id] || null) : null, ghostTally: (!p.alive && p.role) ? ghostTally() : {}, recap: G.phase === 'over' ? (G.recap || null) : null, test: !!G.testMode, testRole: G.testRole || '', testOpts: { speed: G.botSpeed || 'normal', paused: !!G.botsPaused, god: !!(G.testMode && G.godView && p === G.players[0]), auto: !!G.autoHost }, whisper: (G.whisper && G.whisper.to === p.id && p.alive) ? G.whisper.text : '',
     executionReveal: G.execReveal ? {...G.execReveal, revealRole: G.opts.revealDead !== false || G.execReveal.outcome === 'granny'} : null, phase: hid(p) ? 'day' : G.phase, code, round: G.round, host: p.id === myId, opts: {...G.opts}, left: !G.deadline ? null : hid(p) ? 0 : Math.max(0, G.deadline - Date.now()), counting: hid(p), tie: G.phase === 'retrial' ? G.tieIds : G.phase === 'judge' && p.id === G.judgeId ? G.tieIds : null, silenced: isSilenced(p.id), players: G.players.map(x => ({ id: x.id, name: publicName(x), alive: x.alive, marked: !!(G.markedId && G.markedId === x.id && x.alive), dc: !!x.dcAt, vt: (G.opts.voteDots !== false && (G.phase === 'day' || G.phase === 'retrial') && x.alive && !isSilenced(x.id)) ? (x.id in G.votes) : null, role: (G.phase==='over'||(!x.alive&&(G.opts.revealDead!==false||(!p.alive&&p.role)))||(G.testMode&&G.godView&&p===G.players[0])||(G.omniscient&&G.omniscient[p.id])) ? x.role : (isM(p.role)&&isM(x.role)) ? 'mafia' : null, frame: FRAME_SET.some(f=>f.id===x.frame)?x.frame:'bronze', pfp:safePfp(x.pfp) })),
-    you: { id: p.id, role: p.vampHidden?(p.vampOriginalRole||'civilian'):p.role, alive: p.alive, vampAttempts:p.vampAttempts||0, trollVersion:(G.trollVersions||{})[p.id]||0, hitmanTown:!!p.hitmanTown, coinBalance:Math.max(0,Math.floor(Number(p.coinBalance)||0)), bidNotice:(G.bidNotice||{})[p.id]||'' }, log: G.log.slice(-5), logBase: Math.max(0, G.log.length - 5), chat: G.chat, chatN: G.chatN || 0, maf: ((G.phase === 'night' && p.alive && isM(p.role)) || (!p.alive && p.role && G.phase !== 'lobby' && G.opts.ghostMafia !== false)) ? (G.maf || []) : [], mafN: ((G.phase === 'night' && p.alive && isM(p.role)) || (!p.alive && p.role && G.phase !== 'lobby' && G.opts.ghostMafia !== false)) ? (G.mafN || 0) : 0, ghost: (p.alive || G.opts.ghostChat === false) ? [] : (G.ghost || []), ghostN: (p.alive || G.opts.ghostChat === false) ? 0 : (G.ghostN || 0), info: p.role==='hitman'&&p.hitmanTown?(G.detectiveIntel||[]).join('\n'):(G.info[p.id]||''), winner: G.winner, matchId:G.matchId||null, matchFacts:G.phase==='over'?(G.matchFacts&&G.matchFacts[p.id]?{...G.matchFacts[p.id],role:p.role}:null):null, shapeshifterReveal:G.phase==='over'&&G.winner==='Mafia'&&G.shifterReveal?{...G.shifterReveal}:null, candidates: (G.candidates || []).map(id => ({id, name:publicName(G.players.find(x => x.id === id) || {name:'Unknown'})})), voteHistory: G.phase === 'over' ? (G.voteHistory || []) : [], ghostPrediction: !p.alive ? (G.ghostPredictions || {})[p.id] || null : null, predictionCorrect: G.phase === 'over' && !p.alive && (G.ghostPredictions || {})[p.id] ? (G.ghostPredictions || {})[p.id] === G.winner : null,
+    you: { id: p.id, role: p.vampHidden?(p.vampOriginalRole||'civilian'):p.role, alive: p.alive, vampAttempts:p.vampAttempts||0, trollVersion:(G.trollVersions||{})[p.id]||0, coinBalance:Math.max(0,Math.floor(Number(p.coinBalance)||0)) }, log: G.log.slice(-5), logBase: Math.max(0, G.log.length - 5), chat: G.chat, chatN: G.chatN || 0, maf: ((G.phase === 'night' && p.alive && isM(p.role)) || (!p.alive && p.role && G.phase !== 'lobby' && G.opts.ghostMafia !== false)) ? (G.maf || []) : [], mafN: ((G.phase === 'night' && p.alive && isM(p.role)) || (!p.alive && p.role && G.phase !== 'lobby' && G.opts.ghostMafia !== false)) ? (G.mafN || 0) : 0, ghost: (p.alive || G.opts.ghostChat === false) ? [] : (G.ghost || []), ghostN: (p.alive || G.opts.ghostChat === false) ? 0 : (G.ghostN || 0), info: p.role==='hitman'&&p.hitmanTown?(G.detectiveIntel||[]).join('\n'):(G.info[p.id]||''), winner: G.winner, matchId:G.matchId||null, matchFacts:G.phase==='over'?(G.matchFacts&&G.matchFacts[p.id]?{...G.matchFacts[p.id],role:p.role}:null):null, shapeshifterReveal:G.phase==='over'&&G.winner==='Mafia'&&G.shifterReveal?{...G.shifterReveal}:null, candidates: (G.candidates || []).map(id => ({id, name:publicName(G.players.find(x => x.id === id) || {name:'Unknown'})})), voteHistory: G.phase === 'over' ? (G.voteHistory || []) : [], ghostPrediction: !p.alive ? (G.ghostPredictions || {})[p.id] || null : null, predictionCorrect: G.phase === 'over' && !p.alive && (G.ghostPredictions || {})[p.id] ? (G.ghostPredictions || {})[p.id] === G.winner : null,
     need: (G.phase==='night'&&needsAct(p)&&!(p.id in G.acts))?'act':(G.phase==='nomination'&&p.alive&&!(p.id in (G.nominations||{})))?'nominate':((G.phase==='day'||G.phase==='retrial')&&p.alive&&!isSilenced(p.id)&&!(p.id in G.votes))?'vote':null,
     mafTotal: G.phase==='night'&&p.alive&&isM(p.role) ? G.players.filter(x=>x.alive&&isM(x.role)&&needsAct(x)).length : 0,
     mafPending: G.phase==='night'&&p.alive&&isM(p.role) ? G.players.filter(x=>x.alive&&isM(x.role)&&needsAct(x)&&!(x.id in G.acts)).length : 0,
     voted: (G.phase === 'day' || G.phase === 'retrial') && p.id in G.votes, nominated: G.phase === 'nomination' && p.id in (G.nominations||{}), waiting: G.phase === 'nomination' ? waitingNominators().length : (G.phase === 'day' || G.phase === 'retrial') ? waitingVoters().length : 0
   };
 }
-
-function resolveHitmanAuction(){ if(G.phase!=='auction')return; const top=s=>Object.entries((G.hitmanBids||{})[s]||{}).sort((a,b)=>b[1]-a[1])[0]||null; const town=top('Civilians'), mafia=top('Mafia'); const townOffer=town?town[1]:0, mafiaOffer=mafia?mafia[1]:0; const bid=!town?mafia:!mafia?town:(town[1]>=mafia[1]?town:mafia), bidSide=bid?(bid===town?'Civilians':'Mafia'):null, hit=G.players.find(p=>p.role==='hitman'); let side=G.hitmanEmployer||(town&&mafia?(town[1]>=mafia[1]?'Civilians':'Mafia'):mafia?'Mafia':'Civilians'); /* Highest offers and winning faction are private auction information. */ Object.entries(G.hitmanBids||{}).forEach(([team,bids])=>Object.entries(bids||{}).forEach(([id,amount])=>{if(bid&&team===bidSide&&id===bid[0])return;const bidder=G.players.find(p=>p.id===id);if(bidder)bidder.coinBalance=Math.max(0,Math.floor(Number(bidder.coinBalance)||0)+Math.max(0,Math.floor(Number(amount)||0)));})); if(bid){G.hitmanPayouts[bid[0]]=(G.hitmanPayouts[bid[0]]||0)-bid[1];G.gamePool=(G.gamePool||0)+(bid[1]-Math.floor(bid[1]/2));if(hit){const share=Math.floor(bid[1]/2);G.hitmanPayouts[hit.id]=(G.hitmanPayouts[hit.id]||0)+share;hit.coinBalance=Math.max(0,Math.floor(Number(hit.coinBalance)||0)+share);}} Object.entries(G.hitmanPayouts||{}).forEach(([id,delta])=>{if(G.matchFacts&&G.matchFacts[id])G.matchFacts[id].coinDelta=delta;}); if(hit&&side==='Mafia'){hit.role='mafia';if(G.matchFacts&&G.matchFacts[hit.id]){G.matchFacts[hit.id].originalRole='hitman';G.matchFacts[hit.id].role='mafia';}} if(hit&&side==='Civilians')hit.hitmanTown=true; G.hitmanEmployer=side;G.log=G.log.filter(l=>!/^🎯 .* (?:bid |withdrew their )/.test(l)&&!/^📜 (?:Town|Mafia)'s highest offer was /.test(l));G.log.push(side==='Mafia'?'🎯 The Hitman is working for the Mafia.':'🎯 The Hitman is working for the Town.');G.phase='lobby';startNight(); }
-function push(immediateSnap=false) {
+ function push(immediateSnap=false) {
   G.players.forEach(p => { if (p.bot) return; const v = view(p); if (p.conn) { try { p.conn.send({t:'v',v}); } catch(e) {} } else if (p === G.players[0]) { V = v; render(); } });
   (G.spectators || []).forEach(sp => { if (sp.conn) { try { sp.conn.send({t:'v', v: viewSpec(sp)}); } catch(e) {} } });
   queueSnap(immediateSnap);
@@ -2923,7 +2968,7 @@ function syncGameBgm(v) {
   const left = Number.isFinite(+v.left) ? Math.max(0, +v.left / 1000) : null;
   const phases = {
     lobby:      { rate: 0.85, volume: 0.24 },
-    auction:    { rate: 0.95, volume: 0.27 },
+
     night:      { rate: 0.95, volume: 0.27 },
     discussion: { rate: 1.15, volume: 0.31 },
     nomination: { rate: 1.30, volume: 0.34 },
@@ -3022,6 +3067,18 @@ function decisionPopupHtml(v) {
 }
 let lastHapticTargetRound=null;
 function render() {
+function hitmanRequestHTML(v){
+  const targets=(v.players||[]).filter(x=>x.alive&&x.id!==v.you.id),mine=v.hitmanMine||[];
+  return '<div class="card"><h3>🎯 Send a private Hitman contract</h3><p class="muted">Choose a target and reserve an offer. The Hitman sees your name, target and amount privately.</p><p class="muted">Available: <b>'+v.you.coinBalance.toLocaleString('en-IN')+' Black Coins</b></p><select id="hitmanTarget">'+targets.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+'</option>').join('')+'</select><input id="hitmanOffer" type="number" min="2" max="'+Math.min(100000,v.you.coinBalance)+'" placeholder="Offer (minimum 2 coins)"><button onclick="send({t:\'hitmanRequest\',target:document.getElementById(\'hitmanTarget\').value,amount:+document.getElementById(\'hitmanOffer\').value||0})">Send private request</button>'+(mine.length?'<div class="muted" style="margin-top:10px">Your requests</div>'+mine.map(x=>'<p class="muted">'+esc(x.target)+' · '+x.amount+' coins · '+esc(x.status)+'</p>').join(''):'')+'</div>';
+}
+function hitmanPanelHTML(v){
+  const inbox=v.hitmanInbox||[],active=v.hitmanActive;let h='<div class="card"><h3>🎯 Private contract inbox</h3><p class="muted">You are independent. Town and Mafia can both hire you. One accepted contract at a time.</p>';
+  if(active){h+='<p><b>Accepted target:</b> '+esc(active.target)+'</p><p class="muted">Contract value: '+active.amount+' coins · '+Math.floor(active.amount/2)+' paid on acceptance · remainder on elimination.</p>';if(v.hitmanNeed)h+='<button onclick="send({t:\'act\',target:\''+esc(active.targetId)+'\'})">🔪 Execute contract</button>';else h+='<p class="muted">Next eligible hit: Night '+Math.max(v.round,v.hitmanReadyRound||3)+'.</p>';}
+  else h+='<p class="muted">No accepted contract. You can review incoming requests below.</p>';
+  if(inbox.length)h+='<div class="muted" style="margin-top:10px">Incoming requests</div>'+inbox.map(x=>'<div style="padding:9px 0;border-top:1px solid var(--line)"><b>'+esc(x.from)+'</b> offers <b>'+x.amount+' coins</b><p class="muted">Target: '+esc(x.target)+'</p><button '+(active?'disabled':'')+' onclick="send({t:\'hitmanDecision\',id:\''+esc(x.id)+'\',accept:true})">Accept</button><button class="gray" onclick="send({t:\'hitmanDecision\',id:\''+esc(x.id)+'\',accept:false})">Reject</button></div>').join('');
+  else h+='<p class="muted">No new requests.</p>';return h+'</div>';
+}
+
   const v = V; if (!v) return;
   if(v.targetedRound&&v.targetedRound!==lastHapticTargetRound){lastHapticTargetRound=v.targetedRound;vibrate([200,100,200]);}
   if (v.phase !== 'night' || v.you.role !== 'oracle' || v.need !== 'act') oraSel = [];
@@ -3065,7 +3122,7 @@ function render() {
 
   /* top */
   const r = v.you.role ? ROLES[v.you.role] : null;
-  const pill = { lobby: 'LOBBY', auction:'🎯 HITMAN AUCTION', night: '🌙 NIGHT ' + v.round, discussion:'☀️ DISCUSSION', nomination:'📣 NOMINATIONS', defense:'⚖️ DEFENCE', day: '🗳️ FINAL VOTE', shapeshift: '👤 SHAPESHIFT', judge: '⚖️ JUDGE', rebel: '✊ REBEL', retrial: '⚖️ RETRIAL ' + v.round, over: 'GAME OVER' }[v.phase];
+  const pill = { lobby: 'LOBBY', night: '🌙 NIGHT ' + v.round, discussion:'☀️ DISCUSSION', nomination:'📣 NOMINATIONS', defense:'⚖️ DEFENCE', day: '🗳️ FINAL VOTE', shapeshift: '👤 SHAPESHIFT', judge: '⚖️ JUDGE', rebel: '✊ REBEL', retrial: '⚖️ RETRIAL ' + v.round, over: 'GAME OVER' }[v.phase];
   endAt = v.left != null ? Date.now() + v.left : 0;
   let t = `<div class="game-topbar"><div class="game-topbar-main"><div class="code">${v.code}</div><span id="tm" class="tm"></span><span class="game-sound-toggle" role="button" aria-label="Toggle audio" onclick="toggleSound()">${SFX.isEnabled() ? '🔊' : '🔇'}</span></div><div class="game-topbar-meta"><div class="coin-balance lobby-coin-balance" aria-label="Black Coins balance"><span class="black-coin-dot"></span><span class="coin-value">${blackCoinAmount()}</span></div><span class="pill">${pill}</span></div></div>`;
   if (r && v.phase !== 'lobby') t += `<div class="card role" data-rt="${roleTheme(v.you.role)}"><span class="em">${r[2]}</span><div><b>${r[0]}</b> ${v.you.alive ? '' : '💀'}<div class="muted">${r[1]}</div></div></div>`;
@@ -3123,7 +3180,8 @@ function render() {
       if (v.voteHistory && v.voteHistory.length) h += `<div class="card"><h3>🗳️ Voting history</h3>${v.voteHistory.map(r=>`<p class="section-h">Round ${r.round}</p>${r.stage ? `<p class="muted">${esc(r.stage)}</p>` : ''}${r.votes.map(x=>`<div class="credit-row"><span>${esc(x.name)}</span><span>${esc(x.target)}</span></div>`).join('')}`).join('')}</div>`;
       if (v.host) h += '<button onclick="again()">Play Again</button>';
     }
-    if (v.phase === 'auction') { if(v.you.role==='hitman') h += `<div class="card"><h3>🎯 Choose your contract</h3><button onclick="send({t:'hitmanHire',side:'Civilians'})">Work for Town</button><button onclick="send({t:'hitmanHire',side:'Mafia'})">Work for Mafia</button></div>`; else h += `<div class="card"><h3>🎯 Hitman auction</h3><p>Available: <b>${v.you.coinBalance.toLocaleString('en-IN')} Black Coins</b></p>${v.you.bidNotice?`<p class="muted">${esc(v.you.bidNotice)}</p>`:''}<input id="hitmanBidAmount" type="number" min="0" max="${Math.min(100000,v.you.coinBalance)}" value="0"><button onclick="send({t:'hitmanBid',amount:+document.getElementById('hitmanBidAmount').value||0})">Submit bid</button></div>`; }
+    if(v.phase!=='over'&&v.you.alive&&v.you.role==='hitman') h+=hitmanPanelHTML(v);
+    else if(v.phase!=='over'&&v.you.alive&&v.you.role!=='hitman'&&v.hitmanAvailable&&(!isVamp(v.you.role)&&v.you.role!=='jester')&&(['discussion','nomination','defense','day','retrial'].includes(v.phase)||(v.phase==='night'&&isM(v.you.role)))) h+=hitmanRequestHTML(v);
     if (v.phase === 'night') {
       // Mafia chat is independent of the player's own night-action prompt, including for living Mafia players.
       h += mafHTML(v);
@@ -3242,7 +3300,7 @@ setInterval(() => {
               .forEach(p => { p.dcAt = null; leave(p, 'timeout'); });
     if (G && G.spectators && G.spectators.some(sp => !sp.conn && sp.dcAt && now - sp.dcAt > GRACE_MS)) G.spectators = G.spectators.filter(sp => sp.conn || !sp.dcAt || now - sp.dcAt <= GRACE_MS);
     if (G && G.players && G.players.some(p => p.bot)) BotEngine.tick();
-    if (G && G.phase === 'auction' && G.deadline && now >= G.deadline) resolveHitmanAuction();
+
     if (G && G.phase === 'shapeshift' && G.deadline && now >= G.deadline) shiftTimeout();
     if (G && G.phase === 'retrial' && G.deadline && now >= G.deadline) resolveRetrial();
     if (G && G.phase === 'judge' && G.deadline && now >= G.deadline) judgeResponse(false);
