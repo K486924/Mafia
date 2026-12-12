@@ -361,7 +361,8 @@
 
 
 /* Understated Noir decision overlays */
-.decision-backdrop{position:fixed;inset:0;z-index:1200;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(3,4,6,.82);backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px);animation:decisionFade .18s ease-out}
+.decision-backdrop{position:fixed;inset:0;z-index:1200;display:flex;align-items:center;justify-content:center;padding: max(12px, env(safe-area-inset-top)) 14px max(12px, env(safe-area-inset-bottom));background:rgba(3,4,6,.88);overflow-y:auto;overscroll-behavior:contain;animation:none;backdrop-filter:none;-webkit-backdrop-filter:none}
+#bot[data-stable="1"] .decision-backdrop,#bot[data-stable="1"] .decision-panel{animation:none!important;transition:none!important}
 .decision-panel{width:min(100%,440px);max-height:min(86dvh,760px);overflow:auto;padding:23px 19px 19px;border:1px solid rgba(190,165,124,.32);border-radius:18px;background:linear-gradient(155deg,#22201e,#111214 72%);box-shadow:0 24px 90px #000b;color:#eee9df;text-align:center}
 .decision-kicker{font-size:10px;letter-spacing:.22em;font-weight:800;color:#b99c6d;margin-bottom:9px}
 .decision-panel h2{font:600 clamp(23px,6vw,30px)/1.12 Georgia,serif;color:#f0dfc2;margin:0 0 9px}
