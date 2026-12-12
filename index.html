@@ -3251,10 +3251,10 @@ function hitmanPanelHTML(v){
     // updates replace content without replaying animations or jumping the page.
     if (botNode.dataset.stable !== '1') requestAnimationFrame(() => { if (botNode.isConnected) botNode.dataset.stable = '1'; });
     if (Math.abs(window.scrollY - keepPageY) > 2) window.scrollTo(0, keepPageY);
-    const nsi = $('specInput'); if (nsi && sval) { nsi.value = sval; if (sFocus) nsi.focus(); }
-    const ni = $('chatInput'); if (ni && val) { ni.value = val; if (hadFocus) ni.focus(); }
-    const ngi = $('ghostInput'); if (ngi && gval) { ngi.value = gval; if (gFocus) ngi.focus(); }
-    const nmi = $('mafInput'); if (nmi && mval) { nmi.value = mval; if (mFocus) nmi.focus(); }
+    const nsi = $('specInput'); if (nsi && sval) { nsi.value = sval; if (sFocus) nsi.focus({ preventScroll: true }); }
+    const ni = $('chatInput'); if (ni && val) { ni.value = val; if (hadFocus) ni.focus({ preventScroll: true }); }
+    const ngi = $('ghostInput'); if (ngi && gval) { ngi.value = gval; if (gFocus) ngi.focus({ preventScroll: true }); }
+    const nmi = $('mafInput'); if (nmi && mval) { nmi.value = mval; if (mFocus) nmi.focus({ preventScroll: true }); }
   }
   renderChatMessages(v);
   renderSpecMessages(v);
