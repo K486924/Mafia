@@ -1354,7 +1354,7 @@ function home(msg) {
   restoreCheatTheme();
   if (!profileReady) { loadProfiles().then(()=>home(msg)); return; }
   const keepNm = $('nm') ? $('nm').value : '', keepCd = $('cd') ? $('cd').value : '';   // keep what the player typed across error re-renders
-  cleanup(); syncGameBgm(null); V = null; resetStory(); closeOv(); document.body.className = ''; resetRoleTheme();
+  cleanup(); syncGameBgm(null); V = null; resetStory(); closeOv(); document.body.className = ''; try{if(localStorage.getItem('mafia-pixel-mode')==='1')document.body.classList.add('pixel-mafia');}catch(e){} resetRoleTheme();
   clearTimeout(rcTimer); clearTimeout(claimTimer); snapStr = null;
   const se = loadSession();
   let displaced = false; try { displaced = !!se && sessionStorage.getItem('mafia-displaced') === se.code; } catch(e) {}
@@ -2513,7 +2513,7 @@ function reconnectScreen(msg) {
   if (rcTries > 0 && rcExpired()) { clearSession(); return home('Could not reconnect. Session ended.'); }
   if (rcTries === 0) rcStart = Date.now();
   rcTries++;
-  document.body.className = '';
+  document.body.className = ''; try{if(localStorage.getItem('mafia-pixel-mode')==='1')document.body.classList.add('pixel-mafia');}catch(e){}
   app.innerHTML = `
     <h1>MAFIA</h1>
     <p class="sub">${esc(msg || 'Reconnecting…')}</p>
@@ -3197,6 +3197,7 @@ function hitmanPanelHTML(v){
   if(v.targetedRound&&v.targetedRound!==lastHapticTargetRound){lastHapticTargetRound=v.targetedRound;vibrate([200,100,200]);}
   if (v.phase !== 'night' || v.you.role !== 'oracle' || v.need !== 'act') oraSel = [];
   document.body.className = v.phase === 'night' ? 'night' : ['discussion','nomination','defense','day', 'shapeshift', 'judge', 'rebel', 'retrial'].includes(v.phase) ? 'day' : v.phase === 'over' ? 'over' : '';
+   try{if(localStorage.getItem('mafia-pixel-mode')==='1')document.body.classList.add('pixel-mafia');}catch(e){}
   if (v.you.role && v.phase !== 'lobby' && v.phase !== 'over') activateRoleTheme(v.you.role); else resetRoleTheme();
   restoreCheatTheme(); applyTrollOverlay(v);
   if (!$('story')) { app.innerHTML = '<div id="top"></div><div id="story"></div><div id="bot"></div>'; lastBotHtml = ''; lastTopHtml = ''; chatDomSig = ''; ghostDomSig = ''; mafDomSig = ''; specDomSig = ''; }
