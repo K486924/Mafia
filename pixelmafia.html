@@ -475,6 +475,55 @@ body.pixel-mafia .pixel-mode-tag {
   color:#17152b; background:#ffe18a; border:2px solid #fff4d6;
   font:900 10px ui-monospace,monospace; letter-spacing:.08em;
 }
+/* Square profile portraits and frame PNG canvases in Pixel Mafia only. */
+body.pixel-mafia .profile-trigger,
+body.pixel-mafia .profile-avatar {
+  border-radius:0 !important;
+  overflow:visible !important;
+}
+body.pixel-mafia .profile-trigger-pfp,
+body.pixel-mafia .profile-pfp {
+  border-radius:0 !important;
+  object-fit:cover !important;
+}
+body.pixel-mafia .profile-trigger .profile-frame-wrap {
+  width:68px !important;
+  height:68px !important;
+  inset:auto !important;
+  left:50% !important;
+  top:50% !important;
+  transform:translate(-50%,-50%) !important;
+}
+body.pixel-mafia .profile-avatar .profile-frame-wrap {
+  width:88px !important;
+  height:88px !important;
+  left:50% !important;
+  top:50% !important;
+  transform:translate(-50%,-50%) !important;
+}
+body.pixel-mafia .profile-frame-wrap .frame-img,
+body.pixel-mafia .profile-avatar .profile-frame-img,
+body.pixel-mafia .av-frame-wrap .frame-img,
+body.pixel-mafia .frame-preview .frame-img {
+  width:100% !important;
+  height:100% !important;
+  max-width:none !important;
+  object-fit:fill !important;
+  border-radius:0 !important;
+  image-rendering:pixelated !important;
+}
+body.pixel-mafia .av-frame-wrap {
+  width:46px !important;
+  height:46px !important;
+  inset:-8px !important;
+  border-radius:0 !important;
+}
+body.pixel-mafia .frame-visual.frame-mentalist::before,
+body.pixel-mafia .frame-visual.frame-mentalist::after,
+body.pixel-mafia .frame-visual.frame-fool::before {
+  border-radius:0 !important;
+}
+
 </style>
 </head>
 <body>
