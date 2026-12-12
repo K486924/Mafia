@@ -3664,6 +3664,24 @@ BotEngine.installRuntime({
 <script id="pixelModeRuntime">
 (function(){
   const KEY='mafia-pixel-mode';
+  let pixelCss='';
+  function collectPixelCss(){
+    if(pixelCss)return pixelCss;
+    try{
+      for(const sheet of document.styleSheets){
+        for(const rule of Array.from(sheet.cssRules||[])){
+          if(rule.cssText&&rule.cssText.includes('pixel-mafia'))pixelCss+=rule.cssText+'\n';
+        }
+      }
+    }catch(e){}
+    return pixelCss;
+  }
+  function ensurePixelCss(){
+    let style=document.getElementById('pixelModeLiveStyles');
+    if(!style){style=document.createElement('style');style.id='pixelModeLiveStyles';document.head.appendChild(style);}
+    const css=collectPixelCss();
+    if(css)style.textContent=css;
+  }
   function pixelNotice(message){
     let e=document.getElementById('pixelModeNotice');
     if(!e){e=document.createElement('div');e.id='pixelModeNotice';e.style.cssText='position:fixed;z-index:999999;left:50%;bottom:18px;transform:translateX(-50%);max-width:90vw;padding:9px 12px;background:#211d3b;color:#fff4d6;border:3px solid #ffe18a;font:900 11px monospace;text-align:center;box-shadow:4px 4px 0 #100e20';document.body.appendChild(e);}
@@ -3671,12 +3689,13 @@ BotEngine.installRuntime({
   }
   window.togglePixelMode=function(force){
     const enable=typeof force==='boolean'?force:!document.body.classList.contains('pixel-mafia');
+    if(enable)ensurePixelCss();
     document.body.classList.toggle('pixel-mafia',enable);
     try{localStorage.setItem(KEY,enable?'1':'0');}catch(e){}
     pixelNotice(enable?'PIXEL ART MODE: ON':'NOIR MODE: RESTORED');
     return enable;
   };
-  function restore(){let enabled=false;try{enabled=localStorage.getItem(KEY)==='1';}catch(e){}document.body.classList.toggle('pixel-mafia',enabled);}
+  function restore(){let enabled=false;try{enabled=localStorage.getItem(KEY)==='1';}catch(e){}if(enabled)ensurePixelCss();document.body.classList.toggle('pixel-mafia',enabled);}
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',restore,{once:true});else restore();
 })();
 </script>
